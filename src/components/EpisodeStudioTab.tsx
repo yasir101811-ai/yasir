@@ -409,7 +409,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                 className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono text-slate-900 dark:text-slate-100"
               >
                 <option value="gemini-4-hydrogen">gemini-4-hydrogen</option>
-                <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+                
                 <option value="local-llm">local-llm</option>
               </select>
             </div>

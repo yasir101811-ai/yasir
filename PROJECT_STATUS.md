@@ -26,8 +26,8 @@ Delivery target: **Chrome browser only** on desktop/laptop and mobile. No PWA in
 ## Latest CI evidence
 
 Latest successful code verification:
-- Run ID: `48770770664`
-- Tested code commit: `af42bf6cf637d3f5f075dab408ef9dc345157385`
+- Run ID: `48770828119`
+- Tested code commit: `94c51fa63773f1358f91af49340e4c2de982c28a`
 - Result: `success`
 - Completed: dependency installation, TypeScript, story-length safety, quota reservation/recovery tests, atomic JSON persistence tests, story save-limit tests, Free Mode model allowlist tests, strict upload/base64/MIME tests, atomic no-overwrite asset file tests, Firestore Emulator tests (14 allow/deny assertions including locked character identity), and Vite production build.
 

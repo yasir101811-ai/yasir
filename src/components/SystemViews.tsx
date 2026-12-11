@@ -130,10 +130,16 @@ export const SystemViews: React.FC<Props> = ({
                 className={`font-mono font-semibold whitespace-nowrap shrink-0 ${
                   p.connected
                     ? 'text-emerald-700 dark:text-emerald-400'
-                    : 'text-amber-700 dark:text-amber-400'
+                    : p.configured
+                      ? 'text-amber-700 dark:text-amber-400'
+                      : 'text-slate-500 dark:text-slate-400'
                 }`}
               >
-                {p.connected ? 'CONNECTED (FREE TIER)' : 'NOT CONNECTED'}
+                {p.connected
+                  ? 'VERIFIED CONNECTED'
+                  : p.configured
+                    ? 'CONFIGURED · NOT VERIFIED'
+                    : 'NOT CONFIGURED'}
               </span>
             </div>
           ))}
@@ -166,7 +172,8 @@ export const SystemViews: React.FC<Props> = ({
               <div className="font-semibold text-slate-900 dark:text-slate-100">
                 Strict AI Key & Model Separation
               </div>
-              <div>Allowed Models: <span className="font-mono">gemini-4-hydrogen, gemini-3.5-flash-lite, local-llm</span></div>
+              <div>Policy Allowlist (not proof of access): <span className="font-mono">gemini-4-hydrogen, gemini-3.5-flash-lite, local-llm</span></div>
+              <div>Actual model access must be verified for this project in Live Diagnostics. A listed model is not a promise of free availability.</div>
               <div>Paid Models: Hard-blocked with &ldquo;This feature is unavailable in Free Mode.&rdquo;</div>
               <div>Quota: {capabilities ? `${capabilities.dailyUsed}/${capabilities.dailyLimit} used today` : 'Tracked daily'}</div>
             </div>

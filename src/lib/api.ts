@@ -231,8 +231,24 @@ export async function downloadAssetBlob(
   return { blob, sha256 };
 }
 
-export async function fetchAssetBlobUrl(projectId: string, assetId: string): Promise<string> {
-  const { blob } = await downloadAssetBlob(projectId, assetId, false);
+export async function fetchAssetBlobUrl(
+  projectId: string,
+  assetId: string,
+  expectedSha256?: string,
+): Promise<string> {
+  const { blob, sha256: serverSha256 } = await downloadAssetBlob(projectId, assetId, false);
+  if (expectedSha256) {
+    const expected = expectedSha256.trim().toLowerCase();
+    if (!/^[a-f0-9]{64}$/.test(expected)) {
+      throw new Error('Stored character reference checksum is invalid. Re-upload the approved reference image.');
+    }
+    const bytes = await blob.arrayBuffer();
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    const actual = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    if (actual !== expected || (serverSha256 && serverSha256.toLowerCase() !== actual)) {
+      throw new Error('Character reference image integrity check failed. The saved image does not match this character’s locked identity.');
+    }
+  }
   return URL.createObjectURL(blob);
 }
 

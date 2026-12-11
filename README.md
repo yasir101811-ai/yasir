@@ -1,6 +1,6 @@
 # Dastaan Studio — Free-Mode Drama Production Studio
 
-Dastaan Studio is a full-stack React + Vite + Express + Firebase web application web application designed for use directly in Google Chrome for turning complete original Urdu and English drama stories into structured productions—preserving the author's original story untouched while managing characters, voices, locations, episodes, timed shot plans, production jobs, and individual MP4/flat ZIP exports.
+Dastaan Studio is a full-stack React + Vite + Express + Firebase web application designed for use directly in Google Chrome for turning complete original Urdu and English drama stories into structured productions—preserving the author's original story untouched while managing characters, voices, locations, episodes, timed shot plans, production jobs, and individual MP4/flat ZIP exports.
 
 ## Free Mode & Billing Protection
 

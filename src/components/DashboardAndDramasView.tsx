@@ -66,11 +66,14 @@ export const DashboardAndDramasView: React.FC<Props> = ({
   const handleRenameSubmit = async (p: DramaProject) => {
     if (!renameText.trim()) return;
     setBusyId(p.id);
+    setStatusMsg('');
     try {
       await updateDramaProject(p.id, { title: renameText.trim() });
       setRenamingId(null);
       await onReloadProjects();
       setStatusMsg(`Renamed drama project to "${renameText.trim()}".`);
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : 'Rename failed.');
     } finally {
       setBusyId(null);
     }
@@ -93,11 +96,14 @@ export const DashboardAndDramasView: React.FC<Props> = ({
 
   const handleToggleArchive = async (p: DramaProject) => {
     setBusyId(p.id);
+    setStatusMsg('');
     try {
       const nextStatus = p.status === 'archived' ? 'active' : 'archived';
       await updateDramaProject(p.id, { status: nextStatus });
       await onReloadProjects();
       setStatusMsg(`Project "${p.title}" marked as ${nextStatus}.`);
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : 'Archive update failed.');
     } finally {
       setBusyId(null);
     }

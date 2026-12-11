@@ -54,4 +54,41 @@ assert.throws(
   ),
   /duplicate permanent code/i,
 );
+
+assert.throws(
+  () => bindSceneCharacterReferences(
+    { characterCodes: ['CHAR-001'] },
+    [{ ...roster[0], referenceAssetHash: 'not-a-sha256' }],
+  ),
+  /invalid primary reference SHA-256/i,
+);
+assert.throws(
+  () => bindSceneCharacterReferences(
+    { characterCodes: ['CHAR-001'] },
+    [{ ...roster[0], referenceAssetHash: 'd'.repeat(64), referenceAssetId: undefined }],
+  ),
+  /hash without an asset ID/i,
+);
+assert.throws(
+  () => bindSceneCharacterReferences(
+    { characterCodes: ['CHAR-001'] },
+    [{ ...roster[0], additionalRefAssetIds: ['ref_yasir_side', 'ref_yasir_side'] }],
+  ),
+  /invalid or duplicate additional reference asset IDs/i,
+);
+assert.throws(
+  () => bindSceneCharacterReferences(
+    { characterCodes: ['CHAR-001'] },
+    [{ ...roster[0], additionalRefAssetHashes: { unregistered: 'c'.repeat(64) } }],
+  ),
+  /invalid or unregistered additional reference hash/i,
+);
+assert.throws(
+  () => bindSceneCharacterReferences(
+    { characterCodes: ['CHAR-001', 42] } as unknown as { characterCodes: string[] },
+    roster,
+  ),
+  /only non-empty strings/i,
+);
+
 console.log('Character reference binding tests passed.');

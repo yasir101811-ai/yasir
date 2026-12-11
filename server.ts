@@ -636,7 +636,12 @@ async function startServer() {
             fileName?: unknown; sha256?: unknown; byteSize?: unknown;
           };
           const verified = verifyExportAsset(item, project.id, req.uid!, metadata, bytes, usedMediaPaths);
-          if (verified) addVerifiedFile(verified.zipPath, verified.bytes);
+          if (verified) {
+            if (Object.prototype.hasOwnProperty.call(fileHashes, verified.zipPath)) {
+              throw new Error(`Export blocked: media filename conflicts with an existing export file "${verified.zipPath}".`);
+            }
+            addVerifiedFile(verified.zipPath, verified.bytes);
+          }
         }
       }
 

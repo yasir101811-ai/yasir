@@ -65,6 +65,32 @@ try {
   assert.equal(recovered.reserved, 1);
   assert.equal(recovered.used, 3);
 
+  // Reconcile a job's entire persisted provider-attempt history, not only its latest pointer.
+  const attemptsUid = 'quota-provider-attempt-history-user';
+  policy.reserveUserQuotaBatch(attemptsUid, [
+    'attempt-committed', 'attempt-succeeded', 'attempt-failed', 'attempt-never-started',
+  ]);
+  policy.commitUserQuota(attemptsUid, 'attempt-committed');
+  policy.commitUserQuota(attemptsUid, 'attempt-succeeded');
+  policy.commitUserQuota(attemptsUid, 'attempt-failed');
+  policy.reconcileQuotaForPersistedJobs([{
+    ownerId: attemptsUid,
+    quotaReservationId: 'attempt-never-started',
+    status: 'failed',
+    providerCalls: [
+      { reservationId: 'attempt-committed', state: 'committed' },
+      { reservationId: 'attempt-succeeded', state: 'succeeded' },
+      { reservationId: 'attempt-failed', state: 'failed' },
+      { reservationId: 'attempt-never-started', state: 'reserved' },
+    ],
+  }]);
+  assert.equal(policy.getUserQuotaReservationState(attemptsUid, 'attempt-committed'), 'committed');
+  assert.equal(policy.getUserQuotaReservationState(attemptsUid, 'attempt-succeeded'), 'committed');
+  assert.equal(policy.getUserQuotaReservationState(attemptsUid, 'attempt-failed'), 'committed');
+  assert.equal(policy.getUserQuotaReservationState(attemptsUid, 'attempt-never-started'), 'released');
+  assert.equal(policy.getUserUsage(attemptsUid).committed, 3);
+  assert.equal(policy.getUserUsage(attemptsUid).reserved, 0);
+
   console.log('Free Mode model allowlist, persisted atomic quota batch, and restart reconciliation tests passed.');
 } finally {
   process.chdir(originalCwd);

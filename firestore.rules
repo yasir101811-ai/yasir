@@ -306,6 +306,8 @@ service cloud.firestore {
         allow create: if isProjectOwner(projectId)
           && isValidId(characterId)
           && isValidCharacter(incoming(), projectId, characterId)
+          && existsAfter(/databases/$(database)/documents/projects/$(projectId)/characterCodes/$(incoming().permanentCharacterCode))
+          && getAfter(/databases/$(database)/documents/projects/$(projectId)/characterCodes/$(incoming().permanentCharacterCode)).data.characterId == characterId
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time;
         allow update: if isProjectOwner(projectId)

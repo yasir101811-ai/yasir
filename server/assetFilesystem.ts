@@ -1,9 +1,19 @@
 import fs from 'node:fs';
 
-/** Reject symlinks and special files before reading user-owned asset paths. */
-export function assertRegularAssetFile(filePath: string): void {
-  const stat = fs.lstatSync(filePath);
-  if (!stat.isFile() || stat.isSymbolicLink()) {
-    throw new Error('Stored asset path must be a regular file, not a symlink or special file.');
+/**
+ * Open an asset without following symlinks where the platform supports O_NOFOLLOW,
+ * then validate the opened descriptor itself to avoid a lstat/read path race.
+ */
+export function readRegularAssetFile(filePath: string): Buffer {
+  const noFollow = fs.constants.O_NOFOLLOW ?? 0;
+  const fd = fs.openSync(filePath, fs.constants.O_RDONLY | noFollow);
+  try {
+    const stat = fs.fstatSync(fd);
+    if (!stat.isFile()) {
+      throw new Error('Stored asset path must be a regular file, not a symlink or special file.');
+    }
+    return fs.readFileSync(fd);
+  } finally {
+    fs.closeSync(fd);
   }
 }

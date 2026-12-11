@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createStoryAnalysisPlan } from './storyAnalysisPlan.ts';
 import { createStoryAnalysisExecution } from './storyAnalysisExecution.ts';
+import { createProviderCallLedger } from './providerCallLedger.ts';
 import { isValidPersistedJobArray } from './jobStore.ts';
 
 const jobId = 'job_persisted_story_01';
@@ -30,6 +31,7 @@ const job = {
   },
   storyAnalysisPlan: plan,
   storyAnalysisExecution: execution,
+  providerCalls: createProviderCallLedger(plan.reservationIds),
   createdAt: new Date(0).toISOString(),
   updatedAt: new Date(0).toISOString(),
 };
@@ -53,5 +55,13 @@ assert.equal(isValidPersistedJobArray(mismatchedExecution), false, 'execution wi
 const incompletePair = structuredClone(restored);
 delete incompletePair[0].storyAnalysisExecution;
 assert.equal(isValidPersistedJobArray(incompletePair), false, 'plan and execution must be persisted together');
+
+
+const mismatchedQuotaLedger = structuredClone(restored);
+mismatchedQuotaLedger[0].providerCalls[0].state = 'committed';
+assert.equal(isValidPersistedJobArray(mismatchedQuotaLedger), false, 'quota call state must agree with the saved chunk execution');
+const missingQuotaLedger = structuredClone(restored);
+delete missingQuotaLedger[0].providerCalls;
+assert.equal(isValidPersistedJobArray(missingQuotaLedger), false, 'planned chunks require a matching quota ledger');
 
 console.log('Persisted job validation tests passed (JSON restore, source binding, job identity, and chunk ledger shape).');

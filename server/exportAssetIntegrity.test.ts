@@ -41,6 +41,11 @@ assert.throws(
   /SHA-256 or size integrity/,
 );
 assert.throws(
+  () => verifyExportAsset(request, 'project_1', 'user_1', { ...metadata, byteSize: undefined }, bytes, new Set()),
+  /SHA-256 or size integrity/,
+  'ZIP export must reject legacy media metadata without an exact byte size',
+);
+assert.throws(
   () => verifyExportAsset({ ...request, assetId: '../clip' }, 'project_1', 'user_1', metadata, bytes, new Set()),
   /invalid ID/,
 );

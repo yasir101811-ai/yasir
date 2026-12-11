@@ -69,7 +69,7 @@ function assertExecution(execution: StoryAnalysisExecution): void {
   const validStatuses = ['ready', 'running', 'completed', 'failed', 'interrupted'];
   const validStates = ['reserved', 'committed', 'succeeded', 'failed', 'released'];
   if (!execution || execution.version !== 1
-    || typeof execution.jobId !== 'string' || !execution.jobId.trim()
+    || typeof execution.jobId !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(execution.jobId)
     || typeof execution.sourceSha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(execution.sourceSha256)
     || !validStatuses.includes(execution.status)
     || !Array.isArray(execution.attempts) || execution.attempts.length === 0) {
@@ -83,8 +83,9 @@ function assertExecution(execution: StoryAnalysisExecution): void {
   let sawNonSuccess = false;
   for (let index = 0; index < execution.attempts.length; index += 1) {
     const attempt = execution.attempts[index];
+    const expectedReservationId = `job:${execution.jobId}:story-chunk:${String(index + 1).padStart(3, '0')}`;
     if (!attempt || attempt.index !== index
-      || typeof attempt.reservationId !== 'string' || !attempt.reservationId.trim()
+      || typeof attempt.reservationId !== 'string' || attempt.reservationId !== expectedReservationId
       || ids.has(attempt.reservationId) || !validStates.includes(attempt.state)) {
       throw new Error('Story analysis execution ledger is invalid.');
     }

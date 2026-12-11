@@ -81,7 +81,7 @@ assert.match(missing.continuityWarnings[1], /No registered character/i);
 assert.throws(
   () => bindSceneCharacterReferences(
     { characterCodes: ['CHAR-001'] },
-    [roster[0], { ...roster[1], permanentCharacterCode: 'char-001' }],
+    [{ ...roster[0], additionalRefAssetIds: ['ref_yasir_new'], additionalRefAssetHashes: { ref_yasir_new: 'e'.repeat(64) } }, { ...roster[1], permanentCharacterCode: 'char-001' }],
   ),
   /duplicate permanent code/i,
 );

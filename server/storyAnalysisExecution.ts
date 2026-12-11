@@ -42,11 +42,80 @@ export function createStoryAnalysisExecution(plan: StoryAnalysisPlan): StoryAnal
 }
 
 function assertExecution(execution: StoryAnalysisExecution): void {
-  if (execution.version !== 1 || !execution.jobId || !execution.sourceSha256
-    || execution.attempts.length === 0
-    || execution.attempts.some((attempt, index) =>
-      attempt.index !== index || !attempt.reservationId.trim())) {
+  const validStatuses = ['ready', 'running', 'completed', 'failed', 'interrupted'];
+  const validStates = ['reserved', 'committed', 'succeeded', 'failed', 'released'];
+  if (!execution || execution.version !== 1
+    || typeof execution.jobId !== 'string' || !execution.jobId.trim()
+    || typeof execution.sourceSha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(execution.sourceSha256)
+    || !validStatuses.includes(execution.status)
+    || !Array.isArray(execution.attempts) || execution.attempts.length === 0) {
     throw new Error('Story analysis execution ledger is invalid.');
+  }
+
+  const ids = new Set<string>();
+  let committedCount = 0;
+  let failedCount = 0;
+  let releasedCount = 0;
+  let succeededPrefix = true;
+  let sawNonSuccess = false;
+  for (let index = 0; index < execution.attempts.length; index += 1) {
+    const attempt = execution.attempts[index];
+    if (!attempt || attempt.index !== index
+      || typeof attempt.reservationId !== 'string' || !attempt.reservationId.trim()
+      || ids.has(attempt.reservationId) || !validStates.includes(attempt.state)) {
+      throw new Error('Story analysis execution ledger is invalid.');
+    }
+    ids.add(attempt.reservationId);
+
+    if (attempt.state === 'succeeded') {
+      if (sawNonSuccess || !attempt.result || typeof attempt.result !== 'object' || Array.isArray(attempt.result)) {
+        throw new Error('Story analysis execution results are not a valid ordered prefix.');
+      }
+      if (attempt.error !== undefined) throw new Error('A successful story chunk cannot contain an error.');
+      continue;
+    }
+
+    sawNonSuccess = true;
+    succeededPrefix = false;
+    if (attempt.state === 'committed') {
+      committedCount += 1;
+      if (committedCount > 1 || attempt.result !== undefined || attempt.error !== undefined) {
+        throw new Error('Story analysis execution contains an invalid committed attempt.');
+      }
+    } else if (attempt.state === 'failed') {
+      failedCount += 1;
+      if (typeof attempt.error !== 'string' || !attempt.error.trim() || attempt.result !== undefined) {
+        throw new Error('A failed story chunk must contain only a failure reason.');
+      }
+    } else if (attempt.state === 'released') {
+      releasedCount += 1;
+      if (attempt.result !== undefined || attempt.error !== undefined) {
+        throw new Error('A released story chunk cannot contain a result or error.');
+      }
+    } else if (attempt.state === 'reserved') {
+      if (attempt.result !== undefined || attempt.error !== undefined) {
+        throw new Error('A reserved story chunk cannot contain a result or error.');
+      }
+    }
+  }
+
+  if (execution.status === 'running' && committedCount !== 1) {
+    throw new Error('A running story analysis must have exactly one committed chunk.');
+  }
+  if (execution.status === 'completed'
+    && !execution.attempts.every((attempt) => attempt.state === 'succeeded')) {
+    throw new Error('A completed story analysis must have every chunk succeeded.');
+  }
+  if (execution.status === 'ready'
+    && (committedCount > 0 || failedCount > 0 || releasedCount > 0)) {
+    throw new Error('A ready story analysis cannot contain committed, failed, or released chunks.');
+  }
+  if (execution.status === 'failed' && failedCount + releasedCount === 0) {
+    throw new Error('A failed story analysis must contain a failed or released chunk.');
+  }
+  if (execution.status === 'interrupted'
+    && (failedCount === 0 || !execution.attempts.some((attempt) => attempt.error?.includes('uncertain')))) {
+    throw new Error('An interrupted story analysis must preserve an uncertain provider outcome.');
   }
 }
 

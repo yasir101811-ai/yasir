@@ -69,6 +69,11 @@ const failed = settleStoryChunk(
   { state: 'failed', error: 'provider unavailable' },
 );
 assert.equal(failed.status, 'failed');
+assert.ok(failed.attempts.slice(2).every((item) => item.state === 'released'), 'failed analysis releases every later chunk reservation');
+validateStoryAnalysisExecution(JSON.parse(JSON.stringify(failed)));
+const failedWithHeldLaterReservation = structuredClone(failed);
+failedWithHeldLaterReservation.attempts[2].state = 'reserved';
+assert.throws(() => validateStoryAnalysisExecution(failedWithHeldLaterReservation), /release every later chunk/);
 assert.throws(() => commitNextStoryChunk(failed, 2), /not accepting/);
 
 let complete = createStoryAnalysisExecution(plan);

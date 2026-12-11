@@ -237,10 +237,8 @@ export function mergeStoryAnalysisChunks(
       continue;
     }
     const existing = mergedCharacters[existingIndex];
-    if (character.continuityLocked) {
-      mergedCharacters[existingIndex] = { ...character };
-      continue;
-    }
+    // The first record is authoritative when it comes from the locked registry.
+    // A model-generated continuityLocked flag is untrusted and must never replace it.
     // Fill unknown fields only; never overwrite an established identity.
     for (const [field, value] of Object.entries(character)) {
       if ((existing as unknown as Record<string, unknown>)[field] === undefined && value !== undefined) {

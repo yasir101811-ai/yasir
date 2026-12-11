@@ -7,6 +7,7 @@ import {
   limit,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -479,19 +480,43 @@ export async function createCharacterProfile(
   };
 
   try {
-    const batch = writeBatch(db);
-    batch.set(doc(db, `projects/${projectId}/characters`, id), {
-      ...docData,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
+    const characterRef = doc(db, `projects/${projectId}/characters`, id);
+    const projectRef = doc(db, 'projects', projectId);
+    // Character codes are immutable and reserved in a deterministic registry.
+    // The transaction prevents two tabs from creating the same permanent ID.
+    const codeRef = doc(db, `projects/${projectId}/characterCodes`, docData.permanentCharacterCode);
+    await runTransaction(db, async (transaction) => {
+      const codeSnapshot = await transaction.get(codeRef);
+      const legacyQuery = query(
+        collection(db, `projects/${projectId}/characters`),
+        where('ownerId', '==', uid),
+        where('permanentCharacterCode', '==', docData.permanentCharacterCode),
+        limit(1),
+      );
+      const legacyMatches = await transaction.get(legacyQuery);
+      if (codeSnapshot.exists() || !legacyMatches.empty) {
+        throw new Error(`Permanent character code "${docData.permanentCharacterCode}" is already in use. Choose a new code.`);
+      }
+      transaction.set(codeRef, {
+        ownerId: uid,
+        projectId,
+        permanentCharacterCode: docData.permanentCharacterCode,
+        characterId: id,
+        createdAt: serverTimestamp(),
+      });
+      transaction.set(characterRef, {
+        ...docData,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      transaction.update(projectRef, {
+        characterCount: nextCharacterCount,
+        updatedAt: serverTimestamp(),
+      });
     });
-    batch.update(doc(db, 'projects', projectId), {
-      characterCount: nextCharacterCount,
-      updatedAt: serverTimestamp(),
-    });
-    await batch.commit();
     return docData;
   } catch (err) {
+    if (err instanceof Error && err.message.startsWith('Permanent character code "')) throw err;
     handleFirestoreError(err, OperationType.CREATE, path);
   }
 }

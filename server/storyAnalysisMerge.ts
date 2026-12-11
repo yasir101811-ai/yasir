@@ -221,9 +221,17 @@ export function mergeStoryAnalysisChunks(
     const codeKey = normalizedKey(character.permanentCharacterCode);
     // Permanent IDs are authoritative. A shared display name is not proof of
     // identity: two different people may legitimately have the same name.
-    const existingIndex = mergedCharacters.findIndex((candidate) =>
-      normalizedKey(candidate.permanentCharacterCode) === codeKey
-    );
+    const nameKey = normalizedKey(character.name);
+    const existingIndex = mergedCharacters.findIndex((candidate) => {
+      const candidateCode = normalizedKey(candidate.permanentCharacterCode);
+      const samePermanentId = candidateCode === codeKey;
+      // A locked registry record may be matched by its display name when the
+      // model emitted a different/new code; generated records never merge by
+      // name alone, so two distinct people sharing a name remain separate.
+      const matchesLockedIdentity = lockedCodes.has(candidateCode)
+        && normalizedKey(candidate.name) === nameKey;
+      return samePermanentId || matchesLockedIdentity;
+    });
     if (existingIndex === -1) {
       mergedCharacters.push({ ...character });
       continue;

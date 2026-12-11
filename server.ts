@@ -24,6 +24,7 @@ import {
   type JobType,
 } from './server/jobStore.ts';
 import { extractStoryFromBuffer } from './server/storyExtractor.ts';
+import { assertUploadMimeMatches, decodeStrictBase64 } from './server/uploadValidation.ts';
 import { getProviderMatrix, probeGeminiTextAccess } from './server/providers/providerRegistry.ts';
 
 const firebaseConfigPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
@@ -148,14 +149,21 @@ async function startServer() {
         return;
       }
 
-      const rawBase64 = base64Data.includes(',') ? base64Data.split(',')[1] : base64Data;
-      const buffer = Buffer.from(rawBase64, 'base64');
+      const buffer = decodeStrictBase64(base64Data);
       if (buffer.length === 0 || buffer.length > 25 * 1024 * 1024) {
         res.status(400).json({ error: 'Story file must be between 1 byte and 25 MB.' });
         return;
       }
 
-      const extraction = await extractStoryFromBuffer(buffer, path.basename(fileName), mimeType);
+      const extension = path.extname(fileName).toLowerCase();
+      const resolvedMime = mimeType && mimeType !== 'application/octet-stream'
+        ? mimeType
+        : extension === '.txt' ? 'text/plain'
+          : extension === '.pdf' ? 'application/pdf'
+            : extension === '.docx' ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+              : '';
+      assertUploadMimeMatches(resolvedMime, buffer);
+      const extraction = await extractStoryFromBuffer(buffer, path.basename(fileName), resolvedMime);
       const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
 
       let assetId: string | undefined;
@@ -401,24 +409,8 @@ async function startServer() {
         return;
       }
 
-      const allowedMimePrefixes = [
-        'image/png',
-        'image/jpeg',
-        'image/webp',
-        'audio/',
-        'video/mp4',
-        'video/webm',
-        'text/plain',
-        'application/pdf',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      ];
-      if (!allowedMimePrefixes.some((p) => mimeType.startsWith(p))) {
-        res.status(400).json({ error: `Unsupported file MIME type: ${mimeType}` });
-        return;
-      }
-
-      const rawBase64 = base64Data.includes(',') ? base64Data.split(',')[1] : base64Data;
-      const buffer = Buffer.from(rawBase64, 'base64');
+      const buffer = decodeStrictBase64(base64Data);
+      assertUploadMimeMatches(mimeType, buffer);
       if (buffer.length === 0 || buffer.length > 35 * 1024 * 1024) {
         res.status(400).json({ error: 'File must be between 1 byte and 35 MB.' });
         return;

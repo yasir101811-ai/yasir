@@ -70,5 +70,8 @@
     "@types/express": "^4.17.21",
     "@firebase/rules-unit-testing": "^5.0.0",
     "firebase-tools": "^15.0.0"
+  },
+  "overrides": {
+    "eslint-scope": "9.1.2"
   }
 }

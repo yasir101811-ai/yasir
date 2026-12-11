@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { commitNextStoryChunk, createStoryAnalysisExecution, settleStoryChunk } from './storyAnalysisExecution.ts';
+import { commitNextStoryChunk, createStoryAnalysisExecution, recoverStoryAnalysisExecution, settleStoryChunk } from './storyAnalysisExecution.ts';
 import { createStoryAnalysisPlan } from './storyAnalysisPlan.ts';
 import { executeStoryAnalysisChunks } from './storyAnalysisWorker.ts';
 import type { StoryAnalysisChunkResult } from './storyAnalysisMerge.ts';
@@ -221,6 +221,39 @@ async function rejectsMalformedSavedChunkBeforeAnyNewQuotaUse(): Promise<void> {
   assert.deepEqual(called, []);
 }
 
+
+async function startupRecoveryNeverReplaysAnUncertainCommittedChunk(): Promise<void> {
+  const source = 'First story passage.\\n\\nSecond story passage.';
+  const plan = createStoryAnalysisPlan('worker_crash_recovery', source, { maxChunkChars: 25, contextChars: 0 });
+  const initial = createStoryAnalysisExecution(plan);
+  const inFlight = commitNextStoryChunk(initial, 0);
+  const recovered = recoverStoryAnalysisExecution(inFlight, true);
+  assert.equal(recovered.status, 'interrupted');
+  assert.equal(recovered.attempts[0].state, 'failed');
+  assert.match(recovered.attempts[0].error || '', /uncertain/i);
+  assert.equal(recovered.attempts[1].state, 'released');
+  const committed: string[] = [];
+  const called: number[] = [];
+  await assert.rejects(() => executeStoryAnalysisChunks(plan, source, recovered, [], {
+    async persistExecution() {},
+    async commitQuota(id) { committed.push(id); },
+    async settleQuota() {},
+    async releaseQuota() {},
+    async analyzeChunk(chunk) { called.push(chunk.index); return result(chunk.index); },
+  }), /cannot replay a committed, failed, or released chunk/);
+  assert.deepEqual(committed, []);
+  assert.deepEqual(called, []);
+}
+
+async function terminalParentRecoveryReleasesEveryUnstartedReservation(): Promise<void> {
+  const source = 'First story passage.\\n\\nSecond story passage.';
+  const plan = createStoryAnalysisPlan('worker_terminal_recovery', source, { maxChunkChars: 25, contextChars: 0 });
+  const initial = createStoryAnalysisExecution(plan);
+  const recovered = recoverStoryAnalysisExecution(initial, false);
+  assert.equal(recovered.status, 'abandoned');
+  assert.ok(recovered.attempts.every((attempt) => attempt.state === 'released'));
+}
+
 async function refusesToReplayCommittedChunk(): Promise<void> {
   const plan = createStoryAnalysisPlan('worker_no_replay', 'A complete story passage.');
   const initial = createStoryAnalysisExecution(plan);
@@ -245,5 +278,7 @@ await rejectsLatePlanMismatchBeforeAnyQuotaOrProviderCall();
 await invalidProviderChunkIsRejectedBeforeNextReservation();
 await rejectsSourceMismatchBeforeQuotaOrProviderCall();
 await rejectsMalformedSavedChunkBeforeAnyNewQuotaUse();
+await startupRecoveryNeverReplaysAnUncertainCommittedChunk();
+await terminalParentRecoveryReleasesEveryUnstartedReservation();
 await refusesToReplayCommittedChunk();
 console.log('Story analysis worker tests passed.');

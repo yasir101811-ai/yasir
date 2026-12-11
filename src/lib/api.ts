@@ -275,7 +275,7 @@ export async function exportVerifiedZipBundle(params: {
   zipSha256: string;
   integrityVerified: boolean;
   includedSections: string[];
-  zipBase64: string;
+  blob: Blob;
 }> {
   const headers = await getAuthHeaders();
   const res = await fetch('/api/exports/zip', {
@@ -283,5 +283,38 @@ export async function exportVerifiedZipBundle(params: {
     headers,
     body: JSON.stringify(params),
   });
-  return parseJsonResponse(res);
+  if (!res.ok) {
+    const data = (await res.json()) as { error?: string };
+    throw new Error(data.error || `ZIP export failed with status ${res.status}`);
+  }
+  const bundleHeader = res.headers.get('X-Export-Bundle-Name');
+  const sectionsHeader = res.headers.get('X-Export-Included-Sections');
+  let includedSections: string[] = [];
+  try {
+    includedSections = sectionsHeader ? JSON.parse(sectionsHeader) as string[] : [];
+  } catch {
+    throw new Error('ZIP export returned invalid integrity metadata.');
+  }
+  const bundleName = bundleHeader ? decodeURIComponent(bundleHeader) : '';
+  const fileCount = Number(res.headers.get('X-Export-File-Count'));
+  const totalBytes = Number(res.headers.get('X-Export-Total-Bytes'));
+  const zipSha256 = res.headers.get('X-Export-SHA256') || '';
+  const integrityVerified = res.headers.get('X-Export-Integrity-Verified') === 'true';
+  if (
+    !bundleName ||
+    !Number.isSafeInteger(fileCount) ||
+    fileCount < 1 ||
+    !Number.isSafeInteger(totalBytes) ||
+    totalBytes < 1 ||
+    !/^[a-f0-9]{64}$/i.test(zipSha256) ||
+    !integrityVerified ||
+    res.headers.get('Content-Type')?.split(';')[0] !== 'application/zip'
+  ) {
+    throw new Error('ZIP export failed integrity metadata verification.');
+  }
+  const blob = await res.blob();
+  if (blob.size !== totalBytes) {
+    throw new Error('ZIP export size does not match its verified metadata.');
+  }
+  return { bundleName, fileCount, totalBytes, zipSha256, integrityVerified, includedSections, blob };
 }

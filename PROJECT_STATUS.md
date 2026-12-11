@@ -162,3 +162,10 @@ The earlier sections above contain historical snapshots. The following is the cu
 - Source review confirms `server.ts` imports Firebase Admin Auth only for `verifyIdToken`; it does not use Admin Firestore, user-management, custom-token signing, or other privileged Admin APIs.
 - The Admin app is initialized with the Firebase `projectId` from `firebase-applet-config.json`. Firebase's ID-token verification documentation states that verification requires a project ID and describes explicit `projectId` as a supported source. Do not create or mount a long-lived service-account private key solely for this verification path. If privileged Admin API features are added later, review and configure their credential requirements separately.
 - Still unverified: real Firebase Google sign-in, final authorized domain, live Firestore rules deployment, and authenticated browser acceptance. This clarification removes an unnecessary secret-key deployment prerequisite; it does not mark Firebase production acceptance complete.
+
+
+## Firebase Admin credential scope clarification — 2026-12-11
+
+- Source review confirms `server.ts` imports Firebase Admin Auth only for `verifyIdToken`; it does not use Admin Firestore, user-management, custom-token signing, or other privileged Admin APIs.
+- The Admin app is initialized with the Firebase `projectId` from `firebase-applet-config.json`. Firebase's ID-token verification documentation states that verification requires a project ID and describes explicit `projectId` as a supported source. Do not create or mount a long-lived service-account private key solely for this verification path. If privileged Admin API features are added later, review and configure their credential requirements separately.
+- Still unverified: real Firebase Google sign-in, final authorized domain, live Firestore rules deployment, and authenticated browser acceptance. This clarification removes an unnecessary secret-key deployment prerequisite; it does not mark Firebase production acceptance complete.

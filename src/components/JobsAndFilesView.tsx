@@ -262,11 +262,34 @@ export const JobsAndFilesView: React.FC<Props> = ({
     setDownloadMsg('');
     try {
       const activeAssets = orderedAssets.filter((a) => !a.archived);
+      // Character identity references are mandatory backup material even if an
+      // operator previously archived the corresponding media record.
+      const requiredReferenceIds = new Set(
+        characters.flatMap((character) => [
+          ...(character.referenceAssetId ? [character.referenceAssetId] : []),
+          ...(character.additionalRefAssetIds || []),
+        ])
+      );
+      const assetsById = new Map(orderedAssets.map((asset) => [asset.id, asset]));
+      const missingReferenceIds = [...requiredReferenceIds].filter((id) => !assetsById.has(id));
+      if (missingReferenceIds.length > 0) {
+        throw new Error(
+          `Backup blocked: ${missingReferenceIds.length} character reference image record(s) are missing from this project's asset list. Re-upload them before exporting.`
+        );
+      }
+      const backupAssets = new Map(activeAssets.map((asset) => [asset.id, asset]));
+      for (const id of requiredReferenceIds) {
+        const asset = assetsById.get(id);
+        if (asset) backupAssets.set(id, asset);
+      }
+      if (backupAssets.size > 60) {
+        throw new Error('Backup blocked: this project needs more than 60 media files. Reduce the media selection or export in smaller groups.');
+      }
       const res = await exportVerifiedZipBundle({
         project,
         characters,
         episodes,
-        includeAssets: activeAssets.map((a) => ({ assetId: a.id, fileName: a.fileName })),
+        includeAssets: [...backupAssets.values()].map((a) => ({ assetId: a.id, fileName: a.fileName })),
       });
 
       await recordExportHistory(project.id, {

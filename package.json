@@ -12,6 +12,7 @@
     "lint": "tsc --noEmit",
     "lint:rules": "eslint firestore.rules",
     "test:story-limits": "tsx server/storyLimits.test.ts",
+    "test:quota-ledger": "tsx server/quotaLedger.test.ts",
     "test:rules": "firebase emulators:exec --only firestore --project demo-dastaan-studio \"tsx firestore.rules.test.ts\""
   },
   "dependencies": {

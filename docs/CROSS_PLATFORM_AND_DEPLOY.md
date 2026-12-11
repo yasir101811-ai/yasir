@@ -1,6 +1,23 @@
-# Deployment & Cross-Platform Delivery Guide
+# Deployment & Mobile Installation Guide
 
-## 1. Web & PWA Deployment
+## 1. Desktop and laptop use
+
+Dastaan Studio remains a web application. On Windows, macOS, Linux, desktops, and laptops, users open it in a supported browser through its HTTPS web address. A separate desktop installer is not required and is not part of the delivery target.
+
+## 2. Mobile installation (PWA)
+
+The existing Vite PWA configuration uses `vite-plugin-pwa`, a web app manifest, and the icons in `public/`.
+
+- Android: open the deployed HTTPS app in Chrome and use the mobile **Install App** prompt (or Chrome menu -> **Install app / Add to Home screen**, depending on browser version).
+- iPhone/iPad: open the deployed HTTPS app in Safari, tap **Share**, then **Add to Home Screen**.
+- The in-app installation control is intentionally shown only on mobile devices. Desktop and laptop users continue using the browser without an installation prompt.
+- PWA installation requires a secure HTTPS deployment (localhost is allowed for development) and a valid manifest/service worker. Actual installation must be verified on physical Android and iOS devices after deployment.
+
+## 3. Native APK / desktop packaging
+
+A native Android APK and Windows/macOS/Linux desktop installer are out of scope for the zero-cost delivery target. Do not add Capacitor, Electron, Tauri, Android SDK, or desktop packaging work unless the user explicitly changes this requirement. The mobile PWA is the intended installable version.
+
+## 4. Deployment
 
 The web app and Express backend run together on port `3000`:
 
@@ -9,36 +26,4 @@ npm run build
 NODE_ENV=production npm start
 ```
 
-### PWA Installation
-- Configured via `vite-plugin-pwa` in `vite.config.ts` with `public/pwa-192x192.png`, `public/pwa-512x512.png`, `public/pwa-maskable-512x512.png`, and `public/apple-touch-icon.png`.
-- Desktop Chrome/Edge and Android Chrome users can install directly via the **Install App** button in the studio toolbar.
-- iOS Safari users receive guided **Share -> Add to Home Screen** instructions.
-
-## 2. Android Client Packaging (Capacitor)
-
-> Note: An APK has **not** been compiled in this Linux web container. Follow these steps on a workstation with Android SDK / Android Studio installed to package the exact same web client connected to your deployed backend:
-
-```bash
-npm install @capacitor/core @capacitor/cli @capacitor/android
-npx cap init "Dastaan Studio" "com.dastaan.studio" --web-dir=dist
-npm run build
-npx cap add android
-npx cap sync android
-npx cap open android
-```
-
-- Configure `server.url` in `capacitor.config.ts` to point to your deployed HTTPS Cloud Run URL so Google Sign-In (`authDomain` allowlist) and `/api/*` endpoints share the same origin/backend.
-
-## 3. Windows Desktop Installer (Electron / Tauri)
-
-> Note: A Windows `.exe` / `.msi` installer has **not** been built in this Linux web container. On a Windows build machine (or GitHub Actions Windows runner):
-
-### Option A: Tauri v2 (Recommended Lightweight Wrapper)
-1. Install Rust + Tauri CLI (`cargo install tauri-cli`) and WebView2.
-2. Initialize `src-tauri` pointing `frontendDist` to `../dist` (or your deployed HTTPS URL for Google OAuth).
-3. Run `cargo tauri build` to generate the `.msi` and NSIS `.exe` installer.
-
-### Option B: Electron Builder
-1. Add `electron` and `electron-builder` as devDependencies on your build workstation.
-2. Load your deployed HTTPS URL in `BrowserWindow` so Firebase Auth and `/api/*` operate identically to the web studio.
-3. Run `npx electron-builder --win nsis` to produce the Windows installer.
+The production host must support HTTPS, the Express API routes, and persistent storage appropriate for the selected deployment. A successful build alone does not prove PWA installation or backend durability; verify both on the deployed app.

@@ -23,6 +23,10 @@ export interface StoryAnalysisCharacter {
   characterDevelopment?: string;
   voiceProfileName: string;
   voiceDeliveryStyle?: string;
+  voiceTone?: string;
+  referenceAssetId?: string;
+  referenceAssetHash?: string;
+  additionalRefAssetIds?: string[];
   continuityLocked?: boolean;
 }
 
@@ -94,9 +98,12 @@ function validateCharacter(character: StoryAnalysisCharacter, field: string): vo
   for (const key of [
     'ageRange', 'facialFeatures', 'hairstyle', 'hairColour', 'bodyBuild',
     'identifyingTraits', 'wardrobeContinuity', 'speakingStyle', 'relationships',
-    'characterDevelopment', 'voiceDeliveryStyle',
+    'characterDevelopment', 'voiceDeliveryStyle', 'voiceTone', 'referenceAssetId', 'referenceAssetHash',
   ] as const) {
     if (character[key] !== undefined) assertString(character[key], `${field}.${key}`);
+  }
+  if (character.additionalRefAssetIds !== undefined) {
+    assertStringArray(character.additionalRefAssetIds, `${field}.additionalRefAssetIds`);
   }
   if (character.continuityLocked !== undefined && typeof character.continuityLocked !== 'boolean') {
     throw new Error(`Story analysis field "${field}.continuityLocked" must be a boolean.`);
@@ -248,7 +255,8 @@ export function mergeStoryAnalysisChunks(
     const immutableIdentityFields = new Set([
       'permanentCharacterCode', 'ageRange', 'facialFeatures', 'hairstyle',
       'hairColour', 'bodyBuild', 'identifyingTraits', 'wardrobeContinuity',
-      'voiceProfileName', 'voiceDeliveryStyle',
+      'voiceProfileName', 'voiceDeliveryStyle', 'voiceTone',
+      'referenceAssetId', 'referenceAssetHash', 'additionalRefAssetIds',
     ]);
     for (const [field, value] of Object.entries(character)) {
       if (existingIsLocked && immutableIdentityFields.has(field)) continue;

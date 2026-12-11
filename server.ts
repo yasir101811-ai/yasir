@@ -31,6 +31,7 @@ import { writeNewFileAtomic } from './server/atomicAssetFile.ts';
 import { readRegularAssetFile } from './server/assetFilesystem.ts';
 import { getProviderMatrix, probeGeminiTextAccess } from './server/providers/providerRegistry.ts';
 import { resolveAppPort } from './server/listenPort.ts';
+import { resolveDataDirectory } from './server/storagePaths.ts';
 
 const firebaseConfigPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
 const firebaseConfig = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf-8')) as {
@@ -43,7 +44,7 @@ const adminApp = getAdminApps().length
   : initializeAdminApp({ projectId: firebaseConfig.projectId });
 const adminAuth = getAdminAuth(adminApp);
 
-const ASSETS_BASE_DIR = path.resolve(process.cwd(), 'data', 'assets');
+const ASSETS_BASE_DIR = path.join(resolveDataDirectory(process.env.DASTAAN_DATA_DIR), 'assets');
 if (!fs.existsSync(ASSETS_BASE_DIR)) {
   fs.mkdirSync(ASSETS_BASE_DIR, { recursive: true });
 }

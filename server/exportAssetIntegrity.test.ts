@@ -70,3 +70,12 @@ assert.throws(
   () => verifyExportAsset({ ...request, fileName: 'renamed.mp4' }, 'project_1', 'user_1', metadata, bytes, new Set()),
   /different project or owner/,
 );
+
+assert.throws(
+  () => verifyExportAsset(request, 'project_1', 'user_1', metadata, Buffer.alloc(35 * 1024 * 1024 + 1), new Set()),
+  /35 MB per-file limit/,
+);
+assert.throws(
+  () => verifyExportAsset(request, 'project_1', 'user_1', metadata, Buffer.alloc(0), new Set()),
+  /empty or exceeds/,
+);

@@ -27,6 +27,8 @@ jobs:
         run: npm run lint
       - name: Test story length safety
         run: npm run test:story-limits
+      - name: Test oversized story job rejection before quota or provider use
+        run: npm run test:story-limit-job-integration
       - name: Test lossless story chunking
         run: npm run test:story-chunking
       - name: Test long-story analysis merge foundation

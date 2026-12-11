@@ -1,0 +1,6 @@
+{
+  "name": "Dastaan Studio",
+  "description": "Free-Mode AI Drama Production Studio for story bibles, character continuity, free-tier script & Urdu dialogue breakdown, durable job queues, and verified ZIP exports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

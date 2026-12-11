@@ -1,0 +1,825 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { GoogleGenAI, Type } from '@google/genai';
+import {
+  assertFreeTierModel,
+  consumeUserQuota,
+  type FreeTierModel,
+} from './freeTierPolicy.ts';
+
+export type JobType =
+  | 'full_story_analysis'
+  | 'episode_plan'
+  | 'story_outline'
+  | 'scene_breakdown'
+  | 'urdu_dialogue'
+  | 'continuity_audit'
+  | 'prompt_synthesis';
+
+export type JobStatus =
+  | 'pending'
+  | 'queued'
+  | 'processing'
+  | 'running'
+  | 'completed'
+  | 'failed'
+  | 'cancelled';
+
+export interface JobCharacterContext {
+  permanentCharacterCode: string;
+  name: string;
+  role: string;
+  appearanceNotes?: string;
+  facialFeatures?: string;
+  hairstyle?: string;
+  hairColour?: string;
+  bodyBuild?: string;
+  identifyingTraits?: string;
+  wardrobeContinuity?: string;
+  voiceProfileName: string;
+  voiceTone?: string;
+  continuityLocked: boolean;
+}
+
+export interface PersistedJob {
+  id: string;
+  ownerId: string;
+  projectId: string;
+  episodeId?: string;
+  sceneId?: string;
+  clipId?: string;
+  jobType: JobType;
+  provider: string;
+  model: FreeTierModel;
+  idempotencyKey: string;
+  status: JobStatus;
+  attempts: number;
+  maxAttempts: number;
+  estimatedCostUsd: number;
+  payload: {
+    projectTitle: string;
+    genre: string;
+    language: string;
+    logline: string;
+    storyBible: string;
+    originalStory?: string;
+    preferredEpisodeCount?: number;
+    desiredEpisodeMinutes?: number;
+    supportedClipSeconds?: number;
+    episodeNumber?: number;
+    episodeTitle?: string;
+    episodeSynopsis?: string;
+    existingUrduScript?: string;
+    userNotes?: string;
+    characters: JobCharacterContext[];
+  };
+  result?: Record<string, unknown>;
+  resultSummary?: string;
+  errorMessage?: string;
+  createdAt: string;
+  updatedAt: string;
+  completedAt?: string;
+}
+
+const DATA_DIR = path.resolve(process.cwd(), 'data');
+const JOBS_FILE = path.join(DATA_DIR, 'jobs.json');
+
+function ensureDir(): void {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+}
+
+function readJobsFromDisk(): PersistedJob[] {
+  ensureDir();
+  if (!fs.existsSync(JOBS_FILE)) {
+    return [];
+  }
+  try {
+    const raw = fs.readFileSync(JOBS_FILE, 'utf-8');
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as PersistedJob[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeJobsToDisk(jobs: PersistedJob[]): void {
+  ensureDir();
+  const tmp = `${JOBS_FILE}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(jobs, null, 2), 'utf-8');
+  fs.renameSync(tmp, JOBS_FILE);
+}
+
+let writeQueue = Promise.resolve();
+function withStoreLock<T>(fn: () => T): Promise<T> {
+  const next = writeQueue.then(() => fn());
+  writeQueue = next.then(
+    () => undefined,
+    () => undefined
+  );
+  return next;
+}
+
+let aiClient: GoogleGenAI | null = null;
+function getGeminiClient(): GoogleGenAI {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+    throw new Error(
+      'GEMINI_API_KEY is not configured in server environment. Add a free-tier Gemini API key in Settings > Secrets or edit manually.'
+    );
+  }
+  if (!aiClient) {
+    aiClient = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
+      },
+    });
+  }
+  return aiClient;
+}
+
+const activeQueue: string[] = [];
+let workerRunning = false;
+
+export async function listUserJobs(ownerId: string, projectId?: string): Promise<PersistedJob[]> {
+  const jobs = readJobsFromDisk();
+  return jobs
+    .filter((j) => j.ownerId === ownerId && (!projectId || j.projectId === projectId))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function getUserJob(ownerId: string, jobId: string): Promise<PersistedJob | null> {
+  const jobs = readJobsFromDisk();
+  return jobs.find((j) => j.id === jobId && j.ownerId === ownerId) ?? null;
+}
+
+export async function enqueueJob(input: {
+  ownerId: string;
+  projectId: string;
+  episodeId?: string;
+  sceneId?: string;
+  clipId?: string;
+  jobType: JobType;
+  model: string;
+  idempotencyKey: string;
+  payload: PersistedJob['payload'];
+}): Promise<{ job: PersistedJob; deduplicated: boolean }> {
+  const verifiedModel = assertFreeTierModel(input.model);
+
+  return withStoreLock(() => {
+    const jobs = readJobsFromDisk();
+    const existing = jobs.find(
+      (j) =>
+        j.ownerId === input.ownerId &&
+        j.projectId === input.projectId &&
+        j.idempotencyKey === input.idempotencyKey
+    );
+    if (existing) {
+      return { job: existing, deduplicated: true };
+    }
+
+    consumeUserQuota(input.ownerId);
+
+    const now = new Date().toISOString();
+    const job: PersistedJob = {
+      id: `job_${crypto.randomBytes(8).toString('hex')}`,
+      ownerId: input.ownerId,
+      projectId: input.projectId,
+      episodeId: input.episodeId,
+      sceneId: input.sceneId,
+      clipId: input.clipId,
+      jobType: input.jobType,
+      provider: verifiedModel === 'local-llm' ? 'local-openai-compatible' : 'google-gemini-free',
+      model: verifiedModel,
+      idempotencyKey: input.idempotencyKey,
+      status: 'pending',
+      attempts: 0,
+      maxAttempts: 3,
+      estimatedCostUsd: 0,
+      payload: input.payload,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    jobs.push(job);
+    writeJobsToDisk(jobs);
+
+    activeQueue.push(job.id);
+    void scheduleWorker();
+
+    return { job, deduplicated: false };
+  });
+}
+
+export async function retryUserJob(ownerId: string, jobId: string): Promise<PersistedJob> {
+  return withStoreLock(() => {
+    const jobs = readJobsFromDisk();
+    const idx = jobs.findIndex((j) => j.id === jobId && j.ownerId === ownerId);
+    if (idx === -1) {
+      throw new Error('Job not found.');
+    }
+    const job = jobs[idx];
+    assertFreeTierModel(job.model);
+    if (job.status === 'completed') {
+      return job;
+    }
+    consumeUserQuota(ownerId);
+    job.status = 'queued';
+    job.errorMessage = undefined;
+    job.updatedAt = new Date().toISOString();
+    jobs[idx] = job;
+    writeJobsToDisk(jobs);
+
+    if (!activeQueue.includes(job.id)) {
+      activeQueue.push(job.id);
+    }
+    void scheduleWorker();
+    return job;
+  });
+}
+
+export async function cancelUserJob(ownerId: string, jobId: string): Promise<PersistedJob> {
+  return withStoreLock(() => {
+    const jobs = readJobsFromDisk();
+    const idx = jobs.findIndex((j) => j.id === jobId && j.ownerId === ownerId);
+    if (idx === -1) {
+      throw new Error('Job not found.');
+    }
+    const job = jobs[idx];
+    if (job.status === 'completed' || job.status === 'failed') {
+      return job;
+    }
+    job.status = 'cancelled';
+    job.updatedAt = new Date().toISOString();
+    jobs[idx] = job;
+    writeJobsToDisk(jobs);
+    return job;
+  });
+}
+
+export async function resumePendingJobs(): Promise<void> {
+  await withStoreLock(() => {
+    const jobs = readJobsFromDisk();
+    let changed = false;
+    for (const job of jobs) {
+      if (job.status === 'running' || job.status === 'processing' || job.status === 'queued' || job.status === 'pending') {
+        job.status = 'queued';
+        job.updatedAt = new Date().toISOString();
+        changed = true;
+        if (!activeQueue.includes(job.id)) {
+          activeQueue.push(job.id);
+        }
+      }
+    }
+    if (changed) {
+      writeJobsToDisk(jobs);
+    }
+  });
+  if (activeQueue.length > 0) {
+    void scheduleWorker();
+  }
+}
+
+async function scheduleWorker(): Promise<void> {
+  if (workerRunning) return;
+  workerRunning = true;
+  try {
+    while (activeQueue.length > 0) {
+      const nextId = activeQueue.shift();
+      if (!nextId) continue;
+      await processSingleJob(nextId);
+    }
+  } finally {
+    workerRunning = false;
+  }
+}
+
+async function updateJobRecord(
+  jobId: string,
+  updater: (job: PersistedJob) => void
+): Promise<PersistedJob | null> {
+  return withStoreLock(() => {
+    const jobs = readJobsFromDisk();
+    const idx = jobs.findIndex((j) => j.id === jobId);
+    if (idx === -1) return null;
+    updater(jobs[idx]);
+    jobs[idx].updatedAt = new Date().toISOString();
+    writeJobsToDisk(jobs);
+    return jobs[idx];
+  });
+}
+
+async function processSingleJob(jobId: string): Promise<void> {
+  const current = readJobsFromDisk().find((j) => j.id === jobId);
+  if (!current || current.status === 'cancelled' || current.status === 'completed') {
+    return;
+  }
+
+  const job = await updateJobRecord(jobId, (j) => {
+    j.status = 'processing';
+    j.attempts += 1;
+    j.errorMessage = undefined;
+  });
+  if (!job) return;
+
+  try {
+    const verifiedModel = assertFreeTierModel(job.model);
+    const result = await executeFreeTierGeneration(verifiedModel, job.jobType, job.payload);
+    await updateJobRecord(jobId, (j) => {
+      if (j.status === 'cancelled') return;
+      j.status = 'completed';
+      j.result = result.data;
+      j.resultSummary = result.summary;
+      j.completedAt = new Date().toISOString();
+    });
+  } catch (err) {
+    const rawMsg = err instanceof Error ? err.message : String(err);
+    const msg = /free tier is not available|PERMISSION_DENIED/i.test(rawMsg)
+      ? `This feature is unavailable in Free Mode for the current Gemini project key (${rawMsg}). All manual Story Bible, Scene Breakdown, Urdu Script, Asset Upload, and Download tools remain fully functional at $0.00 cost.`
+      : rawMsg;
+    const isTransient = /429|RESOURCE_EXHAUSTED|503|UNAVAILABLE|timeout|ECONNRESET/i.test(rawMsg);
+
+    const updated = await updateJobRecord(jobId, (j) => {
+      if (j.status === 'cancelled') return;
+      j.errorMessage = msg.slice(0, 950);
+      if (isTransient && j.attempts < j.maxAttempts) {
+        j.status = 'queued';
+      } else {
+        j.status = 'failed';
+      }
+    });
+
+    if (updated && updated.status === 'queued') {
+      const backoffMs = 1500 * updated.attempts;
+      await new Promise((resolve) => setTimeout(resolve, backoffMs));
+      if (!activeQueue.includes(jobId)) {
+        activeQueue.push(jobId);
+      }
+    }
+  }
+}
+
+async function callLocalOpenAICompatible(
+  systemInstruction: string,
+  prompt: string
+): Promise<string> {
+  const baseUrl = process.env.LOCAL_LLM_BASE_URL?.trim();
+  if (!baseUrl) {
+    throw new Error('LOCAL_LLM_BASE_URL is not configured.');
+  }
+  const modelName = process.env.LOCAL_LLM_MODEL?.trim() || 'qwen2.5:7b';
+  const res = await fetch(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: modelName,
+      response_format: { type: 'json_object' },
+      messages: [
+        { role: 'system', content: systemInstruction },
+        { role: 'user', content: prompt },
+      ],
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(`Local LLM endpoint returned HTTP ${res.status}`);
+  }
+  const json = (await res.json()) as {
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  return json.choices?.[0]?.message?.content || '{}';
+}
+
+async function generateStructuredJson(
+  model: FreeTierModel,
+  systemInstruction: string,
+  prompt: string,
+  schema: Record<string, unknown>
+): Promise<Record<string, unknown>> {
+  if (model === 'local-llm') {
+    const raw = await callLocalOpenAICompatible(
+      `${systemInstruction}\nReturn valid JSON only.`,
+      prompt
+    );
+    return JSON.parse(raw) as Record<string, unknown>;
+  }
+
+  const ai = getGeminiClient();
+  const response = await ai.models.generateContent({
+    model,
+    contents: prompt,
+    config: {
+      systemInstruction,
+      responseMimeType: 'application/json',
+      responseSchema: schema as never,
+    },
+  });
+  return JSON.parse((response.text ?? '{}').trim()) as Record<string, unknown>;
+}
+
+async function executeFreeTierGeneration(
+  model: FreeTierModel,
+  jobType: JobType,
+  payload: PersistedJob['payload']
+): Promise<{ data: Record<string, unknown>; summary: string }> {
+  const characterSheet =
+    payload.characters.length > 0
+      ? payload.characters
+          .map(
+            (c) =>
+              `- [${c.permanentCharacterCode}] ${c.name} (${c.role}) | Voice: ${c.voiceProfileName} (${c.voiceTone || 'natural'}) | Face: ${c.facialFeatures || c.appearanceNotes || 'unknown'} | Hair: ${c.hairstyle || ''} ${c.hairColour || ''} | Wardrobe: ${c.wardrobeContinuity || 'n/a'} | Locked: ${c.continuityLocked ? 'YES' : 'NO'}`
+          )
+          .join('\n')
+      : 'No characters registered yet.';
+
+  if (jobType === 'full_story_analysis') {
+    const storyText = (payload.originalStory || payload.storyBible || payload.logline).slice(0, 100000);
+    const parsed = await generateStructuredJson(
+      model,
+      'You are an archival drama script analyst. Analyze the submitted original story FAITHFULLY. Never invent facts, characters, events, or dialogue not supported by the story. Mark any unspecified physical trait or age as "[UNKNOWN - NEEDS REVIEW]". Preserve original chronology.',
+      `Analyze this complete original drama story and extract structured Story Bible data:
+Project: ${payload.projectTitle} (${payload.genre}, ${payload.language})
+Existing Locked Characters (preserve exact permanentCharacterCode if matching):
+${characterSheet}
+
+ORIGINAL STORY:
+${storyText}`,
+      {
+        type: Type.OBJECT,
+        properties: {
+          storyBible: { type: Type.STRING },
+          storyAnalysis: {
+            type: Type.OBJECT,
+            properties: {
+              mainPlot: { type: Type.STRING },
+              subplots: { type: Type.ARRAY, items: { type: Type.STRING } },
+              timeline: { type: Type.STRING },
+              unresolvedStorylines: { type: Type.ARRAY, items: { type: Type.STRING } },
+              events: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    order: { type: Type.INTEGER },
+                    title: { type: Type.STRING },
+                    summary: { type: Type.STRING },
+                    locationName: { type: Type.STRING },
+                    charactersInvolved: { type: Type.ARRAY, items: { type: Type.STRING } },
+                    timeMarker: { type: Type.STRING },
+                  },
+                  required: ['order', 'title', 'summary', 'locationName', 'charactersInvolved', 'timeMarker'],
+                },
+              },
+            },
+            required: ['mainPlot', 'subplots', 'timeline', 'unresolvedStorylines', 'events'],
+          },
+          locations: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                locationId: { type: Type.STRING },
+                name: { type: Type.STRING },
+                interiorExterior: { type: Type.STRING },
+                environment: { type: Type.STRING },
+                timeOfDay: { type: Type.STRING },
+                associatedCharacters: { type: Type.ARRAY, items: { type: Type.STRING } },
+                continuityRequirements: { type: Type.STRING },
+              },
+              required: ['locationId', 'name', 'interiorExterior', 'environment', 'timeOfDay', 'associatedCharacters', 'continuityRequirements'],
+            },
+          },
+          extractedCharacters: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                permanentCharacterCode: { type: Type.STRING },
+                name: { type: Type.STRING },
+                role: { type: Type.STRING },
+                ageRange: { type: Type.STRING },
+                facialFeatures: { type: Type.STRING },
+                hairstyle: { type: Type.STRING },
+                hairColour: { type: Type.STRING },
+                bodyBuild: { type: Type.STRING },
+                identifyingTraits: { type: Type.STRING },
+                wardrobeContinuity: { type: Type.STRING },
+                speakingStyle: { type: Type.STRING },
+                relationships: { type: Type.STRING },
+                characterDevelopment: { type: Type.STRING },
+                voiceProfileName: { type: Type.STRING },
+                voiceDeliveryStyle: { type: Type.STRING },
+              },
+              required: ['permanentCharacterCode', 'name', 'role', 'voiceProfileName'],
+            },
+          },
+        },
+        required: ['storyBible', 'storyAnalysis', 'locations', 'extractedCharacters'],
+      }
+    );
+
+    const chars = Array.isArray(parsed.extractedCharacters) ? parsed.extractedCharacters : [];
+    const locs = Array.isArray(parsed.locations) ? parsed.locations : [];
+    return {
+      data: {
+        storyBibleAddition: String(parsed.storyBible || ''),
+        storyAnalysis: {
+          ...(parsed.storyAnalysis as Record<string, unknown>),
+          analyzedAt: new Date().toISOString(),
+          analyzedByModel: model,
+          reviewedByUser: false,
+        },
+        locations: locs,
+        extractedCharacters: chars,
+      },
+      summary: `Analyzed full story: ${chars.length} characters, ${locs.length} locations extracted via ${model} ($0.00).`,
+    };
+  }
+
+  if (jobType === 'episode_plan') {
+    const epCount = Math.max(1, Math.min(20, payload.preferredEpisodeCount || 3));
+    const epMinutes = Math.max(1, Math.min(60, payload.desiredEpisodeMinutes || 5));
+    const clipSec = Math.max(2, Math.min(30, payload.supportedClipSeconds || 5));
+    const storyText = (payload.originalStory || payload.storyBible || payload.logline).slice(0, 100000);
+
+    const parsed = await generateStructuredJson(
+      model,
+      'You are an executive drama planner. Divide the original story chronologically into episodes, scenes, and shots WITHOUT altering events or adding unrelated characters. Calculate clipCount = ceil(durationSeconds / supportedClipSeconds). Set backgroundMusicEnabled = false by default.',
+      `Plan ${epCount} episode(s) (~${epMinutes} min target each, supported clip duration: ${clipSec}s) from this story:
+Characters:
+${characterSheet}
+
+Story Bible:
+${payload.storyBible}
+
+Original Story:
+${storyText}
+
+Creator Notes: ${payload.userNotes || 'Follow strict chronological story order.'}`,
+      {
+        type: Type.OBJECT,
+        properties: {
+          episodePlans: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                episodeNumber: { type: Type.INTEGER },
+                title: { type: Type.STRING },
+                synopsis: { type: Type.STRING },
+                storyDivisionSummary: { type: Type.STRING },
+                targetDurationMinutes: { type: Type.INTEGER },
+                urduScript: { type: Type.STRING },
+                voiceDirectionNotes: { type: Type.STRING },
+                scenes: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      sceneNumber: { type: Type.INTEGER },
+                      heading: { type: Type.STRING },
+                      sceneDescription: { type: Type.STRING },
+                      location: { type: Type.STRING },
+                      timeOfDay: { type: Type.STRING },
+                      charactersPresent: { type: Type.ARRAY, items: { type: Type.STRING } },
+                      characterCodes: { type: Type.ARRAY, items: { type: Type.STRING } },
+                      characterActions: { type: Type.STRING },
+                      facialExpressions: { type: Type.STRING },
+                      speakerId: { type: Type.STRING },
+                      cameraFraming: { type: Type.STRING },
+                      cameraMovement: { type: Type.STRING },
+                      lighting: { type: Type.STRING },
+                      visualPrompt: { type: Type.STRING },
+                      videoPrompt: { type: Type.STRING },
+                      cameraDirection: { type: Type.STRING },
+                      urduDialogue: { type: Type.STRING },
+                      voiceDirection: { type: Type.STRING },
+                      emotion: { type: Type.STRING },
+                      pronunciationNotes: { type: Type.STRING },
+                      soundEffects: { type: Type.STRING },
+                      durationSeconds: { type: Type.INTEGER },
+                      continuityNotes: { type: Type.STRING },
+                    },
+                    required: ['sceneNumber', 'heading', 'location', 'timeOfDay', 'charactersPresent', 'characterCodes', 'visualPrompt', 'videoPrompt', 'cameraDirection', 'urduDialogue', 'voiceDirection', 'durationSeconds', 'continuityNotes'],
+                  },
+                },
+              },
+              required: ['episodeNumber', 'title', 'synopsis', 'storyDivisionSummary', 'targetDurationMinutes', 'urduScript', 'voiceDirectionNotes', 'scenes'],
+            },
+          },
+        },
+        required: ['episodePlans'],
+      }
+    );
+
+    const plans = Array.isArray(parsed.episodePlans) ? parsed.episodePlans : [];
+    // Attach deterministic numeric ordering & filenames
+    let globalDramaOrder = 1;
+    for (const ep of plans as Array<{ episodeNumber: number; scenes: Array<Record<string, unknown>> }>) {
+      const epPad = String(ep.episodeNumber).padStart(2, '0');
+      for (const sc of ep.scenes || []) {
+        const scNum = Number(sc.sceneNumber || 1);
+        const scPad = String(scNum).padStart(2, '0');
+        const dur = Number(sc.durationSeconds || clipSec);
+        sc.episodeOrder = ep.episodeNumber;
+        sc.sceneOrder = scNum;
+        sc.clipOrder = 1;
+        sc.dramaOrder = globalDramaOrder++;
+        sc.clipCount = Math.max(1, Math.ceil(dur / clipSec));
+        sc.backgroundMusicEnabled = false;
+        sc.mediaFileName = `Episode_${epPad}_Scene_${scPad}_Clip_001.mp4`;
+        sc.clipStatus = 'pending';
+      }
+    }
+
+    return {
+      data: { episodePlans: plans },
+      summary: `Planned ${plans.length} episodes with numeric shot ordering via ${model} ($0.00).`,
+    };
+  }
+
+  if (jobType === 'story_outline') {
+    const parsed = await generateStructuredJson(
+      model,
+      'You are an experienced television drama showrunner. Never alter permanent character codes or locked voice profiles. Write crisp production-ready drama outlines.',
+      `Project: ${payload.projectTitle} (${payload.genre}, ${payload.language})
+Logline: ${payload.logline}
+Existing Story Bible:
+${payload.storyBible || 'None yet.'}
+
+Registered Characters (preserve permanent character codes verbatim):
+${characterSheet}
+
+Creator Notes: ${payload.userNotes || 'Develop dramatic arc and episode premise.'}`,
+      {
+        type: Type.OBJECT,
+        properties: {
+          storyBibleAddition: { type: Type.STRING },
+          synopsis: { type: Type.STRING },
+        },
+        required: ['storyBibleAddition', 'synopsis'],
+      }
+    );
+    return {
+      data: {
+        storyBibleAddition: String(parsed.storyBibleAddition ?? ''),
+        synopsis: String(parsed.synopsis ?? ''),
+      },
+      summary: `Generated story bible expansion & episode synopsis using ${model} ($0.00 Free Tier).`,
+    };
+  }
+
+  if (jobType === 'scene_breakdown' || jobType === 'prompt_synthesis') {
+    const clipSec = Math.max(2, Math.min(30, payload.supportedClipSeconds || 5));
+    const parsed = await generateStructuredJson(
+      model,
+      'You are a drama director and continuity supervisor. Every scene must reference exact permanentCharacterCode values from the roster, calculate clipCount = ceil(durationSeconds / supportedClipSeconds), and keep backgroundMusicEnabled = false.',
+      `Project: ${payload.projectTitle} (${payload.genre}, ${payload.language})
+Episode #${payload.episodeNumber ?? 1}: ${payload.episodeTitle ?? 'Untitled Episode'}
+Synopsis: ${payload.episodeSynopsis || payload.logline}
+Supported Clip Duration: ${clipSec}s
+Story Bible: ${payload.storyBible || 'Standard realist drama.'}
+
+Permanent Character Roster (MUST reference exact characterCodes in every scene):
+${characterSheet}
+
+Additional Direction: ${payload.userNotes || 'Create 4 to 6 cinematic drama scenes.'}`,
+      {
+        type: Type.OBJECT,
+        properties: {
+          scenes: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                sceneNumber: { type: Type.INTEGER },
+                heading: { type: Type.STRING },
+                sceneDescription: { type: Type.STRING },
+                location: { type: Type.STRING },
+                timeOfDay: { type: Type.STRING },
+                charactersPresent: { type: Type.ARRAY, items: { type: Type.STRING } },
+                characterCodes: { type: Type.ARRAY, items: { type: Type.STRING } },
+                characterActions: { type: Type.STRING },
+                facialExpressions: { type: Type.STRING },
+                speakerId: { type: Type.STRING },
+                cameraFraming: { type: Type.STRING },
+                cameraMovement: { type: Type.STRING },
+                lighting: { type: Type.STRING },
+                visualPrompt: { type: Type.STRING },
+                videoPrompt: { type: Type.STRING },
+                cameraDirection: { type: Type.STRING },
+                urduDialogue: { type: Type.STRING },
+                voiceDirection: { type: Type.STRING },
+                emotion: { type: Type.STRING },
+                pronunciationNotes: { type: Type.STRING },
+                soundEffects: { type: Type.STRING },
+                durationSeconds: { type: Type.INTEGER },
+                continuityNotes: { type: Type.STRING },
+              },
+              required: [
+                'sceneNumber',
+                'heading',
+                'location',
+                'timeOfDay',
+                'charactersPresent',
+                'characterCodes',
+                'visualPrompt',
+                'videoPrompt',
+                'cameraDirection',
+                'urduDialogue',
+                'voiceDirection',
+                'durationSeconds',
+                'continuityNotes',
+              ],
+            },
+          },
+        },
+        required: ['scenes'],
+      }
+    );
+    const epNum = payload.episodeNumber ?? 1;
+    const epPad = String(epNum).padStart(2, '0');
+    const scenes = (Array.isArray(parsed.scenes) ? parsed.scenes : []).slice(0, 24).map((sc: Record<string, unknown>, i: number) => {
+      const scNum = Number(sc.sceneNumber || i + 1);
+      const scPad = String(scNum).padStart(2, '0');
+      const dur = Number(sc.durationSeconds || clipSec);
+      return {
+        ...sc,
+        episodeOrder: epNum,
+        sceneOrder: scNum,
+        clipOrder: 1,
+        dramaOrder: (epNum - 1) * 100 + scNum,
+        clipCount: Math.max(1, Math.ceil(dur / clipSec)),
+        backgroundMusicEnabled: false,
+        mediaFileName: `Episode_${epPad}_Scene_${scPad}_Clip_001.mp4`,
+        clipStatus: 'pending',
+      };
+    });
+    return {
+      data: { scenes },
+      summary: `Broke down ${scenes.length} scenes with character continuity codes & prompts using ${model} ($0.00 Free Tier).`,
+    };
+  }
+
+  if (jobType === 'urdu_dialogue') {
+    const parsed = await generateStructuredJson(
+      model,
+      'You are an acclaimed Urdu drama scriptwriter. Write natural, culturally authentic Urdu dialogue in Urdu Unicode script paired with exact speaker codes, emotion tags, and pronunciation/voice-acting direction.',
+      `Project: ${payload.projectTitle} (${payload.genre})
+Episode #${payload.episodeNumber ?? 1}: ${payload.episodeTitle ?? 'Untitled'}
+Synopsis: ${payload.episodeSynopsis || payload.logline}
+Existing Script Draft:
+${payload.existingUrduScript || 'None yet.'}
+
+Registered Characters & Locked Voice Profiles:
+${characterSheet}
+
+Notes: ${payload.userNotes || 'Extract and prepare Urdu screenplay dialogue with speaker IDs and emotion cues.'}`,
+      {
+        type: Type.OBJECT,
+        properties: {
+          urduScript: { type: Type.STRING },
+          voiceDirectionNotes: { type: Type.STRING },
+        },
+        required: ['urduScript', 'voiceDirectionNotes'],
+      }
+    );
+    return {
+      data: {
+        urduScript: String(parsed.urduScript ?? ''),
+        voiceDirectionNotes: String(parsed.voiceDirectionNotes ?? ''),
+      },
+      summary: `Prepared Urdu dialogue & voice direction script using ${model} ($0.00 Free Tier).`,
+    };
+  }
+
+  // continuity_audit
+  const parsed = await generateStructuredJson(
+    model,
+    'You are a meticulous script & character continuity supervisor. Identify any missing character codes, unreferenced wardrobe continuity, facial/hair mismatches, or voice profile inconsistencies.',
+    `Audit continuity for Episode #${payload.episodeNumber ?? 1} (${payload.episodeTitle ?? 'Untitled'}).
+Characters:
+${characterSheet}
+
+Episode Synopsis: ${payload.episodeSynopsis || ''}
+Urdu Script: ${payload.existingUrduScript || ''}
+Notes: ${payload.userNotes || ''}`,
+    {
+      type: Type.OBJECT,
+      properties: {
+        continuityReport: { type: Type.STRING },
+      },
+      required: ['continuityReport'],
+    }
+  );
+  return {
+    data: {
+      continuityReport: String(parsed.continuityReport ?? ''),
+    },
+    summary: `Completed continuity validation audit using ${model} ($0.00 Free Tier).`,
+  };
+}

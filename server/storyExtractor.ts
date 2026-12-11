@@ -1,0 +1,172 @@
+import JSZip from 'jszip';
+
+export interface StoryExtractionResult {
+  sourceType: 'txt' | 'docx' | 'pdf';
+  fileName: string;
+  byteSize: number;
+  pageCount: number;
+  characterCount: number;
+  wordCount: number;
+  extractedText: string;
+  warnings: string[];
+}
+
+function decodeXmlEntities(text: string): string {
+  return text
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_m, dec) => String.fromCodePoint(Number(dec)))
+    .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex) => String.fromCodePoint(parseInt(hex, 16)));
+}
+
+export async function extractStoryFromBuffer(
+  buffer: Buffer,
+  fileName: string,
+  mimeType?: string
+): Promise<StoryExtractionResult> {
+  const lower = fileName.toLowerCase();
+  const warnings: string[] = [];
+
+  // 1. Plain Text (.txt)
+  if (lower.endsWith('.txt') || mimeType === 'text/plain') {
+    const text = buffer.toString('utf-8').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').trim();
+    if (!text) {
+      throw new Error('The uploaded TXT file is empty.');
+    }
+    const words = text.split(/\s+/).filter(Boolean).length;
+    return {
+      sourceType: 'txt',
+      fileName,
+      byteSize: buffer.length,
+      pageCount: 1,
+      characterCount: text.length,
+      wordCount: words,
+      extractedText: text,
+      warnings,
+    };
+  }
+
+  // 2. Word Document (.docx)
+  if (
+    lower.endsWith('.docx') ||
+    mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  ) {
+    let zip: JSZip;
+    try {
+      zip = await JSZip.loadAsync(buffer);
+    } catch {
+      throw new Error('The uploaded file is not a valid DOCX archive (corrupted or legacy .doc format).');
+    }
+    const docEntry = zip.file('word/document.xml');
+    if (!docEntry) {
+      throw new Error('DOCX archive is missing word/document.xml.');
+    }
+    const xml = await docEntry.async('string');
+
+    // Extract paragraphs cleanly preserving line breaks and Urdu Unicode text
+    const paragraphMatches = xml.match(/<w:p\b[\s\S]*?<\/w:p>/g) ?? [];
+    const paragraphs: string[] = [];
+    for (const pXml of paragraphMatches) {
+      const normalized = pXml.replace(/<w:br\b[^>]*\/>/g, '\n').replace(/<w:tab\b[^>]*\/>/g, '\t');
+      const runTexts: string[] = [];
+      const textRegex = /<w:t\b[^>]*>([\s\S]*?)<\/w:t>/g;
+      let match: RegExpExecArray | null;
+      while ((match = textRegex.exec(normalized)) !== null) {
+        runTexts.push(decodeXmlEntities(match[1]));
+      }
+      const line = runTexts.join('').trimEnd();
+      if (line.length > 0) {
+        paragraphs.push(line);
+      }
+    }
+
+    const text = paragraphs.join('\n\n').trim();
+    if (!text) {
+      throw new Error('No readable text was found inside the DOCX document.');
+    }
+    const words = text.split(/\s+/).filter(Boolean).length;
+    return {
+      sourceType: 'docx',
+      fileName,
+      byteSize: buffer.length,
+      pageCount: Math.max(1, Math.ceil(words / 350)),
+      characterCount: text.length,
+      wordCount: words,
+      extractedText: text,
+      warnings,
+    };
+  }
+
+  // 3. PDF Document (.pdf)
+  if (lower.endsWith('.pdf') || mimeType === 'application/pdf') {
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+    const loadingTask = pdfjs.getDocument({
+      data: new Uint8Array(buffer),
+      useSystemFonts: true,
+      disableFontFace: true,
+    });
+    const pdfDoc = await loadingTask.promise;
+    const totalPages = pdfDoc.numPages;
+    const pageTexts: string[] = [];
+    const emptyPages: number[] = [];
+
+    for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
+      const page = await pdfDoc.getPage(pageNum);
+      const content = await page.getTextContent();
+      let lastY: number | null = null;
+      let line = '';
+      const lines: string[] = [];
+
+      for (const item of content.items) {
+        if (!('str' in item)) continue;
+        const y = Array.isArray(item.transform) ? item.transform[5] : null;
+        if (lastY !== null && y !== null && Math.abs(y - lastY) > 4) {
+          if (line.trim()) lines.push(line.trim());
+          line = item.str;
+        } else {
+          line += (line && item.str && !line.endsWith(' ') && !item.str.startsWith(' ') ? ' ' : '') + item.str;
+        }
+        lastY = y;
+      }
+      if (line.trim()) lines.push(line.trim());
+
+      const pageText = lines.join('\n').trim();
+      if (!pageText) {
+        emptyPages.push(pageNum);
+      } else {
+        pageTexts.push(pageText);
+      }
+    }
+
+    const fullText = pageTexts.join('\n\n').trim();
+    if (!fullText) {
+      throw new Error(
+        `This PDF (${totalPages} page${totalPages === 1 ? '' : 's'}) appears to be scanned or image-only with no extractable text layer. OCR is not connected in Free Mode.`
+      );
+    }
+    if (emptyPages.length > 0) {
+      warnings.push(
+        `Pages with no extractable text (possibly scanned images): ${emptyPages.join(', ')}. OCR is not connected in Free Mode.`
+      );
+    }
+
+    const words = fullText.split(/\s+/).filter(Boolean).length;
+    return {
+      sourceType: 'pdf',
+      fileName,
+      byteSize: buffer.length,
+      pageCount: totalPages,
+      characterCount: fullText.length,
+      wordCount: words,
+      extractedText: fullText,
+      warnings,
+    };
+  }
+
+  throw new Error(
+    `Unsupported story file format "${fileName}". Only TXT, DOCX, and readable PDF files are supported.`
+  );
+}

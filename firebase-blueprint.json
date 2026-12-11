@@ -1,0 +1,217 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and daily free-tier usage counters.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["creator"] },
+        "dailyFreeAiCalls": { "type": "integer" },
+        "dailyQuotaDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "storageBytesUsed": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "dailyFreeAiCalls", "dailyQuotaDate", "storageBytesUsed", "createdAt", "updatedAt"]
+    },
+    "DramaProject": {
+      "title": "DramaProject",
+      "description": "Top-level drama production workspace containing immutable original story, Story Bible, locations, analysis, and counts.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "genre": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "language": { "type": "string", "enum": ["Urdu", "Urdu + English", "English"] },
+        "logline": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "storyBible": { "type": "string", "maxLength": 50000 },
+        "originalStory": { "type": "string", "maxLength": 180000 },
+        "storySourceType": { "type": "string", "enum": ["pasted", "txt", "docx", "pdf"] },
+        "storySourceFileName": { "type": "string", "maxLength": 255 },
+        "storySourceAssetId": { "type": "string", "maxLength": 128 },
+        "storyAnalysis": { "type": "object" },
+        "locations": { "type": "array" },
+        "preferredEpisodeCount": { "type": "integer" },
+        "desiredEpisodeMinutes": { "type": "integer" },
+        "supportedClipSeconds": { "type": "integer" },
+        "syntheticDisclosureRequired": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["active", "archived"] },
+        "episodeCount": { "type": "integer" },
+        "characterCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "title", "genre", "language", "logline", "storyBible", "syntheticDisclosureRequired", "status", "episodeCount", "characterCount", "createdAt", "updatedAt"]
+    },
+    "CharacterProfile": {
+      "title": "CharacterProfile",
+      "description": "Permanent character identity, visual continuity traits, authorized reference assets, and locked voice profile.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "permanentCharacterCode": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "ageRange": { "type": "string", "maxLength": 80 },
+        "appearanceNotes": { "type": "string", "maxLength": 2000 },
+        "facialFeatures": { "type": "string", "maxLength": 1000 },
+        "hairstyle": { "type": "string", "maxLength": 400 },
+        "hairColour": { "type": "string", "maxLength": 120 },
+        "bodyBuild": { "type": "string", "maxLength": 240 },
+        "identifyingTraits": { "type": "string", "maxLength": 1000 },
+        "wardrobeContinuity": { "type": "string", "maxLength": 2000 },
+        "speakingStyle": { "type": "string", "maxLength": 600 },
+        "relationships": { "type": "string", "maxLength": 1500 },
+        "characterDevelopment": { "type": "string", "maxLength": 1500 },
+        "voiceProfileName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "voiceTone": { "type": "string", "maxLength": 400 },
+        "voiceDeliveryStyle": { "type": "string", "maxLength": 120 },
+        "voiceProviderRef": { "type": "string", "maxLength": 200 },
+        "voiceConsentVerified": { "type": "boolean" },
+        "referenceAssetId": { "type": "string", "maxLength": 128 },
+        "referenceAssetHash": { "type": "string", "maxLength": 128 },
+        "referenceImageName": { "type": "string", "maxLength": 255 },
+        "additionalRefAssetIds": { "type": "array" },
+        "continuityLocked": { "type": "boolean" },
+        "rightsAuthorized": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "projectId", "ownerId", "permanentCharacterCode", "name", "role", "voiceProfileName", "continuityLocked", "rightsAuthorized", "createdAt", "updatedAt"]
+    },
+    "Episode": {
+      "title": "Episode",
+      "description": "Drama episode with Urdu dialogue script, voice direction notes, and chronological scene/shot continuity breakdown.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "episodeNumber": { "type": "integer" },
+        "episodeOrder": { "type": "integer" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "synopsis": { "type": "string", "maxLength": 4000 },
+        "targetDurationMinutes": { "type": "integer" },
+        "storyDivisionSummary": { "type": "string", "maxLength": 1000 },
+        "urduScript": { "type": "string", "maxLength": 60000 },
+        "voiceDirectionNotes": { "type": "string", "maxLength": 12000 },
+        "aiModelUsed": { "type": "string", "enum": ["manual", "gemini-4-hydrogen", "gemini-3.5-flash-lite", "local-llm"] },
+        "scenes": { "type": "array", "description": "Bounded list of up to 60 scene/shot breakdowns." },
+        "reviewStatus": { "type": "string", "enum": ["draft", "reviewed", "approved"] },
+        "syntheticDisclosureLabel": { "type": "string", "maxLength": 240 },
+        "status": { "type": "string", "enum": ["planning", "scripted", "ready_for_export", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "projectId", "ownerId", "episodeNumber", "title", "synopsis", "urduScript", "voiceDirectionNotes", "aiModelUsed", "scenes", "reviewStatus", "status", "createdAt", "updatedAt"]
+    },
+    "ProjectAsset": {
+      "title": "ProjectAsset",
+      "description": "Metadata for authorized reference files, story documents, manual video/audio clips, and verified integrity hashes.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kind": { "type": "string", "enum": ["character_ref", "manual_video", "manual_audio", "script_export", "zip_bundle", "story_source", "manual_document"] },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "mimeType": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "byteSize": { "type": "integer" },
+        "sha256": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "characterId": { "type": "string", "maxLength": 128 },
+        "episodeId": { "type": "string", "maxLength": 128 },
+        "dramaOrder": { "type": "integer" },
+        "episodeOrder": { "type": "integer" },
+        "sceneOrder": { "type": "integer" },
+        "clipOrder": { "type": "integer" },
+        "durationSeconds": { "type": "integer" },
+        "sourceType": { "type": "string", "enum": ["manual_upload", "sample_demo", "ai_generated"] },
+        "rightsAuthorized": { "type": "boolean" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "projectId", "ownerId", "kind", "fileName", "mimeType", "byteSize", "sha256", "rightsAuthorized", "archived", "createdAt"]
+    },
+    "ExportRecord": {
+      "title": "ExportRecord",
+      "description": "Verified export history with SHA-256 checksum and file count.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bundleName": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "fileCount": { "type": "integer" },
+        "totalBytes": { "type": "integer" },
+        "zipSha256": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "integrityVerified": { "type": "boolean" },
+        "includedSections": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "projectId", "ownerId", "bundleName", "fileCount", "totalBytes", "zipSha256", "integrityVerified", "includedSections", "createdAt"]
+    },
+    "GenerationJob": {
+      "title": "GenerationJob",
+      "description": "Durable free-tier background generation job logs scoped by ownerId.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "episodeId": { "type": "string", "maxLength": 128 },
+        "sceneId": { "type": "string", "maxLength": 128 },
+        "clipId": { "type": "string", "maxLength": 128 },
+        "jobType": { "type": "string", "enum": ["full_story_analysis", "episode_plan", "story_outline", "scene_breakdown", "urdu_dialogue", "continuity_audit", "prompt_synthesis"] },
+        "provider": { "type": "string", "maxLength": 80 },
+        "model": { "type": "string", "enum": ["gemini-4-hydrogen", "gemini-3.5-flash-lite", "local-llm"] },
+        "idempotencyKey": { "type": "string", "minLength": 8, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "queued", "processing", "running", "completed", "failed", "cancelled"] },
+        "attempts": { "type": "integer" },
+        "maxAttempts": { "type": "integer" },
+        "estimatedCostUsd": { "type": "number" },
+        "errorMessage": { "type": "string", "maxLength": 1000 },
+        "resultSummary": { "type": "string", "maxLength": 1000 },
+        "completedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "projectId", "ownerId", "jobType", "model", "idempotencyKey", "status", "attempts", "maxAttempts", "estimatedCostUsd", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and daily free-tier usage counters."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/DramaProject" },
+      "description": "Owner-scoped drama projects."
+    },
+    "/projects/{projectId}/characters/{characterId}": {
+      "schema": { "$ref": "#/entities/CharacterProfile" },
+      "description": "Permanent character identities and voice profiles belonging to a drama project."
+    },
+    "/projects/{projectId}/episodes/{episodeId}": {
+      "schema": { "$ref": "#/entities/Episode" },
+      "description": "Episodes, Urdu scripts, and shot breakdowns belonging to a drama project."
+    },
+    "/projects/{projectId}/assets/{assetId}": {
+      "schema": { "$ref": "#/entities/ProjectAsset" },
+      "description": "Metadata and integrity checksums for uploaded reference/media/story assets."
+    },
+    "/projects/{projectId}/exports/{exportId}": {
+      "schema": { "$ref": "#/entities/ExportRecord" },
+      "description": "Verified export history belonging to a drama project."
+    },
+    "/jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/GenerationJob" },
+      "description": "Durable free-tier background generation job logs scoped by ownerId."
+    }
+  }
+}

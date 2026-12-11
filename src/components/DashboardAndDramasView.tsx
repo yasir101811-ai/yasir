@@ -1,0 +1,521 @@
+import React, { useState } from 'react';
+import {
+  Archive,
+  BookOpen,
+  Copy,
+  Edit3,
+  Film,
+  FolderOpen,
+  FolderPlus,
+  RotateCcw,
+  Trash2,
+  Upload,
+  Users,
+} from 'lucide-react';
+import type {
+  CharacterProfile,
+  DramaProject,
+  Episode,
+  GenerationJob,
+  ProjectAsset,
+} from '../types/studio';
+import {
+  deleteDramaProjectSafely,
+  duplicateDramaProject,
+  restoreProjectFromBackup,
+  updateDramaProject,
+} from '../lib/firestoreService';
+
+interface Props {
+  mode: 'dashboard' | 'dramas';
+  projects: DramaProject[];
+  activeProject: DramaProject | null;
+  characters: CharacterProfile[];
+  episodes: Episode[];
+  assets: ProjectAsset[];
+  jobs: GenerationJob[];
+  onSelectProject: (id: string) => void;
+  onCreateNewClick: () => void;
+  onNavigateSection: (section: string) => void;
+  onReloadProjects: () => Promise<void>;
+}
+
+export const DashboardAndDramasView: React.FC<Props> = ({
+  mode,
+  projects,
+  activeProject,
+  characters,
+  episodes,
+  assets,
+  jobs,
+  onSelectProject,
+  onCreateNewClick,
+  onNavigateSection,
+  onReloadProjects,
+}) => {
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameText, setRenameText] = useState('');
+  const [confirmDeleteProj, setConfirmDeleteProj] = useState<DramaProject | null>(null);
+  const [deleteTypedTitle, setDeleteTypedTitle] = useState('');
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState('');
+  const [showArchived, setShowArchived] = useState(false);
+
+  const visibleProjects = projects.filter((p) => (showArchived ? true : p.status !== 'archived'));
+
+  const handleRenameSubmit = async (p: DramaProject) => {
+    if (!renameText.trim()) return;
+    setBusyId(p.id);
+    try {
+      await updateDramaProject(p.id, { title: renameText.trim() });
+      setRenamingId(null);
+      await onReloadProjects();
+      setStatusMsg(`Renamed drama project to "${renameText.trim()}".`);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDuplicate = async (p: DramaProject) => {
+    setBusyId(p.id);
+    setStatusMsg('');
+    try {
+      const cloned = await duplicateDramaProject(p);
+      await onReloadProjects();
+      onSelectProject(cloned.id);
+      setStatusMsg(`Duplicated "${p.title}" into "${cloned.title}".`);
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : 'Duplication failed.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleToggleArchive = async (p: DramaProject) => {
+    setBusyId(p.id);
+    try {
+      const nextStatus = p.status === 'archived' ? 'active' : 'archived';
+      await updateDramaProject(p.id, { status: nextStatus });
+      await onReloadProjects();
+      setStatusMsg(`Project "${p.title}" marked as ${nextStatus}.`);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDeleteConfirmed = async () => {
+    if (!confirmDeleteProj) return;
+    setBusyId(confirmDeleteProj.id);
+    try {
+      await deleteDramaProjectSafely(confirmDeleteProj.id);
+      setConfirmDeleteProj(null);
+      setDeleteTypedTitle('');
+      await onReloadProjects();
+      setStatusMsg(`Deleted project "${confirmDeleteProj.title}".`);
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : 'Delete failed.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleRestoreJsonBackup = async (file: File) => {
+    setStatusMsg('');
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as {
+        project?: DramaProject;
+        characters?: CharacterProfile[];
+        episodes?: Episode[];
+      };
+      if (!parsed.project || !parsed.project.title) {
+        throw new Error('Invalid JSON backup structure. Expected a "project" object.');
+      }
+      const restored = await restoreProjectFromBackup({
+        project: parsed.project,
+        characters: parsed.characters,
+        episodes: parsed.episodes,
+      });
+      await onReloadProjects();
+      onSelectProject(restored.id);
+      setStatusMsg(`Restored drama "${restored.title}" from backup JSON.`);
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : 'Could not restore JSON backup.');
+    }
+  };
+
+  const totalScenes = episodes.reduce((s, e) => s + (e.scenes?.length || 0), 0);
+  const totalClipPlans = episodes.reduce(
+    (s, e) => s + (e.scenes || []).reduce((cs, sc) => cs + (sc.clipCount || 1), 0),
+    0
+  );
+  const completedJobsCount = jobs.filter((j) => j.status === 'completed').length;
+
+  return (
+    <div className="space-y-6">
+      {statusMsg && (
+        <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-900 dark:text-emerald-200">
+          {statusMsg}
+        </div>
+      )}
+
+      {mode === 'dashboard' && (
+        <>
+          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
+              <div>
+                <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+                  {activeProject ? activeProject.title : 'Dastaan Studio Overview'}
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  {activeProject
+                    ? `${activeProject.genre} · ${activeProject.language} · Original Story ${activeProject.originalStory ? 'Preserved' : 'Not submitted yet'}`
+                    : 'Create or select a drama project to manage stories, characters, episodes, and clip downloads.'}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => onNavigateSection('story-submit')}
+                  className="px-3.5 py-2 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg hover:bg-slate-800 dark:hover:bg-amber-300"
+                >
+                  Submit / Edit Story
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigateSection('downloads')}
+                  className="px-3.5 py-2 text-xs font-medium text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700"
+                >
+                  Open Downloads
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60">
+                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                  <span>Dramas</span>
+                  <BookOpen className="w-4 h-4" />
+                </div>
+                <div className="text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100 mt-1">
+                  {projects.length}
+                </div>
+              </div>
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60">
+                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                  <span>Characters</span>
+                  <Users className="w-4 h-4" />
+                </div>
+                <div className="text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100 mt-1">
+                  {characters.length}
+                </div>
+              </div>
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60">
+                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                  <span>Episodes / Scenes</span>
+                  <Film className="w-4 h-4" />
+                </div>
+                <div className="text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100 mt-1">
+                  {episodes.length} <span className="text-sm font-normal text-slate-500">/ {totalScenes}</span>
+                </div>
+              </div>
+              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60">
+                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                  <span>Planned Clips / Assets</span>
+                  <FolderOpen className="w-4 h-4" />
+                </div>
+                <div className="text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100 mt-1">
+                  {totalClipPlans} <span className="text-sm font-normal text-slate-500">/ {assets.length}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Workflow Checklist */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+              <button
+                type="button"
+                onClick={() => onNavigateSection('story-submit')}
+                className="text-left p-4 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-600 transition-colors space-y-1"
+              >
+                <div className="font-semibold text-slate-900 dark:text-slate-100">
+                  Step 1 · Original Story Input
+                </div>
+                <div className="text-slate-600 dark:text-slate-400">
+                  {activeProject?.originalStory
+                    ? `${activeProject.originalStory.length.toLocaleString()} characters preserved (${activeProject.storySourceType || 'pasted'}).`
+                    : 'Paste Urdu/English story text or upload TXT / DOCX / PDF.'}
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigateSection('story-analysis')}
+                className="text-left p-4 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-600 transition-colors space-y-1"
+              >
+                <div className="font-semibold text-slate-900 dark:text-slate-100">
+                  Step 2 · Story Analysis & Characters
+                </div>
+                <div className="text-slate-600 dark:text-slate-400">
+                  {activeProject?.storyAnalysis
+                    ? `${activeProject.storyAnalysis.events?.length || 0} chronological events · ${characters.length} characters`
+                    : `Run free-tier analysis or add Story Bible manually (${completedJobsCount} completed jobs).`}
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigateSection('episodes')}
+                className="text-left p-4 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-600 transition-colors space-y-1"
+              >
+                <div className="font-semibold text-slate-900 dark:text-slate-100">
+                  Step 3 · Episodes, Clips & Downloads
+                </div>
+                <div className="text-slate-600 dark:text-slate-400">
+                  {episodes.length > 0
+                    ? `${episodes.length} episodes ready · Individual MP4 & optional flat ZIP downloads.`
+                    : 'Plan episodes by count, target duration, or story chapters.'}
+                </div>
+              </button>
+            </div>
+          </section>
+        </>
+      )}
+
+      {/* Multi-Drama Project Manager */}
+      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+              My Drama Projects (Isolated Workspaces)
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Each drama keeps its own Story Bible, characters, voices, episodes, media files, and exports
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer">
+              <Upload className="w-3.5 h-3.5" />
+              <span>Restore JSON Backup</span>
+              <input
+                type="file"
+                accept="application/json"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void handleRestoreJsonBackup(f);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              onClick={onCreateNewClick}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg hover:bg-slate-800 dark:hover:bg-amber-300"
+            >
+              <FolderPlus className="w-3.5 h-3.5" />
+              Create New Drama
+            </button>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+          <span>
+            Showing {visibleProjects.length} of {projects.length} drama project(s)
+          </span>
+          <label className="inline-flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={showArchived}
+              onChange={(e) => setShowArchived(e.target.checked)}
+              className="rounded border-slate-300 dark:border-slate-700"
+            />
+            <span>Include archived dramas</span>
+          </label>
+        </div>
+
+        {visibleProjects.length === 0 ? (
+          <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+            No drama projects in this view yet.
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-200 dark:divide-slate-800">
+            {visibleProjects.map((p) => {
+              const isSelected = activeProject?.id === p.id;
+              return (
+                <div
+                  key={p.id}
+                  className="py-4 first:pt-2 last:pb-0 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    {renamingId === p.id ? (
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={renameText}
+                          onChange={(e) => setRenameText(e.target.value)}
+                          className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-sm text-slate-900 dark:text-slate-100"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void handleRenameSubmit(p)}
+                          disabled={busyId === p.id}
+                          className="px-3 py-1.5 text-xs font-medium text-white bg-slate-900 dark:bg-amber-400 dark:text-slate-950 rounded-lg"
+                        >
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setRenamingId(null)}
+                          className="px-3 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-lg"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onSelectProject(p.id)}
+                          className="text-base font-semibold text-slate-900 dark:text-slate-100 hover:underline text-left"
+                        >
+                          {p.title}
+                        </button>
+                        {isSelected && (
+                          <span className="font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                            [ACTIVE]
+                          </span>
+                        )}
+                        {p.status === 'archived' && (
+                          <span className="font-mono text-[11px] text-amber-700 dark:text-amber-400">
+                            [ARCHIVED]
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    <div className="text-xs text-slate-600 dark:text-slate-400 line-clamp-1">
+                      {p.logline}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                      <span>{p.genre}</span>
+                      <span>·</span>
+                      <span>{p.language}</span>
+                      <span>·</span>
+                      <span className="tabular-nums">{p.characterCount || 0} chars</span>
+                      <span>·</span>
+                      <span className="tabular-nums">{p.episodeCount || 0} eps</span>
+                      <span>·</span>
+                      <span>ID: {p.id}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {!isSelected && (
+                      <button
+                        type="button"
+                        onClick={() => onSelectProject(p.id)}
+                        className="px-3 py-1.5 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg hover:bg-slate-800 dark:hover:bg-amber-300"
+                      >
+                        Open
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRenamingId(p.id);
+                        setRenameText(p.title);
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      Rename
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDuplicate(p)}
+                      disabled={busyId === p.id}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      Duplicate
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleToggleArchive(p)}
+                      disabled={busyId === p.id}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+                    >
+                      {p.status === 'archived' ? (
+                        <>
+                          <RotateCcw className="w-3.5 h-3.5" /> Restore
+                        </>
+                      ) : (
+                        <>
+                          <Archive className="w-3.5 h-3.5" /> Archive
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfirmDeleteProj(p);
+                        setDeleteTypedTitle('');
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-red-700 dark:text-red-400 border border-red-200 dark:border-red-900/60 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Safe Deletion Confirmation Modal */}
+      {confirmDeleteProj && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+              Confirm Permanent Project Deletion
+            </h3>
+            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+              This will permanently remove <strong className="text-slate-900 dark:text-slate-100">{confirmDeleteProj.title}</strong>, its character database, and its episode scripts. Export a JSON backup first if you want a local copy.
+            </p>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Type project title to confirm: <span className="font-mono">{confirmDeleteProj.title}</span>
+              </label>
+              <input
+                type="text"
+                value={deleteTypedTitle}
+                onChange={(e) => setDeleteTypedTitle(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteProj(null)}
+                className="px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleteTypedTitle.trim() !== confirmDeleteProj.title.trim() || busyId === confirmDeleteProj.id}
+                onClick={() => void handleDeleteConfirmed()}
+                className="px-4 py-2 text-xs font-medium text-white bg-red-700 rounded-lg hover:bg-red-800 disabled:opacity-40"
+              >
+                {busyId === confirmDeleteProj.id ? 'Deleting...' : 'Delete Forever'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

@@ -1,0 +1,934 @@
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import { auth, db, handleFirestoreError, OperationType } from './firebase';
+import type {
+  CharacterProfile,
+  DramaProject,
+  Episode,
+  ExportRecord,
+  GenerationJob,
+  ProjectAsset,
+  StoryAnalysis,
+  StoryLocation,
+} from '../types/studio';
+
+function makeSafeId(prefix: string): string {
+  const rand = crypto.randomUUID().replace(/-/g, '').slice(0, 12);
+  return `${prefix}_${rand}`;
+}
+
+export async function ensureUserProfile(storageBytesUsed = 0, dailyFreeAiCalls = 0) {
+  const user = auth.currentUser;
+  if (!user) return;
+  const path = `users/${user.uid}`;
+  const today = new Date().toISOString().slice(0, 10);
+  try {
+    const ref = doc(db, 'users', user.uid);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      await setDoc(ref, {
+        uid: user.uid,
+        email: (user.email || 'creator@example.com').slice(0, 254),
+        displayName: (user.displayName || user.email?.split('@')[0] || 'Studio Creator').slice(0, 120),
+        role: 'creator',
+        dailyFreeAiCalls,
+        dailyQuotaDate: today,
+        storageBytesUsed,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(ref, {
+        dailyFreeAiCalls,
+        dailyQuotaDate: today,
+        storageBytesUsed,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+export async function listUserProjects(): Promise<DramaProject[]> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return [];
+  const path = 'projects';
+  try {
+    const q = query(
+      collection(db, path),
+      where('ownerId', '==', uid),
+      orderBy('updatedAt', 'desc'),
+      limit(100)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as DramaProject);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+export async function createDramaProject(input: {
+  title: string;
+  genre: string;
+  language: 'Urdu' | 'Urdu + English' | 'English';
+  logline: string;
+  storyBible: string;
+  originalStory?: string;
+  storySourceType?: 'pasted' | 'txt' | 'docx' | 'pdf';
+  storySourceFileName?: string;
+  preferredEpisodeCount?: number;
+  desiredEpisodeMinutes?: number;
+  supportedClipSeconds?: number;
+  syntheticDisclosureRequired: boolean;
+}): Promise<DramaProject> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Authentication required.');
+  const id = makeSafeId('proj');
+  const path = `projects/${id}`;
+  const record: DramaProject = {
+    id,
+    ownerId: uid,
+    title: input.title.trim().slice(0, 160) || 'Untitled Drama',
+    genre: input.genre.trim().slice(0, 80) || 'Drama',
+    language: input.language,
+    logline: input.logline.trim().slice(0, 600) || 'Original drama production project.',
+    storyBible: input.storyBible.slice(0, 50000),
+    ...(input.originalStory ? { originalStory: input.originalStory.slice(0, 180000) } : {}),
+    ...(input.storySourceType ? { storySourceType: input.storySourceType } : {}),
+    ...(input.storySourceFileName
+      ? { storySourceFileName: input.storySourceFileName.slice(0, 255) }
+      : {}),
+    preferredEpisodeCount: Math.max(1, Math.min(200, input.preferredEpisodeCount || 3)),
+    desiredEpisodeMinutes: Math.max(1, Math.min(180, input.desiredEpisodeMinutes || 5)),
+    supportedClipSeconds: Math.max(2, Math.min(60, input.supportedClipSeconds || 5)),
+    syntheticDisclosureRequired: input.syntheticDisclosureRequired,
+    status: 'active',
+    episodeCount: 0,
+    characterCount: 0,
+  };
+  try {
+    await setDoc(doc(db, 'projects', id), {
+      ...record,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return record;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function updateDramaProject(
+  projectId: string,
+  updates: Partial<
+    Pick<
+      DramaProject,
+      | 'title'
+      | 'genre'
+      | 'language'
+      | 'logline'
+      | 'storyBible'
+      | 'originalStory'
+      | 'storySourceType'
+      | 'storySourceFileName'
+      | 'storySourceAssetId'
+      | 'storyAnalysis'
+      | 'locations'
+      | 'preferredEpisodeCount'
+      | 'desiredEpisodeMinutes'
+      | 'supportedClipSeconds'
+      | 'syntheticDisclosureRequired'
+      | 'status'
+      | 'episodeCount'
+      | 'characterCount'
+    >
+  >
+): Promise<void> {
+  const path = `projects/${projectId}`;
+  try {
+    const sanitized: Record<string, unknown> = { updatedAt: serverTimestamp() };
+    if (updates.title !== undefined) sanitized.title = updates.title.trim().slice(0, 160);
+    if (updates.genre !== undefined) sanitized.genre = updates.genre.trim().slice(0, 80);
+    if (updates.language !== undefined) sanitized.language = updates.language;
+    if (updates.logline !== undefined)
+      sanitized.logline = updates.logline.trim().slice(0, 600) || 'Original drama project.';
+    if (updates.storyBible !== undefined) sanitized.storyBible = updates.storyBible.slice(0, 50000);
+    if (updates.originalStory !== undefined)
+      sanitized.originalStory = updates.originalStory.slice(0, 180000);
+    if (updates.storySourceType !== undefined) sanitized.storySourceType = updates.storySourceType;
+    if (updates.storySourceFileName !== undefined)
+      sanitized.storySourceFileName = updates.storySourceFileName.slice(0, 255);
+    if (updates.storySourceAssetId !== undefined)
+      sanitized.storySourceAssetId = updates.storySourceAssetId.slice(0, 128);
+    if (updates.storyAnalysis !== undefined) sanitized.storyAnalysis = updates.storyAnalysis;
+    if (updates.locations !== undefined) sanitized.locations = updates.locations.slice(0, 60);
+    if (updates.preferredEpisodeCount !== undefined)
+      sanitized.preferredEpisodeCount = Math.max(
+        1,
+        Math.min(200, Math.floor(updates.preferredEpisodeCount))
+      );
+    if (updates.desiredEpisodeMinutes !== undefined)
+      sanitized.desiredEpisodeMinutes = Math.max(
+        1,
+        Math.min(180, Math.floor(updates.desiredEpisodeMinutes))
+      );
+    if (updates.supportedClipSeconds !== undefined)
+      sanitized.supportedClipSeconds = Math.max(
+        2,
+        Math.min(60, Math.floor(updates.supportedClipSeconds))
+      );
+    if (updates.syntheticDisclosureRequired !== undefined)
+      sanitized.syntheticDisclosureRequired = updates.syntheticDisclosureRequired;
+    if (updates.status !== undefined) sanitized.status = updates.status;
+    if (updates.episodeCount !== undefined) sanitized.episodeCount = updates.episodeCount;
+    if (updates.characterCount !== undefined) sanitized.characterCount = updates.characterCount;
+
+    await updateDoc(doc(db, 'projects', projectId), sanitized);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function duplicateDramaProject(sourceProject: DramaProject): Promise<DramaProject> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Authentication required.');
+  const [chars, eps] = await Promise.all([
+    listProjectCharacters(sourceProject.id),
+    listProjectEpisodes(sourceProject.id),
+  ]);
+
+  const newProject = await createDramaProject({
+    title: `${sourceProject.title} (Copy)`.slice(0, 160),
+    genre: sourceProject.genre,
+    language: sourceProject.language,
+    logline: sourceProject.logline,
+    storyBible: sourceProject.storyBible,
+    originalStory: sourceProject.originalStory,
+    storySourceType: sourceProject.storySourceType,
+    storySourceFileName: sourceProject.storySourceFileName,
+    preferredEpisodeCount: sourceProject.preferredEpisodeCount,
+    desiredEpisodeMinutes: sourceProject.desiredEpisodeMinutes,
+    supportedClipSeconds: sourceProject.supportedClipSeconds,
+    syntheticDisclosureRequired: sourceProject.syntheticDisclosureRequired,
+  });
+
+  if (sourceProject.storyAnalysis || sourceProject.locations) {
+    await updateDramaProject(newProject.id, {
+      ...(sourceProject.storyAnalysis ? { storyAnalysis: sourceProject.storyAnalysis } : {}),
+      ...(sourceProject.locations ? { locations: sourceProject.locations } : {}),
+    });
+  }
+
+  for (let i = 0; i < chars.length; i++) {
+    const c = chars[i];
+    await createCharacterProfile(
+      newProject.id,
+      {
+        permanentCharacterCode: c.permanentCharacterCode,
+        name: c.name,
+        role: c.role,
+        ageRange: c.ageRange,
+        appearanceNotes: c.appearanceNotes,
+        facialFeatures: c.facialFeatures,
+        hairstyle: c.hairstyle,
+        hairColour: c.hairColour,
+        bodyBuild: c.bodyBuild,
+        identifyingTraits: c.identifyingTraits,
+        wardrobeContinuity: c.wardrobeContinuity,
+        speakingStyle: c.speakingStyle,
+        relationships: c.relationships,
+        characterDevelopment: c.characterDevelopment,
+        voiceProfileName: c.voiceProfileName,
+        voiceTone: c.voiceTone,
+        voiceDeliveryStyle: c.voiceDeliveryStyle,
+        voiceProviderRef: c.voiceProviderRef,
+        voiceConsentVerified: c.voiceConsentVerified,
+        referenceAssetId: c.referenceAssetId,
+        referenceAssetHash: c.referenceAssetHash,
+        referenceImageName: c.referenceImageName,
+        additionalRefAssetIds: c.additionalRefAssetIds,
+        continuityLocked: c.continuityLocked,
+        rightsAuthorized: c.rightsAuthorized,
+      },
+      i + 1
+    );
+  }
+
+  for (let i = 0; i < eps.length; i++) {
+    const ep = eps[i];
+    const createdEp = await createEpisode(
+      newProject.id,
+      {
+        episodeNumber: ep.episodeNumber,
+        title: ep.title,
+        synopsis: ep.synopsis,
+        targetDurationMinutes: ep.targetDurationMinutes,
+        storyDivisionSummary: ep.storyDivisionSummary,
+      },
+      i + 1
+    );
+    await updateEpisode(newProject.id, createdEp.id, {
+      urduScript: ep.urduScript,
+      voiceDirectionNotes: ep.voiceDirectionNotes,
+      scenes: ep.scenes,
+      aiModelUsed: ep.aiModelUsed,
+      reviewStatus: ep.reviewStatus,
+      syntheticDisclosureLabel: ep.syntheticDisclosureLabel,
+      status: ep.status,
+    });
+  }
+
+  return newProject;
+}
+
+export async function deleteDramaProjectSafely(projectId: string): Promise<void> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Authentication required.');
+  const path = `projects/${projectId}`;
+  try {
+    // Delete episodes and unlocked characters first (locked chars must be unlocked before delete in rules)
+    const [charsSnap, epsSnap] = await Promise.all([
+      getDocs(query(collection(db, `projects/${projectId}/characters`), where('ownerId', '==', uid))),
+      getDocs(query(collection(db, `projects/${projectId}/episodes`), where('ownerId', '==', uid))),
+    ]);
+
+    const batch = writeBatch(db);
+    for (const d of charsSnap.docs) {
+      const data = d.data() as CharacterProfile;
+      if (data.continuityLocked) {
+        await updateDoc(d.ref, { continuityLocked: false, updatedAt: serverTimestamp() });
+      }
+      batch.delete(d.ref);
+    }
+    for (const d of epsSnap.docs) {
+      batch.delete(d.ref);
+    }
+    batch.delete(doc(db, 'projects', projectId));
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+export async function restoreProjectFromBackup(backup: {
+  project: DramaProject;
+  characters?: CharacterProfile[];
+  episodes?: Episode[];
+}): Promise<DramaProject> {
+  const p = backup.project;
+  const restored = await createDramaProject({
+    title: `${p.title} (Restored)`,
+    genre: p.genre || 'Drama',
+    language: p.language || 'Urdu',
+    logline: p.logline || 'Restored drama project.',
+    storyBible: p.storyBible || '',
+    originalStory: p.originalStory,
+    storySourceType: p.storySourceType,
+    storySourceFileName: p.storySourceFileName,
+    preferredEpisodeCount: p.preferredEpisodeCount,
+    desiredEpisodeMinutes: p.desiredEpisodeMinutes,
+    supportedClipSeconds: p.supportedClipSeconds,
+    syntheticDisclosureRequired: Boolean(p.syntheticDisclosureRequired),
+  });
+
+  if (p.storyAnalysis || p.locations) {
+    await updateDramaProject(restored.id, {
+      ...(p.storyAnalysis ? { storyAnalysis: p.storyAnalysis } : {}),
+      ...(p.locations ? { locations: p.locations } : {}),
+    });
+  }
+
+  const chars = backup.characters || [];
+  for (let i = 0; i < chars.length; i++) {
+    const c = chars[i];
+    await createCharacterProfile(
+      restored.id,
+      {
+        permanentCharacterCode: c.permanentCharacterCode || `CHAR-${String(i + 1).padStart(3, '0')}`,
+        name: c.name || `Character ${i + 1}`,
+        role: c.role || 'Supporting',
+        ageRange: c.ageRange,
+        appearanceNotes: c.appearanceNotes,
+        facialFeatures: c.facialFeatures,
+        hairstyle: c.hairstyle,
+        hairColour: c.hairColour,
+        bodyBuild: c.bodyBuild,
+        identifyingTraits: c.identifyingTraits,
+        wardrobeContinuity: c.wardrobeContinuity,
+        speakingStyle: c.speakingStyle,
+        relationships: c.relationships,
+        characterDevelopment: c.characterDevelopment,
+        voiceProfileName: c.voiceProfileName || `${c.name || 'Char'}-Voice`,
+        voiceTone: c.voiceTone,
+        voiceDeliveryStyle: c.voiceDeliveryStyle,
+        voiceProviderRef: c.voiceProviderRef,
+        voiceConsentVerified: c.voiceConsentVerified,
+        continuityLocked: Boolean(c.continuityLocked),
+        rightsAuthorized: Boolean(c.rightsAuthorized),
+      },
+      i + 1
+    );
+  }
+
+  const eps = backup.episodes || [];
+  for (let i = 0; i < eps.length; i++) {
+    const ep = eps[i];
+    const createdEp = await createEpisode(
+      restored.id,
+      {
+        episodeNumber: ep.episodeNumber || i + 1,
+        title: ep.title || `Episode ${i + 1}`,
+        synopsis: ep.synopsis || '',
+        targetDurationMinutes: ep.targetDurationMinutes,
+        storyDivisionSummary: ep.storyDivisionSummary,
+      },
+      i + 1
+    );
+    await updateEpisode(restored.id, createdEp.id, {
+      urduScript: ep.urduScript || '',
+      voiceDirectionNotes: ep.voiceDirectionNotes || '',
+      scenes: ep.scenes || [],
+      reviewStatus: ep.reviewStatus || 'draft',
+      status: ep.status || 'planning',
+    });
+  }
+
+  return restored;
+}
+
+export async function listProjectCharacters(projectId: string): Promise<CharacterProfile[]> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return [];
+  const path = `projects/${projectId}/characters`;
+  try {
+    const q = query(collection(db, path), where('ownerId', '==', uid), limit(150));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => d.data() as CharacterProfile)
+      .sort((a, b) => a.permanentCharacterCode.localeCompare(b.permanentCharacterCode));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+export async function createCharacterProfile(
+  projectId: string,
+  input: Omit<CharacterProfile, 'id' | 'projectId' | 'ownerId' | 'createdAt' | 'updatedAt'>,
+  nextCharacterCount: number
+): Promise<CharacterProfile> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Authentication required.');
+  const id = makeSafeId('char');
+  const path = `projects/${projectId}/characters/${id}`;
+  const cleanCode = input.permanentCharacterCode
+    .toUpperCase()
+    .replace(/[^A-Z0-9-]/g, '')
+    .slice(0, 32);
+
+  const docData: CharacterProfile = {
+    id,
+    projectId,
+    ownerId: uid,
+    permanentCharacterCode: cleanCode || `CHAR-${Date.now().toString().slice(-4)}`,
+    name: input.name.trim().slice(0, 100),
+    role: input.role.trim().slice(0, 100),
+    ageRange: (input.ageRange || '').slice(0, 80),
+    appearanceNotes: (input.appearanceNotes || '').slice(0, 2000),
+    facialFeatures: (input.facialFeatures || '').slice(0, 1000),
+    hairstyle: (input.hairstyle || '').slice(0, 400),
+    hairColour: (input.hairColour || '').slice(0, 120),
+    bodyBuild: (input.bodyBuild || '').slice(0, 240),
+    identifyingTraits: (input.identifyingTraits || '').slice(0, 1000),
+    wardrobeContinuity: (input.wardrobeContinuity || '').slice(0, 2000),
+    speakingStyle: (input.speakingStyle || '').slice(0, 600),
+    relationships: (input.relationships || '').slice(0, 1500),
+    characterDevelopment: (input.characterDevelopment || '').slice(0, 1500),
+    voiceProfileName: input.voiceProfileName.trim().slice(0, 120),
+    voiceTone: (input.voiceTone || '').slice(0, 400),
+    voiceDeliveryStyle: (input.voiceDeliveryStyle || 'calm').slice(0, 120),
+    voiceProviderRef: (input.voiceProviderRef || 'human-actor-direct').slice(0, 200),
+    voiceConsentVerified: Boolean(input.voiceConsentVerified),
+    referenceAssetId: (input.referenceAssetId || '').slice(0, 128),
+    referenceAssetHash: (input.referenceAssetHash || '').slice(0, 128),
+    referenceImageName: (input.referenceImageName || '').slice(0, 255),
+    additionalRefAssetIds: (input.additionalRefAssetIds || []).slice(0, 6),
+    continuityLocked: Boolean(input.continuityLocked),
+    rightsAuthorized: Boolean(input.rightsAuthorized),
+  };
+
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, `projects/${projectId}/characters`, id), {
+      ...docData,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    batch.update(doc(db, 'projects', projectId), {
+      characterCount: nextCharacterCount,
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+    return docData;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function updateCharacterProfile(
+  projectId: string,
+  characterId: string,
+  updates: Partial<CharacterProfile>
+): Promise<void> {
+  const path = `projects/${projectId}/characters/${characterId}`;
+  try {
+    const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
+    if (updates.permanentCharacterCode !== undefined)
+      payload.permanentCharacterCode = updates.permanentCharacterCode
+        .toUpperCase()
+        .replace(/[^A-Z0-9-]/g, '')
+        .slice(0, 32);
+    if (updates.name !== undefined) payload.name = updates.name.trim().slice(0, 100);
+    if (updates.role !== undefined) payload.role = updates.role.trim().slice(0, 100);
+    if (updates.ageRange !== undefined) payload.ageRange = updates.ageRange.slice(0, 80);
+    if (updates.appearanceNotes !== undefined)
+      payload.appearanceNotes = updates.appearanceNotes.slice(0, 2000);
+    if (updates.facialFeatures !== undefined)
+      payload.facialFeatures = updates.facialFeatures.slice(0, 1000);
+    if (updates.hairstyle !== undefined) payload.hairstyle = updates.hairstyle.slice(0, 400);
+    if (updates.hairColour !== undefined) payload.hairColour = updates.hairColour.slice(0, 120);
+    if (updates.bodyBuild !== undefined) payload.bodyBuild = updates.bodyBuild.slice(0, 240);
+    if (updates.identifyingTraits !== undefined)
+      payload.identifyingTraits = updates.identifyingTraits.slice(0, 1000);
+    if (updates.wardrobeContinuity !== undefined)
+      payload.wardrobeContinuity = updates.wardrobeContinuity.slice(0, 2000);
+    if (updates.speakingStyle !== undefined)
+      payload.speakingStyle = updates.speakingStyle.slice(0, 600);
+    if (updates.relationships !== undefined)
+      payload.relationships = updates.relationships.slice(0, 1500);
+    if (updates.characterDevelopment !== undefined)
+      payload.characterDevelopment = updates.characterDevelopment.slice(0, 1500);
+    if (updates.voiceProfileName !== undefined)
+      payload.voiceProfileName = updates.voiceProfileName.trim().slice(0, 120);
+    if (updates.voiceTone !== undefined) payload.voiceTone = updates.voiceTone.slice(0, 400);
+    if (updates.voiceDeliveryStyle !== undefined)
+      payload.voiceDeliveryStyle = String(updates.voiceDeliveryStyle).slice(0, 120);
+    if (updates.voiceProviderRef !== undefined)
+      payload.voiceProviderRef = updates.voiceProviderRef.slice(0, 200);
+    if (updates.voiceConsentVerified !== undefined)
+      payload.voiceConsentVerified = Boolean(updates.voiceConsentVerified);
+    if (updates.referenceAssetId !== undefined)
+      payload.referenceAssetId = updates.referenceAssetId.slice(0, 128);
+    if (updates.referenceAssetHash !== undefined)
+      payload.referenceAssetHash = updates.referenceAssetHash.slice(0, 128);
+    if (updates.referenceImageName !== undefined)
+      payload.referenceImageName = updates.referenceImageName.slice(0, 255);
+    if (updates.additionalRefAssetIds !== undefined)
+      payload.additionalRefAssetIds = updates.additionalRefAssetIds.slice(0, 6);
+    if (updates.continuityLocked !== undefined) payload.continuityLocked = updates.continuityLocked;
+    if (updates.rightsAuthorized !== undefined) payload.rightsAuthorized = updates.rightsAuthorized;
+
+    await updateDoc(doc(db, `projects/${projectId}/characters`, characterId), payload);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteUnlockedCharacter(
+  projectId: string,
+  characterId: string,
+  nextCharacterCount: number
+): Promise<void> {
+  const path = `projects/${projectId}/characters/${characterId}`;
+  try {
+    const batch = writeBatch(db);
+    batch.delete(doc(db, `projects/${projectId}/characters`, characterId));
+    batch.update(doc(db, 'projects', projectId), {
+      characterCount: Math.max(0, nextCharacterCount),
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+export async function listProjectEpisodes(projectId: string): Promise<Episode[]> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return [];
+  const path = `projects/${projectId}/episodes`;
+  try {
+    const q = query(collection(db, path), where('ownerId', '==', uid), limit(150));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => d.data() as Episode)
+      .sort((a, b) => a.episodeNumber - b.episodeNumber);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+export async function createEpisode(
+  projectId: string,
+  input: {
+    episodeNumber: number;
+    title: string;
+    synopsis: string;
+    targetDurationMinutes?: number;
+    storyDivisionSummary?: string;
+  },
+  nextEpisodeCount: number
+): Promise<Episode> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Authentication required.');
+  const id = makeSafeId('ep');
+  const path = `projects/${projectId}/episodes/${id}`;
+  const epNum = Math.max(1, Math.floor(input.episodeNumber));
+  const docData: Episode = {
+    id,
+    projectId,
+    ownerId: uid,
+    episodeNumber: epNum,
+    episodeOrder: epNum,
+    title: input.title.trim().slice(0, 160),
+    synopsis: input.synopsis.slice(0, 4000),
+    targetDurationMinutes: Math.max(1, Math.min(240, input.targetDurationMinutes || 5)),
+    storyDivisionSummary: (input.storyDivisionSummary || '').slice(0, 1000),
+    urduScript: '',
+    voiceDirectionNotes: '',
+    aiModelUsed: 'manual',
+    scenes: [],
+    reviewStatus: 'draft',
+    syntheticDisclosureLabel: 'Free Mode — Human-edited / Free-tier text planning only',
+    status: 'planning',
+  };
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, `projects/${projectId}/episodes`, id), {
+      ...docData,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    batch.update(doc(db, 'projects', projectId), {
+      episodeCount: nextEpisodeCount,
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+    return docData;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function updateEpisode(
+  projectId: string,
+  episodeId: string,
+  updates: Partial<Episode>
+): Promise<void> {
+  const path = `projects/${projectId}/episodes/${episodeId}`;
+  try {
+    const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
+    if (updates.episodeNumber !== undefined) {
+      payload.episodeNumber = updates.episodeNumber;
+      payload.episodeOrder = updates.episodeNumber;
+    }
+    if (updates.title !== undefined) payload.title = updates.title.trim().slice(0, 160);
+    if (updates.synopsis !== undefined) payload.synopsis = updates.synopsis.slice(0, 4000);
+    if (updates.targetDurationMinutes !== undefined)
+      payload.targetDurationMinutes = Math.max(1, Math.min(240, updates.targetDurationMinutes));
+    if (updates.storyDivisionSummary !== undefined)
+      payload.storyDivisionSummary = updates.storyDivisionSummary.slice(0, 1000);
+    if (updates.urduScript !== undefined) payload.urduScript = updates.urduScript.slice(0, 60000);
+    if (updates.voiceDirectionNotes !== undefined)
+      payload.voiceDirectionNotes = updates.voiceDirectionNotes.slice(0, 12000);
+    if (updates.aiModelUsed !== undefined) payload.aiModelUsed = updates.aiModelUsed;
+    if (updates.scenes !== undefined) payload.scenes = updates.scenes.slice(0, 60);
+    if (updates.reviewStatus !== undefined) payload.reviewStatus = updates.reviewStatus;
+    if (updates.syntheticDisclosureLabel !== undefined)
+      payload.syntheticDisclosureLabel = updates.syntheticDisclosureLabel.slice(0, 240);
+    if (updates.status !== undefined) payload.status = updates.status;
+
+    await updateDoc(doc(db, `projects/${projectId}/episodes`, episodeId), payload);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function applyFullAnalysisResults(
+  project: DramaProject,
+  existingCharacters: CharacterProfile[],
+  result: {
+    storyBibleAddition?: string;
+    storyAnalysis?: StoryAnalysis;
+    locations?: StoryLocation[];
+    extractedCharacters?: Array<Partial<CharacterProfile>>;
+  }
+): Promise<{ addedCharacters: number }> {
+  const mergedBible = [project.storyBible, result.storyBibleAddition].filter(Boolean).join('\n\n');
+  await updateDramaProject(project.id, {
+    storyBible: mergedBible,
+    ...(result.storyAnalysis ? { storyAnalysis: result.storyAnalysis } : {}),
+    ...(result.locations ? { locations: result.locations } : {}),
+  });
+
+  let addedCharacters = 0;
+  const existingCodes = new Set(existingCharacters.map((c) => c.permanentCharacterCode));
+  const existingNames = new Set(existingCharacters.map((c) => c.name.trim().toLowerCase()));
+
+  for (const ch of result.extractedCharacters || []) {
+    const rawName = (ch.name || '').trim();
+    if (!rawName) continue;
+    const code = (
+      ch.permanentCharacterCode || `CHAR-${String(existingCharacters.length + addedCharacters + 1).padStart(3, '0')}`
+    )
+      .toUpperCase()
+      .replace(/[^A-Z0-9-]/g, '');
+
+    if (existingCodes.has(code) || existingNames.has(rawName.toLowerCase())) {
+      continue;
+    }
+
+    addedCharacters += 1;
+    await createCharacterProfile(
+      project.id,
+      {
+        permanentCharacterCode: code,
+        name: rawName,
+        role: ch.role || 'Supporting Character',
+        ageRange: ch.ageRange || '[UNKNOWN - NEEDS REVIEW]',
+        facialFeatures: ch.facialFeatures || '[UNKNOWN - NEEDS REVIEW]',
+        hairstyle: ch.hairstyle || '[UNKNOWN - NEEDS REVIEW]',
+        hairColour: ch.hairColour || '[UNKNOWN - NEEDS REVIEW]',
+        bodyBuild: ch.bodyBuild || '[UNKNOWN - NEEDS REVIEW]',
+        identifyingTraits: ch.identifyingTraits || '',
+        wardrobeContinuity: ch.wardrobeContinuity || '[UNKNOWN - NEEDS REVIEW]',
+        speakingStyle: ch.speakingStyle || '',
+        relationships: ch.relationships || '',
+        characterDevelopment: ch.characterDevelopment || '',
+        voiceProfileName: ch.voiceProfileName || `${rawName.replace(/\s+/g, '-')}-Urdu`,
+        voiceDeliveryStyle: ch.voiceDeliveryStyle || 'calm',
+        voiceProviderRef: 'human-actor-direct',
+        continuityLocked: false,
+        rightsAuthorized: true,
+      },
+      existingCharacters.length + addedCharacters
+    );
+  }
+
+  return { addedCharacters };
+}
+
+export async function applyEpisodePlanResults(
+  projectId: string,
+  existingEpisodes: Episode[],
+  plans: NonNullable<GenerationJob['result']>['episodePlans'],
+  model: GenerationJob['model']
+): Promise<number> {
+  if (!plans || plans.length === 0) return 0;
+  let createdOrUpdated = 0;
+  let count = existingEpisodes.length;
+
+  for (const plan of plans) {
+    const match = existingEpisodes.find((e) => e.episodeNumber === plan.episodeNumber);
+    if (match) {
+      await updateEpisode(projectId, match.id, {
+        title: plan.title,
+        synopsis: plan.synopsis,
+        targetDurationMinutes: plan.targetDurationMinutes,
+        storyDivisionSummary: plan.storyDivisionSummary,
+        urduScript: plan.urduScript,
+        voiceDirectionNotes: plan.voiceDirectionNotes,
+        scenes: plan.scenes,
+        aiModelUsed: model,
+        status: 'scripted',
+      });
+    } else {
+      count += 1;
+      const created = await createEpisode(
+        projectId,
+        {
+          episodeNumber: plan.episodeNumber,
+          title: plan.title,
+          synopsis: plan.synopsis,
+          targetDurationMinutes: plan.targetDurationMinutes,
+          storyDivisionSummary: plan.storyDivisionSummary,
+        },
+        count
+      );
+      await updateEpisode(projectId, created.id, {
+        urduScript: plan.urduScript,
+        voiceDirectionNotes: plan.voiceDirectionNotes,
+        scenes: plan.scenes,
+        aiModelUsed: model,
+        status: 'scripted',
+      });
+    }
+    createdOrUpdated += 1;
+  }
+  return createdOrUpdated;
+}
+
+export async function listProjectAssets(projectId: string): Promise<ProjectAsset[]> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return [];
+  const path = `projects/${projectId}/assets`;
+  try {
+    const q = query(collection(db, path), where('ownerId', '==', uid), limit(200));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as ProjectAsset);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+export async function registerProjectAsset(
+  projectId: string,
+  asset: Omit<ProjectAsset, 'ownerId' | 'projectId' | 'createdAt'>
+): Promise<ProjectAsset> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Authentication required.');
+  const path = `projects/${projectId}/assets/${asset.id}`;
+  const docData: ProjectAsset = {
+    ...asset,
+    projectId,
+    ownerId: uid,
+    fileName: asset.fileName.slice(0, 255),
+    mimeType: asset.mimeType.slice(0, 120),
+  };
+  try {
+    await setDoc(doc(db, `projects/${projectId}/assets`, asset.id), {
+      ...docData,
+      createdAt: serverTimestamp(),
+    });
+    return docData;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function toggleAssetArchived(
+  projectId: string,
+  assetId: string,
+  archived: boolean
+): Promise<void> {
+  const path = `projects/${projectId}/assets/${assetId}`;
+  try {
+    await updateDoc(doc(db, `projects/${projectId}/assets`, assetId), {
+      archived,
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteArchivedAsset(projectId: string, assetId: string): Promise<void> {
+  const path = `projects/${projectId}/assets/${assetId}`;
+  try {
+    await deleteDoc(doc(db, `projects/${projectId}/assets`, assetId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+export async function listProjectExports(projectId: string): Promise<ExportRecord[]> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return [];
+  const path = `projects/${projectId}/exports`;
+  try {
+    const q = query(
+      collection(db, path),
+      where('ownerId', '==', uid),
+      orderBy('createdAt', 'desc'),
+      limit(50)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as ExportRecord);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+export async function recordExportHistory(
+  projectId: string,
+  input: Omit<ExportRecord, 'id' | 'projectId' | 'ownerId' | 'createdAt'>
+): Promise<ExportRecord> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Authentication required.');
+  const id = makeSafeId('exp');
+  const path = `projects/${projectId}/exports/${id}`;
+  const docData: ExportRecord = {
+    id,
+    projectId,
+    ownerId: uid,
+    bundleName: input.bundleName.slice(0, 255),
+    fileCount: input.fileCount,
+    totalBytes: input.totalBytes,
+    zipSha256: input.zipSha256,
+    integrityVerified: input.integrityVerified,
+    includedSections: input.includedSections.slice(0, 10),
+  };
+  try {
+    await setDoc(doc(db, `projects/${projectId}/exports`, id), {
+      ...docData,
+      createdAt: serverTimestamp(),
+    });
+    return docData;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function syncJobToFirestore(job: GenerationJob): Promise<void> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return;
+  const path = `jobs/${job.id}`;
+  try {
+    const ref = doc(db, 'jobs', job.id);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      await setDoc(ref, {
+        id: job.id,
+        projectId: job.projectId,
+        ownerId: uid,
+        episodeId: job.episodeId || '',
+        jobType: job.jobType,
+        provider: job.provider || 'google-gemini-free',
+        model: job.model,
+        idempotencyKey: job.idempotencyKey,
+        status: job.status,
+        attempts: job.attempts,
+        maxAttempts: job.maxAttempts,
+        estimatedCostUsd: 0,
+        errorMessage: (job.errorMessage || '').slice(0, 1000),
+        resultSummary: (job.resultSummary || '').slice(0, 1000),
+        ...(job.completedAt ? { completedAt: job.completedAt.slice(0, 64) } : {}),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else if (snap.data()?.status !== 'completed') {
+      await updateDoc(ref, {
+        status: job.status,
+        attempts: job.attempts,
+        errorMessage: (job.errorMessage || '').slice(0, 1000),
+        resultSummary: (job.resultSummary || '').slice(0, 1000),
+        ...(job.completedAt ? { completedAt: job.completedAt.slice(0, 64) } : {}),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}

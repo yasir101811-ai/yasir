@@ -1,0 +1,192 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { getProviderMatrix } from './providers/providerRegistry.ts';
+
+export const FREE_TIER_MODELS = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'local-llm'] as const;
+export type FreeTierModel = (typeof FREE_TIER_MODELS)[number];
+
+export const PAID_ONLY_MODELS = [
+  'gemini-4-carbon',
+  'gemini-4-neon',
+  'gemini-4-argon',
+  'gemini-3-pro-image',
+  'gemini-nano-banana-3',
+  'gemini-3.1-flash-lite-image',
+  'gemini-omni-1.2-flash',
+  'genie-4',
+  'lyria-3-clip-preview',
+  'lyria-3-pro-preview',
+] as const;
+
+export const FREE_MODE_DAILY_LIMIT = 40;
+export const UNAVAILABLE_IN_FREE_MODE_MSG = 'This feature is unavailable in Free Mode.';
+
+export const STUDIO_FEATURES = {
+  full_story_analysis: {
+    label: 'Complete Story Analysis & Story Bible',
+    availableInFreeMode: true,
+    model: 'gemini-4-hydrogen' as FreeTierModel,
+    freeAlternative: 'Review & edit Story Bible, characters, locations, and timeline manually.',
+  },
+  episode_plan: {
+    label: 'Automatic Episode, Scene & Shot Planning',
+    availableInFreeMode: true,
+    model: 'gemini-4-hydrogen' as FreeTierModel,
+    freeAlternative: 'Create and edit episodes, scenes, clip durations, and prompts manually.',
+  },
+  story_outline: {
+    label: 'Story Bible & Episode Outline',
+    availableInFreeMode: true,
+    model: 'gemini-4-hydrogen' as FreeTierModel,
+    freeAlternative: 'Edit your story bible and episode outline manually at any time.',
+  },
+  scene_breakdown: {
+    label: 'Automatic Scene & Shot Breakdown',
+    availableInFreeMode: true,
+    model: 'gemini-4-hydrogen' as FreeTierModel,
+    freeAlternative: 'Add and reorder scene cards manually in the episode breakdown editor.',
+  },
+  urdu_dialogue: {
+    label: 'Urdu Dialogue & Voice Script Preparation',
+    availableInFreeMode: true,
+    model: 'gemini-4-hydrogen' as FreeTierModel,
+    freeAlternative: 'Author Urdu dialogue and speaker cues directly in the script editor.',
+  },
+  continuity_audit: {
+    label: 'Character Continuity Audit',
+    availableInFreeMode: true,
+    model: 'gemini-3.5-flash-lite' as FreeTierModel,
+    freeAlternative: 'Review locked character IDs, wardrobe notes, and voice tags side-by-side.',
+  },
+  ai_image_generation: {
+    label: 'AI Character & Storyboard Image Generation',
+    availableInFreeMode: false,
+    message: UNAVAILABLE_IN_FREE_MODE_MSG,
+    freeAlternative:
+      'Upload authorized character reference images (PNG/JPEG/WebP) from your device and export shot image prompts.',
+  },
+  ai_video_generation: {
+    label: 'AI Video Clip Generation',
+    availableInFreeMode: false,
+    message: 'Video generation is currently unavailable because no working video provider is connected.',
+    freeAlternative:
+      'Use auto-prepared shot video prompts and upload manually rendered Episode_XX_Scene_XX_Clip_XXX.mp4 files.',
+  },
+  ai_voice_generation: {
+    label: 'AI Urdu Voice-Over & Voice Cloning',
+    availableInFreeMode: false,
+    message: UNAVAILABLE_IN_FREE_MODE_MSG,
+    freeAlternative:
+      'Extract Urdu dialogue scripts with speaker IDs & emotion cues, then attach manually recorded WAV/MP3 files.',
+  },
+  ai_lipsync: {
+    label: 'AI Facial Lip-Sync',
+    availableInFreeMode: false,
+    message: UNAVAILABLE_IN_FREE_MODE_MSG,
+    freeAlternative:
+      'Keep separate MP4 video and WAV/MP3 Urdu dialogue files organized in numeric order.',
+  },
+};
+
+export function isFreeTierModel(model: string): model is FreeTierModel {
+  return (FREE_TIER_MODELS as readonly string[]).includes(model);
+}
+
+export function assertFreeTierModel(model: string): FreeTierModel {
+  if (!isFreeTierModel(model)) {
+    throw new Error(
+      `${UNAVAILABLE_IN_FREE_MODE_MSG} Model "${model}" is not on the verified Free Mode allowlist (${FREE_TIER_MODELS.join(', ')}).`
+    );
+  }
+  if (model === 'local-llm' && !process.env.LOCAL_LLM_BASE_URL?.trim()) {
+    throw new Error('LOCAL_LLM_BASE_URL is not configured on the server for local-llm.');
+  }
+  return model;
+}
+
+export function getFullCapabilitiesPayload(uid: string) {
+  const usage = getUserUsage(uid);
+  return {
+    freeMode: true as const,
+    paidFeaturesEnabled: false as const,
+    dailyLimit: usage.limit,
+    dailyUsed: usage.used,
+    remainingToday: usage.remaining,
+    quotaDate: usage.date,
+    allowedModels: FREE_TIER_MODELS,
+    providers: getProviderMatrix(),
+    features: STUDIO_FEATURES,
+  };
+}
+
+const DATA_DIR = path.resolve(process.cwd(), 'data');
+const USAGE_FILE = path.join(DATA_DIR, 'usage.json');
+
+interface UsageRecord {
+  [uid: string]: {
+    date: string;
+    count: number;
+  };
+}
+
+function ensureDataDir(): void {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+}
+
+function todayKey(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function readUsage(): UsageRecord {
+  ensureDataDir();
+  if (!fs.existsSync(USAGE_FILE)) {
+    return {};
+  }
+  try {
+    return JSON.parse(fs.readFileSync(USAGE_FILE, 'utf-8')) as UsageRecord;
+  } catch {
+    return {};
+  }
+}
+
+function writeUsage(usage: UsageRecord): void {
+  ensureDataDir();
+  const tmp = `${USAGE_FILE}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(usage, null, 2), 'utf-8');
+  fs.renameSync(tmp, USAGE_FILE);
+}
+
+export function getUserUsage(uid: string): { date: string; used: number; limit: number; remaining: number } {
+  const today = todayKey();
+  const usage = readUsage();
+  const entry = usage[uid];
+  const used = entry && entry.date === today ? entry.count : 0;
+  return {
+    date: today,
+    used,
+    limit: FREE_MODE_DAILY_LIMIT,
+    remaining: Math.max(0, FREE_MODE_DAILY_LIMIT - used),
+  };
+}
+
+export function consumeUserQuota(uid: string): { date: string; used: number; limit: number; remaining: number } {
+  const today = todayKey();
+  const usage = readUsage();
+  const current = usage[uid] && usage[uid].date === today ? usage[uid].count : 0;
+  if (current >= FREE_MODE_DAILY_LIMIT) {
+    throw new Error(
+      `Daily Free Mode limit reached (${FREE_MODE_DAILY_LIMIT} free AI requests per day). Edit scripts manually or try again after UTC midnight.`
+    );
+  }
+  const nextCount = current + 1;
+  usage[uid] = { date: today, count: nextCount };
+  writeUsage(usage);
+  return {
+    date: today,
+    used: nextCount,
+    limit: FREE_MODE_DAILY_LIMIT,
+    remaining: Math.max(0, FREE_MODE_DAILY_LIMIT - nextCount),
+  };
+}

@@ -213,7 +213,8 @@ export async function uploadManualAsset(params: {
 export async function downloadAssetBlob(
   projectId: string,
   assetId: string,
-  asAttachment = true
+  asAttachment = true,
+  expectedSha256?: string,
 ): Promise<{ blob: Blob; sha256: string | null }> {
   const user = auth.currentUser;
   if (!user) throw new Error('Authentication required');
@@ -228,6 +229,12 @@ export async function downloadAssetBlob(
   }
   const blob = await res.blob();
   const sha256 = res.headers.get('X-Asset-SHA256');
+  if (expectedSha256 !== undefined) {
+    const expected = expectedSha256.trim().toLowerCase();
+    if (!/^[a-f0-9]{64}$/.test(expected) || !sha256 || sha256.toLowerCase() !== expected) {
+      throw new Error('Downloaded file does not match the saved asset SHA-256 identity.');
+    }
+  }
   return { blob, sha256 };
 }
 

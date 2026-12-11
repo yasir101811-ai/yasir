@@ -105,6 +105,12 @@ function validateCharacter(character: StoryAnalysisCharacter, field: string): vo
   }
   if (character.additionalRefAssetIds !== undefined) {
     assertStringArray(character.additionalRefAssetIds, `${field}.additionalRefAssetIds`);
+    if (character.additionalRefAssetIds.some((assetId) => !assetId.trim())) {
+      throw new Error(`Story analysis field "${field}.additionalRefAssetIds" must not contain empty asset IDs.`);
+    }
+    if (character.additionalRefAssetIds.length > 6) {
+      throw new Error(`Story analysis field "${field}.additionalRefAssetIds" exceeds the six-reference limit.`);
+    }
     if (new Set(character.additionalRefAssetIds).size !== character.additionalRefAssetIds.length) {
       throw new Error(`Story analysis field "${field}.additionalRefAssetIds" must not contain duplicate asset IDs.`);
     }

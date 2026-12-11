@@ -176,6 +176,22 @@ async function invalidProviderChunkIsRejectedBeforeNextReservation(): Promise<vo
   assert.deepEqual(released, [plan.reservationIds[1]]);
 }
 
+
+async function rejectsSourceMismatchBeforeQuotaOrProviderCall(): Promise<void> {
+  const source = 'Original story passage.';
+  const plan = createStoryAnalysisPlan('worker_source_mismatch', source);
+  const initial = createStoryAnalysisExecution(plan);
+  let committed = false;
+  await assert.rejects(() => executeStoryAnalysisChunks(plan, 'Altered story passage.', initial, [], {
+    async persistExecution() {},
+    async commitQuota() { committed = true; },
+    async settleQuota() {},
+    async releaseQuota() {},
+    async analyzeChunk(chunk) { return result(chunk.index); },
+  }), /source|hash|chunk/i);
+  assert.equal(committed, false);
+}
+
 async function refusesToReplayCommittedChunk(): Promise<void> {
   const plan = createStoryAnalysisPlan('worker_no_replay', 'A complete story passage.');
   const initial = createStoryAnalysisExecution(plan);
@@ -198,5 +214,6 @@ await failureReleasesAllLaterReservations();
 await resumesSavedChunkWithoutRepeatingProviderCall();
 await rejectsLatePlanMismatchBeforeAnyQuotaOrProviderCall();
 await invalidProviderChunkIsRejectedBeforeNextReservation();
+await rejectsSourceMismatchBeforeQuotaOrProviderCall();
 await refusesToReplayCommittedChunk();
 console.log('Story analysis worker tests passed.');

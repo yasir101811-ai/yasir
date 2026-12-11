@@ -55,6 +55,22 @@ assert.equal(
   null,
 );
 assert.equal(
+  getAutomaticStoryTextLength('episode_plan', { storyBible: exactLimit }),
+  MAX_AUTOMATED_STORY_CHARS,
+);
+assert.equal(
+  getAutomaticStoryLimitError('episode_plan', { storyBible: exactLimit }),
+  null,
+);
+assert.match(
+  getAutomaticStoryLimitError('episode_plan', { storyBible: overLimit }) || '',
+  /100,001/,
+);
+assert.equal(
+  getAutomaticStoryTextLength('episode_plan', { logline: 'short logline' }),
+  'short logline'.length,
+);
+assert.equal(
   getAutomaticStoryLimitError('full_story_analysis', { originalStory: '', storyBible: exactLimit }),
   null,
 );

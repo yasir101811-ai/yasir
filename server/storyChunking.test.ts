@@ -33,7 +33,7 @@ skippedIndex[1].index += 1;
 assert.throws(() => reconstructStoryFromChunks(skippedIndex), /missing, overlapping/);
 
 const invalidContext = chunks.map((chunk) => ({ ...chunk }));
-invalidContext[0].contextText = 'tampered context';
+invalidContext[0].contextText = 'X' + invalidContext[0].contextText.slice(1);
 assert.throws(() => reconstructStoryFromChunks(invalidContext), /context does not contain/);
 
 const emptyCore = chunks.map((chunk) => ({ ...chunk }));

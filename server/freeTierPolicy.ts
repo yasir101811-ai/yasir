@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { readJsonFile, writeJsonFileAtomic } from './atomicJsonFile.ts';
 import { getProviderMatrix } from './providers/providerRegistry.ts';
-import { commitQuota, getQuotaSnapshot, reconcileQuotaReservations, releaseQuota, reserveQuota, type UserUsageLedger } from './quotaLedger.ts';
+import { commitQuota, getQuotaSnapshot, reconcileQuotaReservations, releaseQuota, reserveQuota, reserveQuotaBatch, type UserUsageLedger } from './quotaLedger.ts';
 
 export const FREE_TIER_MODELS = ['gemini-4-hydrogen', 'local-llm'] as const;
 export type FreeTierModel = (typeof FREE_TIER_MODELS)[number];
@@ -187,6 +187,23 @@ export function reserveUserQuota(
   const today = todayKey();
   const usage = readUsage();
   usage[uid] = reserveQuota(usage[uid], today, reservationId, FREE_MODE_DAILY_LIMIT);
+  writeUsage(usage);
+  return getQuotaSnapshot(usage[uid], today, FREE_MODE_DAILY_LIMIT);
+}
+
+/**
+ * Persist an all-or-nothing reservation for a planned multi-provider-call job.
+ * The returned ledger is written once, so callers never reserve only a prefix
+ * of the planned calls when the daily free allowance is insufficient.
+ */
+export function reserveUserQuotaBatch(
+  uid: string,
+  reservationIds: string[]
+): ReturnType<typeof getUserUsage> {
+  if (!uid.trim()) throw new Error('A user ID is required for quota reservation.');
+  const today = todayKey();
+  const usage = readUsage();
+  usage[uid] = reserveQuotaBatch(usage[uid], today, reservationIds, FREE_MODE_DAILY_LIMIT);
   writeUsage(usage);
   return getQuotaSnapshot(usage[uid], today, FREE_MODE_DAILY_LIMIT);
 }

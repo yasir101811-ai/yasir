@@ -120,3 +120,5 @@ The earlier sections above contain historical snapshots. The following is the cu
 - PDF extraction now emits an explicit warning that reconstructed spacing and reading order may differ from the original page layout; the regression fixture asserts this warning alongside the empty/scanned-page warning.
 
 - PDF.js page resources are explicitly cleaned up after page text extraction to reduce retained document resources during repeated uploads.
+
+- Verified PDF text-layer, two-page/empty-page warning, and image-only rejection tests on commit `d62c1e7`: both Push and PR CI passed, including the browser production build. A follow-up cleanup removes a redundant second PDF cleanup call on the image-only error path.

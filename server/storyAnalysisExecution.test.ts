@@ -25,6 +25,14 @@ assert.throws(
   () => createStoryAnalysisExecution(forgedReservationPlan),
   /reservation IDs/,
 );
+const outOfBoundsContextPlan = structuredClone(plan);
+outOfBoundsContextPlan.chunks[0].contextEnd = plan.sourceLength + 10;
+outOfBoundsContextPlan.chunks[0].contextText += '0123456789';
+assert.throws(
+  () => createStoryAnalysisExecution(outOfBoundsContextPlan),
+  /malformed/,
+);
+
 const incompletePlan = structuredClone(plan);
 incompletePlan.sourceLength += 1;
 assert.throws(

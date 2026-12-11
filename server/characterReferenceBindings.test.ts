@@ -70,7 +70,7 @@ assert.equal(scene.characterReferenceBindings[0].additionalRefAssetHashes?.ref_y
 
 const missing = bindSceneCharacterReferences(
   { sceneNumber: 2, characterCodes: ['CHAR-001', 'UNKNOWN'] },
-  [{ ...roster[0], referenceAssetId: undefined, referenceAssetHash: undefined }],
+  [{ ...roster[0], referenceAssetId: undefined, referenceAssetHash: undefined, additionalRefAssetIds: [], additionalRefAssetHashes: {} }],
 );
 assert.equal(missing.characterReferenceBindings.length, 1);
 assert.equal(missing.characterReferenceBindings[0].characterName, 'Yasir');

@@ -254,6 +254,66 @@ async function terminalParentRecoveryReleasesEveryUnstartedReservation(): Promis
   assert.ok(recovered.attempts.every((attempt) => attempt.state === 'released'));
 }
 
+async function persistsMatchingProviderCallStatesForEveryTransition(): Promise<void> {
+  const source = 'First story passage.\\n\\nSecond story passage.';
+  const plan = createStoryAnalysisPlan('worker_matching_ledgers', source, { maxChunkChars: 25, contextChars: 0 });
+  const initial = createStoryAnalysisExecution(plan);
+  const snapshots: Array<Array<{ reservationId: string; state: string }>> = [];
+  await executeStoryAnalysisChunks(plan, source, initial, [], {
+    async persistExecution(next, providerCallStates) {
+      assert.deepEqual(
+        providerCallStates,
+        next.attempts.map((attempt) => ({
+          reservationId: attempt.reservationId,
+          state: attempt.state,
+        })),
+        'provider-call ledger must be a complete exact mirror of the chunk execution ledger',
+      );
+      snapshots.push(providerCallStates.map((call) => ({ ...call })));
+    },
+    async commitQuota() {},
+    async settleQuota() {},
+    async releaseQuota() {},
+    async analyzeChunk(chunk) { return result(chunk.index); },
+  });
+
+  assert.deepEqual(snapshots[0], [
+    { reservationId: plan.reservationIds[0], state: 'committed' },
+    { reservationId: plan.reservationIds[1], state: 'reserved' },
+  ]);
+  assert.deepEqual(snapshots.at(-1), [
+    { reservationId: plan.reservationIds[0], state: 'succeeded' },
+    { reservationId: plan.reservationIds[1], state: 'succeeded' },
+  ]);
+}
+
+async function persistsFailedAndReleasedProviderCallStatesTogether(): Promise<void> {
+  const source = 'First story passage.\\n\\nSecond story passage.';
+  const plan = createStoryAnalysisPlan('worker_failed_matching_ledgers', source, { maxChunkChars: 25, contextChars: 0 });
+  const initial = createStoryAnalysisExecution(plan);
+  let lastSnapshot: Array<{ reservationId: string; state: string }> = [];
+  await assert.rejects(() => executeStoryAnalysisChunks(plan, source, initial, [], {
+    async persistExecution(next, providerCallStates) {
+      lastSnapshot = providerCallStates.map((call) => ({ ...call }));
+      assert.deepEqual(
+        lastSnapshot.map((call) => call.state),
+        next.attempts.map((attempt) => attempt.state),
+      );
+    },
+    async commitQuota() {},
+    async settleQuota() {},
+    async releaseQuota() {},
+    async analyzeChunk(chunk) {
+      if (chunk.index === 0) throw new Error('expected test failure');
+      return result(chunk.index);
+    },
+  }), /expected test failure/);
+  assert.deepEqual(lastSnapshot, [
+    { reservationId: plan.reservationIds[0], state: 'failed' },
+    { reservationId: plan.reservationIds[1], state: 'released' },
+  ]);
+}
+
 async function refusesToReplayCommittedChunk(): Promise<void> {
   const plan = createStoryAnalysisPlan('worker_no_replay', 'A complete story passage.');
   const initial = createStoryAnalysisExecution(plan);
@@ -281,4 +341,6 @@ await rejectsMalformedSavedChunkBeforeAnyNewQuotaUse();
 await startupRecoveryNeverReplaysAnUncertainCommittedChunk();
 await terminalParentRecoveryReleasesEveryUnstartedReservation();
 await refusesToReplayCommittedChunk();
+await persistsMatchingProviderCallStatesForEveryTransition();
+await persistsFailedAndReleasedProviderCallStatesTogether();
 console.log('Story analysis worker tests passed.');

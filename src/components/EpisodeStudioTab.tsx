@@ -147,6 +147,39 @@ export const EpisodeStudioTab: React.FC<Props> = ({
           }
         }
       }
+      // Scene bindings are the persisted snapshot; load their exact assets even if a roster profile is temporarily unavailable.
+      const boundReferences = new Map<string, string | undefined>();
+      for (const scene of scenes) {
+        for (const binding of scene.characterReferenceBindings || []) {
+          if (binding.referenceAssetId) {
+            boundReferences.set(binding.referenceAssetId, binding.referenceAssetHash);
+          }
+        }
+      }
+      for (const [assetId, expectedHash] of boundReferences) {
+        if (characterReferencePreviews[assetId] || characterReferenceErrors[assetId]) continue;
+        try {
+          const url = await fetchAssetBlobUrl(project.id, assetId, expectedHash);
+          if (!cancelled) {
+            characterReferenceObjectUrls.current.add(url);
+            setCharacterReferencePreviews((previous) => ({ ...previous, [assetId]: url }));
+            setCharacterReferenceErrors((previous) => {
+              const next = { ...previous };
+              delete next[assetId];
+              return next;
+            });
+          } else {
+            URL.revokeObjectURL(url);
+          }
+        } catch (error) {
+          if (!cancelled) {
+            setCharacterReferenceErrors((previous) => ({
+              ...previous,
+              [assetId]: error instanceof Error ? error.message : 'Bound reference image could not be verified or loaded.',
+            }));
+          }
+        }
+      }
     };
     void loadSceneReferences();
     return () => {
@@ -1019,6 +1052,9 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                             const binding = scene.characterReferenceBindings?.find(
                               (item) => item.permanentCharacterCode.trim().toUpperCase() === code.trim().toUpperCase()
                             );
+                            const referenceAssetId = character?.referenceAssetId || binding?.referenceAssetId;
+                            const referenceError = referenceAssetId ? characterReferenceErrors[referenceAssetId] : undefined;
+                            const referencePreview = referenceAssetId ? characterReferencePreviews[referenceAssetId] : undefined;
                             return (
                               <div key={code} className="min-w-[180px] rounded-md bg-slate-50 dark:bg-slate-950/60 px-3 py-2 text-[11px]">
                                 <div className="font-semibold text-slate-800 dark:text-slate-200">
@@ -1027,16 +1063,16 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                                 <div className="font-mono text-slate-500 dark:text-slate-400">
                                   {code} · {character?.continuityLocked || binding?.identityLocked ? 'Identity locked' : 'Not locked'}
                                 </div>
-                                {character?.referenceAssetId && characterReferencePreviews[character.referenceAssetId] && (
+                                {referenceAssetId && referencePreview && (
                                   <img
-                                    src={characterReferencePreviews[character.referenceAssetId]}
+                                    src={referencePreview}
                                     alt={`Approved reference for ${character.name}`}
                                     className="mt-2 h-24 w-24 rounded-md border border-slate-200 dark:border-slate-700 object-cover"
                                   />
                                 )}
-                                {character?.referenceAssetId && characterReferenceErrors[character.referenceAssetId] && (
+                                {referenceAssetId && referenceError && (
                                   <div className="mt-1 text-amber-700 dark:text-amber-400">
-                                    Image verification failed: {characterReferenceErrors[character.referenceAssetId]}
+                                    Image verification failed: {referenceError}
                                   </div>
                                 )}
                                 {character?.referenceImageName || character?.referenceAssetId || binding?.referenceAssetId ? (

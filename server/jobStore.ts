@@ -140,7 +140,7 @@ function isPersistedJobArray(value: unknown): value is PersistedJob[] {
       && typeof job.maxAttempts === 'number' && Number.isFinite(job.maxAttempts) && job.maxAttempts >= 1
       && (job.providerCalls === undefined || isValidProviderCallLedger(job.providerCalls))
       && ((job.storyAnalysisPlan === undefined && job.storyAnalysisExecution === undefined)
-        || (job.jobType === 'full_story_analysis'
+        || (payload !== undefined && job.jobType === 'full_story_analysis'
           && Boolean(job.storyAnalysisPlan) && Boolean(job.storyAnalysisExecution)
           && typeof (payload.originalStory || payload.storyBible || payload.logline) === 'string'
           && validatePersistedStoryAnalysisState(job, payload)))

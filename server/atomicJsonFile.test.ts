@@ -21,7 +21,7 @@ try {
   assert.equal(fs.readFileSync(file, 'utf-8'), '{"broken":');
 
   fs.writeFileSync(file, '{"not":"an array"}', 'utf-8');
-  assert.throws(() => readJsonFile(file, [], Array.isArray), /unexpected structure and was not reset/);
+  assert.throws(() => readJsonFile<string[]>(file, [], (value): value is string[] => Array.isArray(value) && value.every((item) => typeof item === 'string')), /unexpected structure and was not reset/);
 
   writeJsonFileAtomic(file, { recoveredBy: 'explicit operator action' });
   assert.deepEqual(readJsonFile(file, {}, (value): value is Record<string, string> =>

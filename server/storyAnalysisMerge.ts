@@ -219,10 +219,10 @@ export function mergeStoryAnalysisChunks(
   const mergedCharacters: StoryAnalysisCharacter[] = [];
   for (const character of [...lockedCharacters, ...ordered.flatMap((chunk) => chunk.extractedCharacters)]) {
     const codeKey = normalizedKey(character.permanentCharacterCode);
-    const nameKey = normalizedKey(character.name);
+    // Permanent IDs are authoritative. A shared display name is not proof of
+    // identity: two different people may legitimately have the same name.
     const existingIndex = mergedCharacters.findIndex((candidate) =>
-      (codeKey && normalizedKey(candidate.permanentCharacterCode) === codeKey)
-      || (nameKey && normalizedKey(candidate.name) === nameKey)
+      normalizedKey(candidate.permanentCharacterCode) === codeKey
     );
     if (existingIndex === -1) {
       mergedCharacters.push({ ...character });

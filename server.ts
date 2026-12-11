@@ -28,6 +28,7 @@ import {
 import { extractStoryFromBuffer } from './server/storyExtractor.ts';
 import { assertUploadMimeMatches, assertUploadSize, decodeStrictBase64, sanitizeUploadFileName } from './server/uploadValidation.ts';
 import { writeNewFileAtomic } from './server/atomicAssetFile.ts';
+import { assertRegularAssetFile } from './server/assetFilesystem.ts';
 import { getProviderMatrix, probeGeminiTextAccess } from './server/providers/providerRegistry.ts';
 
 const firebaseConfigPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
@@ -490,6 +491,8 @@ async function startServer() {
         res.status(500).json({ error: 'Asset MIME metadata is invalid.' });
         return;
       }
+      assertRegularAssetFile(filePath);
+      assertRegularAssetFile(metaPath);
       const fileBytes = fs.readFileSync(filePath);
       try {
         assertUploadSize(meta.mimeType, fileBytes.length);
@@ -661,6 +664,8 @@ async function startServer() {
           if (!fs.existsSync(filePath) || !fs.existsSync(metaPath)) {
             throw new Error(`Export blocked: media asset "${item.assetId}" is missing from project storage.`);
           }
+          assertRegularAssetFile(filePath);
+          assertRegularAssetFile(metaPath);
           const stat = fs.statSync(filePath);
           if (!stat.isFile() || stat.size < 1 || stat.size > MAX_EXPORT_ASSET_BYTES) {
             throw new Error('Export blocked: media asset is empty, not a regular file, or exceeds the 35 MB per-file limit.');

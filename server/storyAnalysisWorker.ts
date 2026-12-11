@@ -11,7 +11,7 @@ import {
   type StoryAnalysisCharacter,
   type StoryAnalysisChunkResult,
 } from './storyAnalysisMerge.ts';
-import type { StoryAnalysisPlan } from './storyAnalysisPlan.ts';
+import { validateStoryAnalysisPlan, type StoryAnalysisPlan } from './storyAnalysisPlan.ts';
 
 export interface StoryAnalysisWorkerDependencies {
   /** Persist the job ledger before any provider request is started. */
@@ -32,6 +32,7 @@ export interface StoryAnalysisWorkerDependencies {
  */
 export async function executeStoryAnalysisChunks(
   plan: StoryAnalysisPlan,
+  source: string,
   initialExecution: StoryAnalysisExecution,
   lockedCharacters: StoryAnalysisCharacter[],
   dependencies: StoryAnalysisWorkerDependencies,
@@ -42,6 +43,7 @@ export async function executeStoryAnalysisChunks(
     || plan.reservationIds.length !== plan.chunks.length) {
     throw new Error('Story worker plan and execution ledger do not match.');
   }
+  validateStoryAnalysisPlan(plan.jobId, source, plan);
   validateStoryAnalysisExecution(initialExecution);
   // Validate the complete ordered mapping before reserving/committing or calling
   // any provider. A malformed later entry must not leave a partially-run job.

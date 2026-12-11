@@ -1,6 +1,7 @@
 import {
   commitNextStoryChunk,
   settleStoryChunk,
+  validateStoryAnalysisExecution,
   type StoryAnalysisExecution,
 } from './storyAnalysisExecution.ts';
 import {
@@ -36,8 +37,27 @@ export async function executeStoryAnalysisChunks(
 ): Promise<{ execution: StoryAnalysisExecution; result: MergedStoryAnalysis }> {
   if (plan.jobId !== initialExecution.jobId
     || plan.sourceSha256 !== initialExecution.sourceSha256
-    || plan.chunks.length !== initialExecution.attempts.length) {
+    || plan.chunks.length !== initialExecution.attempts.length
+    || plan.reservationIds.length !== plan.chunks.length) {
     throw new Error('Story worker plan and execution ledger do not match.');
+  }
+  validateStoryAnalysisExecution(initialExecution);
+  // Validate the complete ordered mapping before reserving/committing or calling
+  // any provider. A malformed later entry must not leave a partially-run job.
+  for (let index = 0; index < plan.chunks.length; index += 1) {
+    const chunk = plan.chunks[index];
+    const attempt = initialExecution.attempts[index];
+    if (!chunk || !attempt || chunk.index !== index || attempt.index !== index
+      || chunk.reservationId !== attempt.reservationId
+      || plan.reservationIds[index] !== chunk.reservationId) {
+      throw new Error('Story worker chunk and quota reservation order is invalid.');
+    }
+    if (attempt.state === 'succeeded'
+      && (!attempt.result || typeof attempt.result !== 'object'
+        || Array.isArray(attempt.result)
+        || (attempt.result as { chunkIndex?: unknown }).chunkIndex !== index)) {
+      throw new Error('Saved story chunk result does not match its planned index.');
+    }
   }
 
   let execution = initialExecution;
@@ -45,10 +65,6 @@ export async function executeStoryAnalysisChunks(
   for (let index = 0; index < plan.chunks.length; index += 1) {
     const chunk = plan.chunks[index];
     const attempt = execution.attempts[index];
-    if (!chunk || !attempt || chunk.index !== index
-      || chunk.reservationId !== attempt.reservationId) {
-      throw new Error('Story worker chunk and quota reservation order is invalid.');
-    }
     if (attempt.state === 'succeeded' && attempt.result) {
       results.push(attempt.result as unknown as StoryAnalysisChunkResult);
       continue;

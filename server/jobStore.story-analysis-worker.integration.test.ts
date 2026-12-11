@@ -144,7 +144,46 @@ try {
   const blockerDone = await waitForTerminalJob(jobs.getUserJob, cancelOwner, blocker.job.id);
   assert.equal(blockerDone.status, 'completed');
 
-  console.log('Chunked Job System integration passed (ordered multi-call merge, failure release, and full-batch cancellation).');
+  // Cancelling while a provider call is in flight must not start later chunks
+  // or refund the already committed provider attempt.
+  let inFlightStarted!: () => void;
+  let releaseInFlight!: () => void;
+  const inFlightStartedPromise = new Promise<void>((resolve) => { inFlightStarted = resolve; });
+  const inFlightGate = new Promise<void>((resolve) => { releaseInFlight = resolve; });
+  let inFlightCalls = 0;
+  globalThis.fetch = (async () => {
+    inFlightCalls += 1;
+    inFlightStarted();
+    await inFlightGate;
+    return response(providerResult(0));
+  }) as typeof fetch;
+  const inFlightOwner = 'story-chunks-inflight-cancel';
+  const inFlightSubmission = await jobs.enqueueJob({
+    ownerId: inFlightOwner,
+    projectId: 'project-chunk-inflight-cancel',
+    jobType: 'full_story_analysis',
+    model: 'local-llm',
+    idempotencyKey: 'chunk-inflight-cancel',
+    payload: payload('D'.repeat(50000)),
+  });
+  await inFlightStartedPromise;
+  const inFlightCancelled = await jobs.cancelUserJob(inFlightOwner, inFlightSubmission.job.id);
+  assert.equal(inFlightCancelled.status, 'cancelled');
+  releaseInFlight();
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    const current = await jobs.getUserJob(inFlightOwner, inFlightSubmission.job.id);
+    if (current?.storyAnalysisExecution?.status === 'interrupted') break;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  const interrupted = await jobs.getUserJob(inFlightOwner, inFlightSubmission.job.id);
+  assert.equal(interrupted?.status, 'cancelled');
+  assert.equal(interrupted?.storyAnalysisExecution?.status, 'interrupted');
+  assert.equal(inFlightCalls, 1, 'no later chunk may start after cancellation');
+  assert.deepEqual(interrupted?.providerCalls?.map((call: { state: string }) => call.state), ['failed', 'released', 'released']);
+  assert.equal(quota.getUserUsage(inFlightOwner).reserved, 0);
+  assert.equal(quota.getUserUsage(inFlightOwner).used, 1, 'in-flight committed provider quota remains charged');
+
+  console.log('Chunked Job System integration passed (ordered merge, failure release, queued/in-flight cancellation, and conservative quota settlement).');
 } finally {
   globalThis.fetch = originalFetch;
   if (originalLocalUrl === undefined) delete process.env.LOCAL_LLM_BASE_URL;

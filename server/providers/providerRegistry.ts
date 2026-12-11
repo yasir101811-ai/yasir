@@ -4,6 +4,7 @@ export interface ProviderStatus {
   id: string;
   modality: 'text' | 'image' | 'video' | 'tts' | 'lipsync';
   name: string;
+  configured: boolean;
   connected: boolean;
   freeTierEligible: boolean;
   modelOrEndpoint: string;
@@ -25,11 +26,12 @@ export function getProviderMatrix(): ProviderStatus[] {
       id: 'gemini-free-text',
       modality: 'text',
       name: 'Google Gemini Free-Tier Text',
-      connected: hasGeminiKey,
+      configured: hasGeminiKey,
+      connected: false,
       freeTierEligible: true,
       modelOrEndpoint: 'gemini-4-hydrogen / gemini-3.5-flash-lite',
       statusMessage: hasGeminiKey
-        ? 'API key configured on server; run Diagnostics to test project free-tier eligibility.'
+        ? 'API key is configured, but this synchronous status does not verify model access. Run Diagnostics for a live Gemini test.'
         : 'GEMINI_API_KEY not set on server. Manual Story Bible, planning & exports remain active.',
       hardwareNote: 'Cloud API (requires free-tier eligible project key; zero local GPU needed).',
     },
@@ -37,11 +39,12 @@ export function getProviderMatrix(): ProviderStatus[] {
       id: 'local-llm-openai',
       modality: 'text',
       name: 'Local OpenAI-Compatible LLM (Optional Ollama / llama.cpp)',
-      connected: Boolean(localLlmUrl),
+      configured: Boolean(localLlmUrl),
+      connected: false,
       freeTierEligible: true,
       modelOrEndpoint: localLlmUrl || 'Not configured (set LOCAL_LLM_BASE_URL)',
       statusMessage: localLlmUrl
-        ? `Connected to local endpoint ${localLlmUrl}`
+        ? `Endpoint configured at ${localLlmUrl}; reachability and compatibility have not been tested.`
         : 'Not connected. Configure LOCAL_LLM_BASE_URL for offline local LLM story analysis.',
       hardwareNote: 'Local host requires 16+ GB RAM or 8+ GB VRAM GPU (e.g., Qwen 2.5 7B/14B via Ollama).',
     },
@@ -49,6 +52,7 @@ export function getProviderMatrix(): ProviderStatus[] {
       id: 'image-provider',
       modality: 'image',
       name: 'Image Reference Generator',
+      configured: false,
       connected: false,
       freeTierEligible: false,
       modelOrEndpoint: 'Disabled in Free Mode (paid Gemini image models blocked)',
@@ -59,11 +63,12 @@ export function getProviderMatrix(): ProviderStatus[] {
       id: 'video-provider',
       modality: 'video',
       name: 'Video Clip Generator',
-      connected: Boolean(localVideoUrl),
+      configured: Boolean(localVideoUrl),
+      connected: false,
       freeTierEligible: Boolean(localVideoUrl),
       modelOrEndpoint: localVideoUrl || 'Disabled in Free Mode (no free video provider connected)',
       statusMessage: localVideoUrl
-        ? `Custom local video provider configured at ${localVideoUrl}`
+        ? `Custom local video endpoint configured at ${localVideoUrl}; no compatible generation test has verified it.`
         : 'Video generation is currently unavailable because no working video provider is connected.',
       hardwareNote: 'Local open-weights video models (Wan/CogVideoX/HunyuanVideo) require 16-24+ GB VRAM GPU.',
     },
@@ -71,11 +76,12 @@ export function getProviderMatrix(): ProviderStatus[] {
       id: 'tts-provider',
       modality: 'tts',
       name: 'Urdu Voice-Over (TTS)',
-      connected: Boolean(localTtsUrl),
+      configured: Boolean(localTtsUrl),
+      connected: false,
       freeTierEligible: Boolean(localTtsUrl),
       modelOrEndpoint: localTtsUrl || 'Disabled in Free Mode (no Urdu TTS provider connected)',
       statusMessage: localTtsUrl
-        ? `Custom local TTS provider configured at ${localTtsUrl}`
+        ? `Custom local TTS endpoint configured at ${localTtsUrl}; no compatible generation test has verified it.`
         : 'Urdu TTS is unavailable in Free Mode. Dialogue scripts, speaker IDs, emotions, and manual WAV/MP3 uploads remain active.',
       hardwareNote: 'Local neural Urdu TTS / XTTS-v2 requires 4-8 GB VRAM or fast multi-core CPU.',
     },
@@ -83,11 +89,12 @@ export function getProviderMatrix(): ProviderStatus[] {
       id: 'lipsync-provider',
       modality: 'lipsync',
       name: 'Facial Lip-Sync',
-      connected: Boolean(localLipSyncUrl),
+      configured: Boolean(localLipSyncUrl),
+      connected: false,
       freeTierEligible: Boolean(localLipSyncUrl),
       modelOrEndpoint: localLipSyncUrl || 'Disabled in Free Mode (no lip-sync provider connected)',
       statusMessage: localLipSyncUrl
-        ? `Custom local lip-sync provider configured at ${localLipSyncUrl}`
+        ? `Custom local lip-sync endpoint configured at ${localLipSyncUrl}; no compatible generation test has verified it.`
         : 'Lip-sync is unavailable in Free Mode. Separate audio and video clips remain downloadable.',
       hardwareNote: 'Local Wav2Lip/MuseTalk requires 8+ GB VRAM GPU.',
     },

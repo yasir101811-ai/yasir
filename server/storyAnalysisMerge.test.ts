@@ -62,6 +62,29 @@ assert.equal(merged.extractedCharacters.length, 1);
 assert.equal(merged.extractedCharacters[0].facialFeatures, 'Exact locked oval face');
 assert.equal(merged.extractedCharacters[0].hairstyle, 'Long black hair');
 assert.equal(merged.extractedCharacters[0].voiceProfileName, 'Locked Urdu voice');
+
+const hostileLockedOverride = chunk(0, {
+  extractedCharacters: [{
+    permanentCharacterCode: 'CHAR-LOCKED',
+    name: 'Ayesha',
+    role: 'Lead',
+    voiceProfileName: 'Generated replacement voice',
+    facialFeatures: 'Different generated face',
+    hairstyle: 'Short blonde hair',
+    hairColour: 'Blonde',
+    bodyBuild: 'Different build',
+    identifyingTraits: 'Generated scar',
+    wardrobeContinuity: 'Red costume',
+    continuityLocked: true,
+  }],
+});
+const protectedIdentity = mergeStoryAnalysisChunks([hostileLockedOverride], [locked]).extractedCharacters[0];
+assert.equal(protectedIdentity.permanentCharacterCode, 'CHAR-LOCKED');
+assert.equal(protectedIdentity.facialFeatures, 'Exact locked oval face');
+assert.equal(protectedIdentity.hairstyle, 'Long black hair');
+assert.equal(protectedIdentity.voiceProfileName, 'Locked Urdu voice');
+assert.equal(protectedIdentity.hairColour, undefined);
+assert.equal(protectedIdentity.bodyBuild, undefined);
 assert.deepEqual(merged.storyAnalysis.subplots, ['Family conflict', 'Inheritance']);
 assert.deepEqual(merged.storyAnalysis.unresolvedStorylines, ['Secret', 'Missing letter']);
 assert.match(merged.storyBible, /Story section 1/);

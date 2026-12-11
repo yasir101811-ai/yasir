@@ -37,7 +37,7 @@ Run `npm run test:quota-ledger`, `npm run test:job-retry-policy`, and `npm run t
 
 ## Known limits — not yet production-safe
 
-The current implementation stores quota data in `data/usage.json` and job data in `data/jobs.json`. Each file is atomically replaced, but the two-file operation is not a database transaction. A process crash between the writes can leave an orphan reservation or an incomplete job. The in-process job lock does not coordinate multiple Node processes or server instances. Startup reconciliation reduces orphaned reservations after a single-process restart, but it cannot make the two files transactional or provide multi-instance safety.
+The current implementation stores quota data in `data/usage.json` and job data in `data/jobs.json`. Each JSON file is written to a unique same-directory temporary file, file contents are flushed, the file is atomically renamed, and the parent directory is fsynced on supported POSIX filesystems. This improves single-file crash durability but the two-file operation is not a database transaction. A process crash between the writes can leave an orphan reservation or an incomplete job. The in-process job lock does not coordinate multiple Node processes or server instances. Startup reconciliation reduces orphaned reservations after a single-process restart, but it cannot make the two files transactional or provide multi-instance safety.
 
 Therefore:
 - Run only a single server process if using this local-file implementation.

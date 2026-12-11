@@ -77,11 +77,11 @@ Scope: static source inspection of the existing default-branch implementation. T
 - Updated provider settings UI to show `VERIFIED CONNECTED`, `CONFIGURED · NOT VERIFIED`, or `NOT CONFIGURED`.
 - Updated Free Mode UI to clarify that the model list is a policy allowlist, not evidence that every model is available to the current project.
 - Extracted the automatic story-length rule into `server/storyLimits.ts` and added focused boundary tests in `server/storyLimits.test.ts` for the exact 100,000-character limit, over-limit rejection, both automatic job types, manual job exemption, and fallback to Story Bible text.
-- Added the `npm run test:story-limits` command. The test file is committed but has NOT been executed in a runtime in this session.
+- Added the `npm run test:story-limits` command. The test file is committed and the current branch's Firestore Emulator suite has since executed successfully in GitHub Actions (latest verified runs are recorded in `PROJECT_STATUS.md`).
 
 
 - Updated provider status metadata to distinguish `configured` from `connected`. Merely setting a Gemini key or local endpoint no longer marks that provider as connected; the UI/API status now explicitly says that reachability and compatibility have not been tested. This is a reporting correction, not a live provider test.
-- No GitHub Actions workflow is present in the inspected repository tree, and no workflow run was returned for the latest audit-branch commit. Therefore no CI build result is available for these branch changes.
+- This was an initial audit-time observation and is superseded: `.github/workflows/browser-app-checks.yml` now runs TypeScript, focused unit suites, Firestore Emulator rules tests, and the Vite production build. The latest push and PR runs both passed on commit `4814cd8f9eeffc01b88ca182c83a2bda4a7bd0b2` (run IDs `48777832863` and `48777840907`).
 
 ## Further safeguards added after the initial audit
 
@@ -95,11 +95,11 @@ See `docs/LOCAL_STORAGE_SAFETY.md`, `docs/QUOTA_ACCOUNTING.md`, and `docs/CHARAC
 
 ## Verification boundary
 
-The repository's `PROJECT_STATUS.md` reports previous build and test passes, but this audit did not rerun those commands in a checked-out runtime. GitHub source inspection alone cannot verify the currently deployed browser application, Firebase permissions, secrets, provider reachability, or real media output.
+The audit branch now has successful GitHub Actions runs on commit `4814cd8f9eeffc01b88ca182c83a2bda4a7bd0b2` (push run `48777832863`; PR run `48777840907`). These execute the repository's TypeScript checks, focused unit suites, Firestore Emulator rules tests, and Vite production build. CI does not verify the currently deployed browser application, deployment of rules to the user's live Firebase project, secrets, Gemini entitlement, durable hosting storage, or real image/video/voice output.
 
 ## Recommended implementation order
 
-1. Eliminate silent story truncation and add complete-story chunk tests.
+1. Keep the current explicit 100,000-character automatic-analysis rejection (no silent truncation); implement full source-preserving chunk orchestration and reconciliation up to 180,000 characters only after per-provider-call quota metering is safe.
 2. Prevent quota consumption for providers/models that fail readiness checks.
 3. Make provider diagnostics distinguish configured from actually tested.
 4. Verify/remove untested Gemini model IDs.

@@ -324,6 +324,12 @@ export async function cancelUserJob(ownerId: string, jobId: string): Promise<Per
     }
     const releaseReservation =
       (job.status === 'pending' || job.status === 'queued') ? job.quotaReservationId : undefined;
+    if (releaseReservation && job.providerCalls) {
+      const pendingCall = job.providerCalls.find((call) => call.reservationId === releaseReservation);
+      if (pendingCall?.state === 'reserved') {
+        job.providerCalls = releaseProviderCall(job.providerCalls, releaseReservation);
+      }
+    }
     job.status = 'cancelled';
     job.updatedAt = new Date().toISOString();
     jobs[idx] = job;

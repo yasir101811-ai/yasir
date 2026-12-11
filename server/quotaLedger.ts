@@ -76,12 +76,14 @@ export function reserveQuota(
   limit: number
 ): UserUsageLedger {
   if (!reservationId.trim()) throw new Error('A quota reservation ID is required.');
-  const day = readDay(entry, date);
-  const state = day.reservations[reservationId];
-  if (state === 'reserved' || state === 'committed') return withDay(entry, date, day);
-  if (state === 'released') {
+  const priorState = Object.values(entry?.days || {})
+    .map((day) => day.reservations?.[reservationId])
+    .find((state) => state !== undefined);
+  if (priorState === 'reserved' || priorState === 'committed') return entry || {};
+  if (priorState === 'released') {
     throw new Error('This quota reservation was already released. A new reservation ID is required.');
   }
+  const day = readDay(entry, date);
 
   const snapshot = getQuotaSnapshot(withDay(entry, date, day), date, limit);
   if (snapshot.used >= limit) {

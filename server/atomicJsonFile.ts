@@ -29,6 +29,27 @@ export function readJsonFile<T>(
  * Write to a unique same-directory temp file, then atomically rename it.
  * Same-directory rename avoids exposing a partially-written destination file.
  */
+/**
+ * Persist the directory entry created by rename on POSIX filesystems.
+ * Windows does not support opening directories for fsync through this API.
+ */
+export function syncParentDirectory(filePath: string): void {
+  if (process.platform === 'win32') return;
+  const directory = path.dirname(filePath);
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(directory, 'r');
+    fs.fsyncSync(fd);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    // Some filesystems do not implement directory fsync; tolerate only the
+    // explicit "operation unsupported" cases, never general I/O failures.
+    if (code !== 'EINVAL' && code !== 'ENOTSUP' && code !== 'EISDIR') throw error;
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
 export function writeJsonFileAtomic(filePath: string, value: unknown): void {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const tempPath = `${filePath}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
@@ -41,6 +62,7 @@ export function writeJsonFileAtomic(filePath: string, value: unknown): void {
       fs.closeSync(fd);
     }
     fs.renameSync(tempPath, filePath);
+    syncParentDirectory(filePath);
   } catch (error) {
     try {
       fs.rmSync(tempPath, { force: true });

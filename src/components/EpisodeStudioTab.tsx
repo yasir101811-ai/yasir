@@ -1080,13 +1080,13 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                             const binding = scene.characterReferenceBindings?.find(
                               (item) => item.permanentCharacterCode.trim().toUpperCase() === code.trim().toUpperCase()
                             );
-                            const referenceAssetId = binding?.referenceAssetId || character?.referenceAssetId;
+                            const referenceAssetId = binding ? binding.referenceAssetId : character?.referenceAssetId;
                             const referenceError = referenceAssetId ? characterReferenceErrors[referenceAssetId] : undefined;
                             const referencePreview = referenceAssetId ? characterReferencePreviews[referenceAssetId] : undefined;
                             return (
                               <div key={code} className="min-w-[180px] rounded-md bg-slate-50 dark:bg-slate-950/60 px-3 py-2 text-[11px]">
                                 <div className="font-semibold text-slate-800 dark:text-slate-200">
-                                  {character?.name || binding?.characterName || 'Unknown character'}
+                                  {binding?.characterName || character?.name || 'Unknown character'}
                                 </div>
                                 <div className="font-mono text-slate-500 dark:text-slate-400">
                                   {code} · {(binding ? binding.identityLocked : character?.continuityLocked) ? 'Identity locked' : 'Not locked'}
@@ -1123,9 +1123,9 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                                     ))}
                                   </div>
                                 )}
-                                {character?.referenceImageName || character?.referenceAssetId || binding?.referenceAssetId ? (
+                                {referenceAssetId ? (
                                   <div className="mt-1 text-emerald-700 dark:text-emerald-400">
-                                    Reference: {binding?.referenceAssetId || character?.referenceImageName || character?.referenceAssetId}
+                                    Reference: {referenceAssetId}
                                   </div>
                                 ) : (
                                   <div className="mt-1 text-amber-700 dark:text-amber-400">

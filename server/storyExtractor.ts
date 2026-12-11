@@ -124,35 +124,39 @@ export async function extractStoryFromBuffer(
     const pageTexts: string[] = [];
     const emptyPages: number[] = [];
 
-    for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
-      const page = await pdfDoc.getPage(pageNum);
-      const content = await page.getTextContent();
-      let lastY: number | null = null;
-      let line = '';
-      const lines: string[] = [];
-
-      for (const item of content.items) {
-        if (!('str' in item)) continue;
-        const y = Array.isArray(item.transform) ? item.transform[5] : null;
-        if (lastY !== null && y !== null && Math.abs(y - lastY) > 4) {
-          if (line.trim()) lines.push(line.trim());
-          line = item.str;
-        } else {
-          line += (line && item.str && !line.endsWith(' ') && !item.str.startsWith(' ') ? ' ' : '') + item.str;
+    try {
+      for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
+        const page = await pdfDoc.getPage(pageNum);
+        const content = await page.getTextContent();
+        let lastY: number | null = null;
+        let line = '';
+        const lines: string[] = [];
+  
+        for (const item of content.items) {
+          if (!('str' in item)) continue;
+          const y = Array.isArray(item.transform) ? item.transform[5] : null;
+          if (lastY !== null && y !== null && Math.abs(y - lastY) > 4) {
+            if (line.trim()) lines.push(line.trim());
+            line = item.str;
+          } else {
+            line += (line && item.str && !line.endsWith(' ') && !item.str.startsWith(' ') ? ' ' : '') + item.str;
+          }
+          lastY = y;
         }
-        lastY = y;
+        if (line.trim()) lines.push(line.trim());
+  
+        const pageText = lines.join('\n').trim();
+        if (!pageText) {
+          emptyPages.push(pageNum);
+        } else {
+          pageTexts.push(pageText);
+        }
       }
-      if (line.trim()) lines.push(line.trim());
-
-      const pageText = lines.join('\n').trim();
-      if (!pageText) {
-        emptyPages.push(pageNum);
-      } else {
-        pageTexts.push(pageText);
-      }
+  
+  
+    } finally {
+      await pdfDoc.cleanup();
     }
-
-    await pdfDoc.cleanup();
 
     const fullText = pageTexts.join('\n\n').trim();
     if (!fullText) {

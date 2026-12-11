@@ -7,16 +7,15 @@ Scope: static source inspection of the existing default-branch implementation. T
 
 ## Confirmed findings
 
-### P0 — Long stories are silently truncated before AI analysis
+### P0 — Long stories were silently truncated before the audit-branch mitigation
 
-**Evidence:** `server/jobStore.ts`, in `executeFreeTierGeneration`:
-- `full_story_analysis` builds `storyText` using `(payload.originalStory || payload.storyBible || payload.logline).slice(0, 100000)`.
-- `episode_plan` applies the same 100,000-character slice.
-- The story editor and Firestore project update allow up to 180,000 characters.
+**Baseline evidence (before the audit-branch change):** `server/jobStore.ts` used `.slice(0, 100000)` in both `full_story_analysis` and `episode_plan`, while the story editor and Firestore project update allow up to 180,000 characters.
+
+**Current audit-branch mitigation:** Both silent slices have been removed. A shared guard now rejects automatic story-analysis and episode-planning jobs above 100,000 characters before queueing/quota consumption, checks retries before charging quota, and guards old persisted jobs in the worker.
 
 **Impact:** A user can save a story longer than 100,000 characters, submit it, and receive an apparently successful analysis/episode plan that omitted the end of the story. This violates the requirement to analyze the complete original story.
 
-**Required remediation:** Replace silent truncation with a tested chunked-analysis pipeline. Preserve paragraph/scene boundaries, maintain chronological chunk indices, extract chunk-level facts, reconcile entities/character IDs across chunks, and perform a final synthesis over all chunk results. If a complete chunked workflow cannot be completed, reject over-limit AI jobs with a clear error before consuming quota; never silently analyze a prefix.
+**Remaining remediation:** Implement and test a complete chunked-analysis pipeline up to the editor's 180,000-character limit. Preserve paragraph/scene boundaries, chronological chunk indices, extract chunk-level facts, reconcile entities/character IDs across chunks, and synthesize from every chunk. The current safe rejection limit is a temporary mitigation, not full feature completion.
 
 ### P0 — AI quota is consumed before provider eligibility is known
 
@@ -34,13 +33,15 @@ Scope: static source inspection of the existing default-branch implementation. T
 
 **Required remediation:** Add actual emulator-backed tests using `@firebase/rules-unit-testing` and the Firestore emulator. Exercise each case against the rules, include both expected-allow and expected-deny controls, and report test results only after the emulator suite executes. Until then, classify the security rules as source-reviewed but not behaviorally verified.
 
-### P1 — Provider "connected" status can mean only "URL/key configured"
+### P1 — Provider "connected" status previously meant only "URL/key configured" (mitigated in audit branch)
 
-**Evidence:** `server/providers/providerRegistry.ts` sets Gemini connected from presence of `GEMINI_API_KEY`, and local media providers connected from presence of their endpoint environment variable. Diagnostics treats non-text connected providers as `pass` without an actual request/health check.
+**Baseline evidence:** Before the audit-branch change, `server/providers/providerRegistry.ts` set Gemini connected from presence of `GEMINI_API_KEY`, and local media providers connected from presence of their endpoint environment variable. Diagnostics treated non-text connected providers as `pass` without an actual request/health check.
+
+**Current audit-branch mitigation:** The provider registry now separates `configured` from `connected`, and synchronous status remains unverified until an actual diagnostic test. The settings UI differentiates verified, configured-but-unverified, and not-configured states.
 
 **Impact:** A malformed, unreachable or incompatible local endpoint can appear healthy merely because its environment variable is set. A Gemini key can appear connected while its project is not eligible for the selected free model.
 
-**Required remediation:** Distinguish `configured`, `reachable`, and `generation-tested` states. Only label a provider VERIFIED/connected after a real bounded health or test request. Do not send paid requests or auto-enable billing during checks.
+**Remaining remediation:** Add bounded provider-specific reachability and generation tests where supported, then mark a provider verified only after a real successful test. Do not send paid requests or auto-enable billing during checks.
 
 ### P1 — Persistent jobs and media are stored on the application server's local disk
 
@@ -73,6 +74,8 @@ Scope: static source inspection of the existing default-branch implementation. T
 - Removed the `slice(0, 100000)` truncation from both AI prompt paths. The temporary 100,000-character limit remains; full chunked analysis for stories up to the editor's 180,000-character limit is still NOT implemented. The error message explicitly explains this limitation and preserves the manual workflow.
 - Updated provider settings UI to show `VERIFIED CONNECTED`, `CONFIGURED · NOT VERIFIED`, or `NOT CONFIGURED`.
 - Updated Free Mode UI to clarify that the model list is a policy allowlist, not evidence that every model is available to the current project.
+- Extracted the automatic story-length rule into `server/storyLimits.ts` and added focused boundary tests in `server/storyLimits.test.ts` for the exact 100,000-character limit, over-limit rejection, both automatic job types, manual job exemption, and fallback to Story Bible text.
+- Added the `npm run test:story-limits` command. The test file is committed but has NOT been executed in a runtime in this session.
 
 
 - Updated provider status metadata to distinguish `configured` from `connected`. Merely setting a Gemini key or local endpoint no longer marks that provider as connected; the UI/API status now explicitly says that reachability and compatibility have not been tested. This is a reporting correction, not a live provider test.

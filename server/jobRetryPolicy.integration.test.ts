@@ -1,0 +1,131 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const originalCwd = process.cwd();
+const originalFetch = globalThis.fetch;
+const originalLocalUrl = process.env.LOCAL_LLM_BASE_URL;
+const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dastaan-job-retry-'));
+process.chdir(tempDir);
+process.env.LOCAL_LLM_BASE_URL = 'http://local-llm.test/v1';
+
+const analysis = {
+  storyBible: 'Verified story bible',
+  storyAnalysis: {
+    mainPlot: 'A short test plot',
+    subplots: [],
+    timeline: 'Chronological',
+    unresolvedStorylines: [],
+    events: [],
+  },
+  locations: [],
+  extractedCharacters: [],
+};
+
+async function waitForTerminalJob(
+  getUserJob: (ownerId: string, jobId: string) => Promise<any>,
+  ownerId: string,
+  jobId: string
+): Promise<any> {
+  for (let attempt = 0; attempt < 120; attempt += 1) {
+    const job = await getUserJob(ownerId, jobId);
+    if (job?.status === 'completed' || job?.status === 'failed') return job;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error('Timed out waiting for the retry integration job to finish.');
+}
+
+try {
+  const jobs = await import('./jobStore.ts');
+  const quota = await import('./freeTierPolicy.ts');
+
+  const payload = {
+    projectTitle: 'Retry integration test',
+    genre: 'Drama',
+    language: 'Urdu',
+    logline: 'A short test story.',
+    storyBible: '',
+    originalStory: 'A short test story with a beginning, middle and end.',
+    characters: [],
+  };
+
+  // A transient 503 must commit attempt one, reserve a new slot, then complete
+  // successfully on attempt two. This exercises the real persisted worker path.
+  let firstScenarioCalls = 0;
+  globalThis.fetch = (async () => {
+    firstScenarioCalls += 1;
+    if (firstScenarioCalls === 1) {
+      return new Response(JSON.stringify({ error: 'temporary unavailable' }), {
+        status: 503,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    return new Response(JSON.stringify({
+      choices: [{ message: { content: JSON.stringify(analysis) } }],
+    }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }) as typeof fetch;
+
+  const firstOwner = 'retry-integration-success';
+  const first = await jobs.enqueueJob({
+    ownerId: firstOwner,
+    projectId: 'project-success',
+    jobType: 'full_story_analysis',
+    model: 'local-llm',
+    idempotencyKey: 'transient-retry-success',
+    payload,
+  });
+  const completed = await waitForTerminalJob(jobs.getUserJob, firstOwner, first.job.id);
+  assert.equal(completed.status, 'completed');
+  assert.equal(completed.attempts, 2);
+  assert.equal(firstScenarioCalls, 2);
+  assert.equal(quota.getUserUsage(firstOwner).used, 2);
+  assert.equal(quota.getUserUsage(firstOwner).committed, 2);
+  assert.equal(quota.getUserUsage(firstOwner).reserved, 0);
+
+  // Fill all but one daily slot before enqueue. The first provider attempt uses
+  // the final slot; a transient failure must not retry without another reservation.
+  const secondOwner = 'retry-integration-exhausted';
+  const limit = quota.getUserUsage(secondOwner).limit;
+  for (let index = 0; index < limit - 1; index += 1) {
+    const reservationId = 'prefill-' + index;
+    quota.reserveUserQuota(secondOwner, reservationId);
+    quota.commitUserQuota(secondOwner, reservationId);
+  }
+
+  let secondScenarioCalls = 0;
+  globalThis.fetch = (async () => {
+    secondScenarioCalls += 1;
+    return new Response(JSON.stringify({ error: 'temporary unavailable' }), {
+      status: 503,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }) as typeof fetch;
+
+  const second = await jobs.enqueueJob({
+    ownerId: secondOwner,
+    projectId: 'project-exhausted',
+    jobType: 'full_story_analysis',
+    model: 'local-llm',
+    idempotencyKey: 'transient-retry-quota-exhausted',
+    payload,
+  });
+  const failed = await waitForTerminalJob(jobs.getUserJob, secondOwner, second.job.id);
+  assert.equal(failed.status, 'failed');
+  assert.equal(failed.attempts, 1);
+  assert.match(failed.errorMessage || '', /automatic retry stopped: Daily Free Mode limit reached/i);
+  assert.equal(secondScenarioCalls, 1);
+  assert.equal(quota.getUserUsage(secondOwner).used, limit);
+  assert.equal(quota.getUserUsage(secondOwner).reserved, 0);
+
+  console.log('Job retry integration tests passed (real worker retry consumes a second slot; exhausted quota stops retry).');
+} finally {
+  globalThis.fetch = originalFetch;
+  if (originalLocalUrl === undefined) delete process.env.LOCAL_LLM_BASE_URL;
+  else process.env.LOCAL_LLM_BASE_URL = originalLocalUrl;
+  process.chdir(originalCwd);
+  fs.rmSync(tempDir, { recursive: true, force: true });
+}

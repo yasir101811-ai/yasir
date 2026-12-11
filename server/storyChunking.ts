@@ -27,7 +27,7 @@ function safeEnd(text: string, start: number, proposedEnd: number): number {
 function preferredBoundary(text: string, start: number, hardEnd: number): number {
   const minimum = start + Math.floor((hardEnd - start) * 0.65);
   const window = text.slice(minimum, hardEnd);
-  const patterns = [/\n\s*\n/g, /\n/g, /[.!?۔؟]["'”’)]?\s+/g, /\s+/g];
+  const patterns = [/\\n\\s*\\n/g, /\\n/g, /[.!?۔؟]["'”’)]?\\s+/g, /\\s+/g];
   for (const pattern of patterns) {
     let match: RegExpExecArray | null;
     let last = -1;
@@ -116,4 +116,31 @@ export function reconstructStoryFromChunks(chunks: StoryChunk[]): string {
     expectedStart = chunk.sourceEnd;
   }
   return result;
+}
+
+/**
+ * Verifies a chunk set against the authoritative submitted source. This is
+ * stricter than reconstruction alone: every core and overlap range must match
+ * the original source byte-for-code-unit, and the final coverage must be exact.
+ * Call this before persisting or sending any chunk to an AI provider.
+ */
+export function validateStoryChunksAgainstSource(source: string, chunks: StoryChunk[]): void {
+  if (source.length === 0) {
+    if (chunks.length !== 0) throw new Error('Empty source must not have story chunks.');
+    return;
+  }
+  const reconstructed = reconstructStoryFromChunks(chunks);
+  if (reconstructed !== source) {
+    throw new Error('Story chunks do not reconstruct the exact authoritative source.');
+  }
+  for (const chunk of chunks) {
+    if (chunk.sourceStart < 0 || chunk.sourceEnd > source.length
+      || source.slice(chunk.sourceStart, chunk.sourceEnd) !== chunk.sourceText) {
+      throw new Error('Story chunk core range does not match the authoritative source.');
+    }
+    if (chunk.contextEnd > source.length
+      || source.slice(chunk.contextStart, chunk.contextEnd) !== chunk.contextText) {
+      throw new Error('Story chunk context range does not match the authoritative source.');
+    }
+  }
 }

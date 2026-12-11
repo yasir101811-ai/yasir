@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict';
+import { createStoryAnalysisExecution } from './storyAnalysisExecution.ts';
+import { createStoryAnalysisPlan } from './storyAnalysisPlan.ts';
+import { executeStoryAnalysisChunks } from './storyAnalysisWorker.ts';
+import type { StoryAnalysisChunkResult } from './storyAnalysisMerge.ts';
+
+function result(chunkIndex: number): StoryAnalysisChunkResult {
+  return {
+    chunkIndex,
+    storyBible: `Chunk ${chunkIndex + 1}`,
+    storyAnalysis: {
+      mainPlot: `Plot ${chunkIndex + 1}`,
+      subplots: [],
+      timeline: `Timeline ${chunkIndex + 1}`,
+      unresolvedStorylines: [],
+      events: [{
+        order: 1,
+        title: `Event ${chunkIndex + 1}`,
+        summary: 'Source event',
+        locationName: 'Home',
+        charactersInvolved: [],
+        timeMarker: 'Day 1',
+      }],
+    },
+    locations: [{
+      locationId: `loc-${chunkIndex}`,
+      name: 'Home',
+      interiorExterior: 'Interior',
+      environment: 'House',
+      timeOfDay: 'Day',
+      associatedCharacters: [],
+      continuityRequirements: 'Same layout',
+    }],
+    extractedCharacters: [],
+  };
+}
+
+async function successRunsSequentiallyAndPersistsBeforeNextChunk(): Promise<void> {
+  const source = 'First story passage.\n\nSecond story passage.';
+  const plan = createStoryAnalysisPlan('worker_success', source, { maxChunkChars: 25, overlapChars: 0 });
+  assert.equal(plan.chunks.length, 2);
+  const initial = createStoryAnalysisExecution(plan);
+  let execution = initial;
+  const calls: string[] = [];
+  const persistedStates: string[] = [];
+  const committed: string[] = [];
+  const settled: string[] = [];
+  const released: string[] = [];
+
+  const output = await executeStoryAnalysisChunks(plan, initial, [], {
+    async persistExecution(next) {
+      execution = next;
+      persistedStates.push(next.attempts.map((item) => item.state).join(','));
+    },
+    async commitQuota(id) { committed.push(id); },
+    async settleQuota(id, outcome) { settled.push(`${id}:${outcome}`); },
+    async releaseQuota(id) { released.push(id); },
+    async analyzeChunk(chunk) {
+      assert.equal(execution.attempts[chunk.index].state, 'committed');
+      if (chunk.index > 0) {
+        assert.equal(execution.attempts[chunk.index - 1].state, 'succeeded');
+      }
+      calls.push(String(chunk.index));
+      return result(chunk.index);
+    },
+  });
+
+  assert.deepEqual(calls, ['0', '1']);
+  assert.deepEqual(committed, plan.reservationIds);
+  assert.deepEqual(settled, plan.reservationIds.map((id) => `${id}:succeeded`));
+  assert.deepEqual(released, []);
+  assert.equal(output.execution.status, 'completed');
+  assert.deepEqual(output.result.storyAnalysis.events.map((event) => event.order), [1, 2]);
+  assert.ok(persistedStates.includes('succeeded,reserved'));
+  assert.ok(persistedStates.includes('succeeded,committed'));
+}
+
+async function failureReleasesAllLaterReservations(): Promise<void> {
+  const source = 'First story passage.\n\nSecond story passage.';
+  const plan = createStoryAnalysisPlan('worker_failure', source, { maxChunkChars: 25, overlapChars: 0 });
+  assert.equal(plan.chunks.length, 2);
+  const initial = createStoryAnalysisExecution(plan);
+  let saved = initial;
+  const settled: string[] = [];
+  const released: string[] = [];
+
+  await assert.rejects(() => executeStoryAnalysisChunks(plan, initial, [], {
+    async persistExecution(next) { saved = next; },
+    async commitQuota() {},
+    async settleQuota(id, outcome) { settled.push(`${id}:${outcome}`); },
+    async releaseQuota(id) { released.push(id); },
+    async analyzeChunk(chunk) {
+      if (chunk.index === 0) throw new Error('Provider rejected first chunk');
+      return result(chunk.index);
+    },
+  }), /Provider rejected first chunk/);
+
+  assert.equal(saved.status, 'failed');
+  assert.equal(saved.attempts[0].state, 'failed');
+  assert.equal(saved.attempts[1].state, 'released');
+  assert.deepEqual(settled, [`${plan.reservationIds[0]}:failed`]);
+  assert.deepEqual(released, [plan.reservationIds[1]]);
+}
+
+async function refusesToReplayCommittedChunk(): Promise<void> {
+  const plan = createStoryAnalysisPlan('worker_no_replay', 'A complete story passage.');
+  const initial = createStoryAnalysisExecution(plan);
+  const committed = {
+    ...initial,
+    attempts: [{ ...initial.attempts[0], state: 'committed' as const }],
+    status: 'running' as const,
+  };
+  await assert.rejects(() => executeStoryAnalysisChunks(plan, committed, [], {
+    async persistExecution() {},
+    async commitQuota() {},
+    async settleQuota() {},
+    async releaseQuota() {},
+    async analyzeChunk() { throw new Error('Must never replay'); },
+  }), /cannot replay a committed/);
+}
+
+await successRunsSequentiallyAndPersistsBeforeNextChunk();
+await failureReleasesAllLaterReservations();
+await refusesToReplayCommittedChunk();
+console.log('Story analysis worker tests passed.');

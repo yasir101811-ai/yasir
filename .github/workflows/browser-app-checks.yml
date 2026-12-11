@@ -35,6 +35,8 @@ jobs:
         run: npm run test:job-retry-policy
       - name: Test persisted job retry quota integration
         run: npm run test:job-retry-integration
+      - name: Test provider call state and restart safety
+        run: npm run test:provider-call-ledger
       - name: Test atomic JSON persistence
         run: npm run test:atomic-json
       - name: Test story save limits

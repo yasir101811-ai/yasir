@@ -54,4 +54,20 @@ assert.throws(
   /empty/,
 );
 
-console.log('Long-story analysis plan tests passed (exact source, hash, chunk bounds, reservation IDs, and tamper rejection).');
+// The editor's 180,000-character source capacity can be represented by a
+// lossless plan within the bounded 16-call planning ceiling. This is a planning
+// test only; enqueue/worker integration remains deliberately disabled.
+const editorMaximumStory = ('ابتدائی منظر۔\n\n' + 'Story continuity detail. '.repeat(7200) + '\n\nآخری منظر۔').slice(0, 180000);
+const editorMaximumPlan = createStoryAnalysisPlan('job_editor_180k', editorMaximumStory);
+assert.ok(editorMaximumPlan.chunks.length > 1);
+assert.ok(editorMaximumPlan.chunks.length <= 16);
+assert.equal(editorMaximumPlan.sourceLength, editorMaximumStory.length);
+assert.equal(editorMaximumPlan.chunks[0].sourceStart, 0);
+assert.equal(editorMaximumPlan.chunks.at(-1)?.sourceEnd, editorMaximumStory.length);
+assert.equal(editorMaximumPlan.chunks.map((part) => part.sourceText).join(''), editorMaximumStory);
+validateStoryAnalysisPlan('job_editor_180k', editorMaximumStory, editorMaximumPlan);
+assert.ok(editorMaximumPlan.chunks.every((part, index) =>
+  part.reservationId === `job:job_editor_180k:story-chunk:${String(index + 1).padStart(3, '0')}`
+));
+
+console.log('Long-story analysis plan tests passed (exact source, hash, chunk bounds, reservation IDs, tamper rejection, and 180k planning).');

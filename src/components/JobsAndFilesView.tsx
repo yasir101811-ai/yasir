@@ -190,7 +190,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
     setDownloadingId(asset.id);
     setDownloadMsg('');
     try {
-      const { blob } = await downloadAssetBlob(project.id, asset.id, true);
+      const { blob } = await downloadAssetBlob(project.id, asset.id, true, asset.sha256);
       triggerBlobDownload(blob, asset.fileName);
       setDownloadMsg(`Downloaded ${asset.fileName} (${(asset.byteSize / 1024).toFixed(1)} KB).`);
     } catch (err) {
@@ -209,7 +209,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
     let okCount = 0;
     for (const a of targetAssets) {
       try {
-        const { blob } = await downloadAssetBlob(project.id, a.id, true);
+        const { blob } = await downloadAssetBlob(project.id, a.id, true, a.sha256);
         triggerBlobDownload(blob, a.fileName);
         okCount += 1;
         await new Promise((r) => setTimeout(r, 250));

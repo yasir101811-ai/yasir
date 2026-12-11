@@ -679,8 +679,8 @@ async function startServer() {
       fs.unlinkSync(probePath);
       checks.push({
         name: 'File Storage',
-        status: readBack === 'ok' ? 'pass' : 'fail',
-        detail: 'Server local asset directory writable, readable, and path-confined.',
+        status: readBack === 'ok' ? 'warn' : 'fail',
+        detail: 'Local server disk is writable and path-confined, but persistence across restarts/redeploys or multiple server instances is not verified. Do not treat this as durable production storage.',
         affectedFeature: 'Manual Media Uploads & Story File Preservation',
       });
     } catch (err) {
@@ -740,16 +740,16 @@ async function startServer() {
 
     const jobs = await listUserJobs(req.uid!);
     checks.push({
-      name: 'Persistent Job Queue',
-      status: 'pass',
-      detail: `Disk-backed job store active (${jobs.length} persisted jobs for your account).`,
+      name: 'Job Queue Storage Durability',
+      status: 'warn',
+      detail: `Local JSON disk store is readable (${jobs.length} jobs for your account), but cross-restart, redeploy, and multi-instance durability/coordination are not verified. Production durability is not established.`,
       affectedFeature: 'Background Analysis & Retry',
     });
 
     checks.push({
       name: 'Security Rules & Free-Mode Policy',
-      status: 'pass',
-      detail: `Paid-only models blocked (${FREE_TIER_MODELS.join(', ')} allowlist active); Firestore owner-only rules deployed.`,
+      status: 'warn',
+      detail: `Paid-only model allowlist is active (${FREE_TIER_MODELS.join(', ')}). Firestore rules passed emulator allow/deny tests in CI; deployment to the live Firebase project is not verified by this diagnostic.`,
       affectedFeature: 'Zero-Budget Guard & Data Isolation',
     });
 

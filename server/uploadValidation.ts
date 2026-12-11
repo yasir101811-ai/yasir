@@ -73,7 +73,7 @@ export function assertUploadMimeMatches(mime: string, bytes: Buffer): asserts mi
     case 'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
       // DOCX is an OOXML ZIP container; validate the ZIP signature here.
       valid = startsWith(bytes, [0x50, 0x4b, 0x03, 0x04]); break;
-    case 'text/plain': valid = !bytes.subarray(0, Math.min(bytes.length, 4096)).includes(0); break;
+    case 'text/plain': valid = !bytes.includes(0); break;
   }
   if (!valid) throw new Error(`File contents do not match the declared MIME type (${mime}).`);
 }

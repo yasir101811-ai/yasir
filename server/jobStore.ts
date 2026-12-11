@@ -4,7 +4,9 @@ import crypto from 'node:crypto';
 import { GoogleGenAI, Type } from '@google/genai';
 import {
   assertFreeTierModel,
-  consumeUserQuota,
+  commitUserQuota,
+  releaseUserQuota,
+  reserveUserQuota,
   type FreeTierModel,
 } from './freeTierPolicy.ts';
 import { getAutomaticStoryLimitError } from './storyLimits.ts';
@@ -54,6 +56,7 @@ export interface PersistedJob {
   provider: string;
   model: FreeTierModel;
   idempotencyKey: string;
+  quotaReservationId?: string;
   status: JobStatus;
   attempts: number;
   maxAttempts: number;
@@ -192,11 +195,13 @@ export async function enqueueJob(input: {
       return { job: existing, deduplicated: true };
     }
 
-    consumeUserQuota(input.ownerId);
+    const jobId = 'job_' + crypto.randomBytes(8).toString('hex');
+    const quotaReservationId = 'job:' + jobId + ':attempt:1';
+    reserveUserQuota(input.ownerId, quotaReservationId);
 
     const now = new Date().toISOString();
     const job: PersistedJob = {
-      id: `job_${crypto.randomBytes(8).toString('hex')}`,
+      id: jobId,
       ownerId: input.ownerId,
       projectId: input.projectId,
       episodeId: input.episodeId,
@@ -206,6 +211,7 @@ export async function enqueueJob(input: {
       provider: verifiedModel === 'local-llm' ? 'local-openai-compatible' : 'google-gemini-free',
       model: verifiedModel,
       idempotencyKey: input.idempotencyKey,
+      quotaReservationId,
       status: 'pending',
       attempts: 0,
       maxAttempts: 3,
@@ -216,7 +222,12 @@ export async function enqueueJob(input: {
     };
 
     jobs.push(job);
-    writeJobsToDisk(jobs);
+    try {
+      writeJobsToDisk(jobs);
+    } catch (error) {
+      releaseUserQuota(input.ownerId, quotaReservationId);
+      throw error;
+    }
 
     activeQueue.push(job.id);
     void scheduleWorker();
@@ -229,25 +240,29 @@ export async function retryUserJob(ownerId: string, jobId: string): Promise<Pers
   return withStoreLock(() => {
     const jobs = readJobsFromDisk();
     const idx = jobs.findIndex((j) => j.id === jobId && j.ownerId === ownerId);
-    if (idx === -1) {
-      throw new Error('Job not found.');
-    }
+    if (idx === -1) throw new Error('Job not found.');
     const job = jobs[idx];
     assertFreeTierModel(job.model);
     assertStoryFitsAutomaticAnalysis(job.jobType, job.payload);
-    if (job.status === 'completed') {
-      return job;
-    }
-    consumeUserQuota(ownerId);
+    if (job.status === 'completed') return job;
+    if (job.status === 'pending' || job.status === 'queued' || job.status === 'processing' || job.status === 'running') return job;
+    if (job.status === 'cancelled') throw new Error('Cancelled jobs cannot be retried. Submit a new request instead.');
+
+    const reservationId = 'job:' + job.id + ':retry:' + crypto.randomBytes(8).toString('hex');
+    reserveUserQuota(ownerId, reservationId);
+    job.quotaReservationId = reservationId;
+    job.maxAttempts = Math.max(job.maxAttempts, job.attempts + 3);
     job.status = 'queued';
     job.errorMessage = undefined;
     job.updatedAt = new Date().toISOString();
     jobs[idx] = job;
-    writeJobsToDisk(jobs);
-
-    if (!activeQueue.includes(job.id)) {
-      activeQueue.push(job.id);
+    try {
+      writeJobsToDisk(jobs);
+    } catch (error) {
+      releaseUserQuota(ownerId, reservationId);
+      throw error;
     }
+    if (!activeQueue.includes(job.id)) activeQueue.push(job.id);
     void scheduleWorker();
     return job;
   });
@@ -263,6 +278,9 @@ export async function cancelUserJob(ownerId: string, jobId: string): Promise<Per
     const job = jobs[idx];
     if (job.status === 'completed' || job.status === 'failed') {
       return job;
+    }
+    if (job.status === 'pending' || job.status === 'queued') {
+      if (job.quotaReservationId) releaseUserQuota(ownerId, job.quotaReservationId);
     }
     job.status = 'cancelled';
     job.updatedAt = new Date().toISOString();
@@ -334,10 +352,11 @@ async function processSingleJob(jobId: string): Promise<void> {
     assertStoryFitsAutomaticAnalysis(current.jobType, current.payload);
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Story exceeds the current automatic analysis limit.';
-    await updateJobRecord(jobId, (j) => {
+    const failed = await updateJobRecord(jobId, (j) => {
       j.status = 'failed';
       j.errorMessage = message.slice(0, 950);
     });
+    if (failed?.quotaReservationId) releaseUserQuota(failed.ownerId, failed.quotaReservationId);
     return;
   }
 
@@ -346,11 +365,12 @@ async function processSingleJob(jobId: string): Promise<void> {
     j.attempts += 1;
     j.errorMessage = undefined;
   });
-  if (!job) return;
+  if (!job || job.status === 'cancelled') return;
 
   try {
     const verifiedModel = assertFreeTierModel(job.model);
     const result = await executeFreeTierGeneration(verifiedModel, job.jobType, job.payload);
+    if (job.quotaReservationId) commitUserQuota(job.ownerId, job.quotaReservationId);
     await updateJobRecord(jobId, (j) => {
       if (j.status === 'cancelled') return;
       j.status = 'completed';
@@ -374,6 +394,10 @@ async function processSingleJob(jobId: string): Promise<void> {
         j.status = 'failed';
       }
     });
+
+    if (updated && updated.status !== 'queued' && job.quotaReservationId) {
+      releaseUserQuota(job.ownerId, job.quotaReservationId);
+    }
 
     if (updated && updated.status === 'queued') {
       const backoffMs = 1500 * updated.attempts;

@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import { validateCharacterExportReferences } from './characterExportIntegrity.ts';
+
+const verified: Array<{ assetId: unknown; hash: unknown; label: string }> = [];
+const verify = (assetId: unknown, hash: unknown, label: string) => {
+  if (assetId !== undefined && assetId !== null && assetId !== '') verified.push({ assetId, hash, label });
+};
+
+validateCharacterExportReferences(
+  [{ name: 'Yasir', referenceAssetId: 'yasir-main', referenceAssetHash: 'a'.repeat(64), additionalRefAssetIds: ['yasir-side'], additionalRefAssetHashes: { 'yasir-side': 'b'.repeat(64) } }],
+  [{ episodeNumber: 1, scenes: [{ sceneNumber: 2, characterReferenceBindings: [{ permanentCharacterCode: 'CHAR-001', referenceAssetId: 'yasir-main', referenceAssetHash: 'a'.repeat(64), additionalRefAssetIds: ['yasir-side'], additionalRefAssetHashes: { 'yasir-side': 'b'.repeat(64) } }] }] }],
+  verify,
+);
+assert.equal(verified.length, 4);
+assert.ok(verified.some((entry) => entry.label.includes('Episode 1 scene 2 character CHAR-001')));
+
+assert.throws(
+  () => validateCharacterExportReferences([{ name: 'Yasir', additionalRefAssetIds: 'not-an-array' }], [], verify),
+  /invalid additional reference list/,
+);
+assert.throws(
+  () => validateCharacterExportReferences([], [{ episodeNumber: 1, scenes: [{ sceneNumber: 1, characterReferenceBindings: {} }] }], verify),
+  /malformed character identity bindings/,
+);
+assert.throws(
+  () => validateCharacterExportReferences([], [{ episodeNumber: 1, scenes: [{ sceneNumber: 1, characterReferenceBindings: [{ permanentCharacterCode: '', additionalRefAssetIds: [] }] }] }], verify),
+  /malformed character identity binding/,
+);
+assert.throws(
+  () => validateCharacterExportReferences(null, [], verify),
+  /character registry is malformed/,
+);
+assert.throws(
+  () => validateCharacterExportReferences([], null, verify),
+  /episode list is malformed/,
+);

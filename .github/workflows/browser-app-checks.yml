@@ -35,6 +35,8 @@ jobs:
         run: npm run test:story-input-limits
       - name: Test Free Mode model allowlist
         run: npm run test:free-tier-models
+      - name: Test upload payload and MIME validation
+        run: npm run test:upload-validation
       - name: Firestore security rules emulator tests
         run: npm run test:rules
       - name: Build browser application

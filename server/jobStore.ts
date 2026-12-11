@@ -641,7 +641,7 @@ ${storyText}`,
     const epCount = Math.max(1, Math.min(20, payload.preferredEpisodeCount || 3));
     const epMinutes = Math.max(1, Math.min(60, payload.desiredEpisodeMinutes || 5));
     const clipSec = Math.max(2, Math.min(30, payload.supportedClipSeconds || 5));
-    const storyText = (payload.originalStory || payload.storyBible || payload.logline);
+    const storyText = payload.originalStory || '';
 
     const parsed = await generateStructuredJson(
       model,
@@ -654,7 +654,7 @@ Story Bible:
 ${payload.storyBible}
 
 Original Story:
-${storyText}
+${storyText || 'Not provided separately; use the Story Bible above as the complete source.'}
 
 Creator Notes: ${payload.userNotes || 'Follow strict chronological story order.'}`,
       {

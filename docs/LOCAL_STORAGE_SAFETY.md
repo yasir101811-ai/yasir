@@ -9,9 +9,10 @@ The current server still stores jobs in `data/jobs.json` and daily quota records
 - On worker startup, quota reservations are reconciled against persisted jobs:
   - active pending/queued/processing jobs keep their reservation;
   - completed jobs with a still-reserved slot are committed;
+- processing jobs whose slot was already committed before a crash are not automatically replayed; they are marked failed with a clear message so a provider request is not silently duplicated;
   - failed/cancelled jobs release a still-reserved slot;
   - reservations with no persisted job are released as interrupted enqueue attempts.
-- Tests cover malformed JSON, unexpected shapes, atomic write/read, temp cleanup, and quota recovery states.
+- Tests cover malformed JSON, unexpected shapes, atomic write/read, temp cleanup, quota recovery states, and reservations crossing UTC midnight.
 
 ## Remaining limitations
 

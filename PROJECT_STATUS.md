@@ -134,3 +134,9 @@ The earlier sections above contain historical snapshots. The following is the cu
 - Hosting compatibility: the Express server now honors a validated `PORT` environment variable (1–65535), defaulting to 3000. This removes the previous hard-coded-port obstacle on platforms that assign their own listening port. A dedicated unit test and CI step cover default, valid boundary, and invalid values. This does not resolve persistent-storage or production-host verification requirements.
 
 - Hosting configuration is more portable: the server honors validated `PORT` and now supports `DASTAAN_DATA_DIR` as an absolute persistent-volume path. Jobs, quota records, and uploaded assets share this data root. Unit tests and CI steps cover default paths, configured paths, and invalid relative paths. This enables a host with a mounted persistent disk but does not make local JSON storage multi-instance safe; run a single app instance until shared transactional storage is implemented.
+
+## Hosting configuration verification — 2026-12-11
+
+- The server now accepts the hosting platform's validated `PORT` value (integer 1–65535; default 3000) and a configurable absolute `DASTAAN_DATA_DIR` shared by job records, quota records, and uploaded assets.
+- Dedicated unit tests cover default and configured paths, invalid relative storage paths, valid port boundaries, and invalid port values. Both Push run `48850376533` and Pull Request run `48850385076` passed on commit `00ee8ab26b16946d072fda8bca9f41595f38ccc9`, including the production browser build and all configured CI checks.
+- This only makes the application configurable for a host that provides a persistent mounted volume. The current JSON storage is still single-instance only; no production host, persistent volume, Firebase live-rule deployment, or real Chrome login/upload/job/download acceptance has been verified. Do not merge or deploy without the required release approval and acceptance checks.

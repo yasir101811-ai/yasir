@@ -80,8 +80,10 @@ assert.equal(recoveredAgain.status, 'interrupted');
 assert.equal(recoveredAgain.attempts[0].state, 'failed');
 
 const abandoned = recoverStoryAnalysisExecution(createStoryAnalysisExecution(plan), false);
-assert.equal(abandoned.status, 'failed');
+assert.equal(abandoned.status, 'abandoned');
 assert.ok(abandoned.attempts.every((item) => item.state === 'released'));
+assert.equal(recoverStoryAnalysisExecution(abandoned, false).status, 'abandoned');
+assert.throws(() => commitNextStoryChunk(abandoned, 0), /not accepting/);
 
 assert.throws(
   () => settleStoryChunk(

@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { validateCharacterExportReferences } from './server/characterExportIntegrity.ts';
+import { verifyExportAsset } from './server/exportAssetIntegrity.ts';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -608,19 +609,34 @@ async function startServer() {
         );
       }
 
-      // Include non-archive raw media files only (strictly NO nested ZIPs!)
+      // Include only verified, owner-scoped media files (strictly NO nested ZIPs).
+      if (includeAssets !== undefined && !Array.isArray(includeAssets)) {
+        throw new Error('Export blocked: media asset list is malformed.');
+      }
+      if (Array.isArray(includeAssets) && includeAssets.length > 60) {
+        throw new Error('Export blocked: no more than 60 media assets can be included at once.');
+      }
       if (Array.isArray(includeAssets) && includeAssets.length > 0) {
-        const projectDir = resolveConfinedPath(ASSETS_BASE_DIR, req.uid!, project.id);
-        for (const item of includeAssets.slice(0, 60)) {
-          if (!isValidSafeId(item.assetId)) continue;
-          const cleanName = path.basename(item.fileName || `${item.assetId}.bin`);
-          if (cleanName.toLowerCase().endsWith('.zip')) continue; // Prevent ZIP inside ZIP
-          const filePath = resolveConfinedPath(projectDir, `${item.assetId}.bin`);
-          if (fs.existsSync(filePath)) {
-            const bytes = fs.readFileSync(filePath);
-            const subFolder = item.folder ? `${item.folder.replace(/[^a-zA-Z0-9_-]/g, '')}/` : 'media/';
-            addVerifiedFile(`${subFolder}${cleanName}`, bytes);
+        const usedMediaPaths = new Set<string>();
+        for (const item of includeAssets) {
+          if (!item || typeof item !== 'object') {
+            throw new Error('Export blocked: media asset entry is malformed.');
           }
+          if (!isValidSafeId(item.assetId)) {
+            throw new Error('Export blocked: media asset has an invalid ID.');
+          }
+          const filePath = resolveConfinedPath(projectDir, `${item.assetId}.bin`);
+          const metaPath = resolveConfinedPath(projectDir, `${item.assetId}.meta.json`);
+          if (!fs.existsSync(filePath) || !fs.existsSync(metaPath)) {
+            throw new Error(`Export blocked: media asset "${item.assetId}" is missing from project storage.`);
+          }
+          const bytes = fs.readFileSync(filePath);
+          const metadata = JSON.parse(fs.readFileSync(metaPath, 'utf-8')) as {
+            assetId?: unknown; projectId?: unknown; ownerId?: unknown;
+            fileName?: unknown; sha256?: unknown; byteSize?: unknown;
+          };
+          const verified = verifyExportAsset(item, project.id, req.uid!, metadata, bytes, usedMediaPaths);
+          if (verified) addVerifiedFile(verified.zipPath, verified.bytes);
         }
       }
 

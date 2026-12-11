@@ -422,6 +422,8 @@ async function processSingleJob(jobId: string): Promise<void> {
   let attemptQuotaCommitted = false;
   try {
     const verifiedModel = assertFreeTierModel(job.model);
+    // Validate local credentials/configuration before consuming a provider-attempt slot.
+    if (verifiedModel !== 'local-llm') getGeminiClient();
     // Commit immediately before entering the provider call. A crash after this point
     // is treated as an attempted call and startup recovery blocks automatic replay.
     if (job.quotaReservationId) {

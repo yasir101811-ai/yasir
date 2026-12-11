@@ -37,6 +37,19 @@ assert.deepEqual(scene.characterReferenceBindings[0], {
 });
 assert.deepEqual(scene.continuityWarnings, []);
 
+const snapshotHash = scene.characterReferenceBindings[0].referenceAssetHash;
+const snapshotExtraIds = [...scene.characterReferenceBindings[0].additionalRefAssetIds];
+const snapshotExtraHash = scene.characterReferenceBindings[0].additionalRefAssetHashes?.ref_yasir_side;
+roster[0].referenceAssetHash = 'd'.repeat(64);
+roster[0].additionalRefAssetIds.push('ref_yasir_new');
+roster[0].additionalRefAssetHashes.ref_yasir_side = 'e'.repeat(64);
+assert.equal(scene.characterReferenceBindings[0].referenceAssetHash, snapshotHash,
+  'persisted scene primary reference hash must not follow later roster edits');
+assert.deepEqual(scene.characterReferenceBindings[0].additionalRefAssetIds, snapshotExtraIds,
+  'persisted scene additional references must not follow later roster edits');
+assert.equal(scene.characterReferenceBindings[0].additionalRefAssetHashes?.ref_yasir_side, snapshotExtraHash,
+  'persisted scene additional reference hashes must be copied into the scene snapshot');
+
 const missing = bindSceneCharacterReferences(
   { sceneNumber: 2, characterCodes: ['CHAR-001', 'UNKNOWN'] },
   [{ ...roster[0], referenceAssetId: '' }],

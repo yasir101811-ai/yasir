@@ -775,11 +775,17 @@ async function startServer() {
     });
   }
 
+  // Recover queued jobs and reconcile quota reservations before accepting API traffic.
+  // If persisted state is corrupt, fail startup visibly instead of serving an empty/reset view.
+  await resumePendingJobs();
+
   const PORT = 3000;
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Dastaan Studio server running on http://0.0.0.0:${PORT} (Free Mode active)`);
-    void resumePendingJobs();
   });
 }
 
-void startServer();
+void startServer().catch((error) => {
+  console.error('Dastaan Studio startup failed; API was not opened:', error);
+  process.exitCode = 1;
+});

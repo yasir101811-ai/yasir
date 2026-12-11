@@ -27,6 +27,8 @@ jobs:
         run: npm run lint
       - name: Test story length safety
         run: npm run test:story-limits
+      - name: Test lossless story chunking
+        run: npm run test:story-chunking
       - name: Test quota reservation ledger
         run: npm run test:quota-ledger
       - name: Test atomic JSON persistence

@@ -117,6 +117,13 @@ export function verifyProjectPackEntries(entries: ProjectPackEntry[]): VerifiedP
     throw new Error('Project pack manifest does not describe every exported file.');
   }
 
+  const manifestNameSet = new Set(manifestNames);
+  for (const name of byName.keys()) {
+    if (name !== 'MANIFEST.sha256.json' && !manifestNameSet.has(name)) {
+      throw new Error(`Project pack contains a file not listed in its manifest: ${name}`);
+    }
+  }
+
   for (const [name, record] of Object.entries(manifest.files)) {
     assertSafePackPath(name);
     const bytes = byName.get(name);

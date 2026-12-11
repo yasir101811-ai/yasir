@@ -122,10 +122,17 @@ export const EpisodeStudioTab: React.FC<Props> = ({
     const loadSceneReferences = async () => {
       const usedCodes = new Set(scenes.flatMap((scene) => scene.characterCodes || []).map((code) => code.trim().toUpperCase()));
       const requestedAssetIds = new Set<string>();
+      const boundReferences = new Map<string, string | undefined>();
+      for (const scene of scenes) {
+        for (const binding of scene.characterReferenceBindings || []) {
+          if (binding.referenceAssetId) boundReferences.set(binding.referenceAssetId, binding.referenceAssetHash);
+        }
+      }
       for (const character of characters) {
         if (!usedCodes.has(character.permanentCharacterCode.trim().toUpperCase())) continue;
         const assetId = character.referenceAssetId;
-        if (!assetId || characterReferencePreviews[assetId] || characterReferenceErrors[assetId] || requestedAssetIds.has(assetId)) continue;
+        // A persisted scene binding wins over mutable roster fields for this episode snapshot.
+        if (!assetId || boundReferences.has(assetId) || characterReferencePreviews[assetId] || characterReferenceErrors[assetId] || requestedAssetIds.has(assetId)) continue;
         requestedAssetIds.add(assetId);
         try {
           const url = await fetchAssetBlobUrl(project.id, assetId, character.referenceAssetHash);
@@ -150,14 +157,6 @@ export const EpisodeStudioTab: React.FC<Props> = ({
         }
       }
       // Scene bindings are the persisted snapshot; load their exact assets even if a roster profile is temporarily unavailable.
-      const boundReferences = new Map<string, string | undefined>();
-      for (const scene of scenes) {
-        for (const binding of scene.characterReferenceBindings || []) {
-          if (binding.referenceAssetId) {
-            boundReferences.set(binding.referenceAssetId, binding.referenceAssetHash);
-          }
-        }
-      }
       for (const [assetId, expectedHash] of boundReferences) {
         if (characterReferencePreviews[assetId] || characterReferenceErrors[assetId] || requestedAssetIds.has(assetId)) continue;
         requestedAssetIds.add(assetId);

@@ -157,7 +157,6 @@ export function mergeStoryAnalysisChunks(
   chunks: StoryAnalysisChunkResult[],
   lockedCharacters: StoryAnalysisCharacter[] = [],
 ): MergedStoryAnalysis {
-  if (chunks.length === 0) throw new Error('At least one analyzed story chunk is required.');
   if (!Array.isArray(chunks) || chunks.length === 0) {
     throw new Error('At least one analyzed story chunk is required.');
   }

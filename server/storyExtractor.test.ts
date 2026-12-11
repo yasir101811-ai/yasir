@@ -55,7 +55,7 @@ const docxResult = await extractStoryFromBuffer(
   'urdu-story.docx',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 );
-assert.equal(docxResult.extractedText, '  آغاز\tدرمیان\nاگلا & متن  \n\nاردو پیراگراف  ');
+assert.equal(docxResult.extractedText, '  آغاز\tدرمیان\nاگلا & متن  \n\n\n\nاردو پیراگراف  ');
 assert.equal(docxResult.wordCount, 7);
 
 

@@ -81,5 +81,7 @@ jobs:
         run: npm run test:character-export-integrity
       - name: Test media ownership and integrity before ZIP export
         run: npm run test:export-asset-integrity
+      - name: Test asset filesystem path safety
+        run: npm run test:asset-filesystem
       - name: Build browser application
         run: npm run build

@@ -19,9 +19,10 @@ export function getAutomaticStoryTextLength(
 
   const storyText = payload.originalStory || payload.storyBible || payload.logline || '';
   if (jobType === 'episode_plan') {
-    return payload.storyBible
-      ? payload.storyBible.length + storyText.length
-      : storyText.length;
+    // The planner receives the Story Bible once, plus the original source only
+    // when a separate originalStory was actually supplied.
+    return (payload.storyBible || '').length
+      + (payload.originalStory ? payload.originalStory.length : payload.storyBible ? 0 : (payload.logline || '').length);
   }
   return storyText.length;
 }

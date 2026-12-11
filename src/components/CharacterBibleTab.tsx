@@ -122,6 +122,32 @@ export const CharacterBibleTab: React.FC<Props> = ({
   }, [characters, selectedCharId]);
 
   useEffect(() => {
+    const activeAssetIds = new Set(
+      characters.flatMap((character) => [
+        character.referenceAssetId,
+        ...(character.additionalRefAssetIds || []),
+      ]).filter(Boolean) as string[]
+    );
+    const removedUrls: string[] = [];
+    previewObjectUrls.current.forEach((url) => {
+      const assetId = Object.keys(previews).find((key) => previews[key] === url);
+      if (!assetId || !activeAssetIds.has(assetId)) {
+        URL.revokeObjectURL(url);
+        previewObjectUrls.current.delete(url);
+        removedUrls.push(url);
+      }
+    });
+    if (removedUrls.length) {
+      setPreviews((previous) => Object.fromEntries(
+        Object.entries(previous).filter(([, url]) => !removedUrls.includes(url))
+      ));
+    }
+    setPreviewErrors((previous) => Object.fromEntries(
+      Object.entries(previous).filter(([assetId]) => activeAssetIds.has(assetId))
+    ));
+  }, [characters, previews, project.id]);
+
+  useEffect(() => {
     let cancelled = false;
     const loadPreviews = async () => {
       for (const c of characters) {

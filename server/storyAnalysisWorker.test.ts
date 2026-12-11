@@ -322,6 +322,29 @@ async function persistsFailedAndReleasedProviderCallStatesTogether(): Promise<vo
   ]);
 }
 
+async function quotaCommitFailureReleasesCurrentAndFutureReservations(): Promise<void> {
+  const source = 'First story passage.\\n\\nSecond story passage.';
+  const plan = createStoryAnalysisPlan('worker_quota_commit_failure', source, { maxChunkChars: 25, contextChars: 0 });
+  const initial = createStoryAnalysisExecution(plan);
+  let saved = initial;
+  const released: string[] = [];
+  let providerCalls = 0;
+  let settlements = 0;
+  await assert.rejects(() => executeStoryAnalysisChunks(plan, source, initial, [], {
+    async persistExecution(next) { saved = next; },
+    async commitQuota() { throw new Error('quota disk write failed'); },
+    async settleQuota() { settlements += 1; },
+    async releaseQuota(id) { released.push(id); },
+    async analyzeChunk() { providerCalls += 1; return result(0); },
+  }), /quota disk write failed/);
+  assert.equal(saved.status, 'failed');
+  assert.equal(saved.attempts[0].state, 'failed');
+  assert.equal(saved.attempts[1].state, 'released');
+  assert.deepEqual(released, plan.reservationIds);
+  assert.equal(providerCalls, 0, 'provider must not be called when quota commit fails');
+  assert.equal(settlements, 0, 'a provider outcome does not exist before the call');
+}
+
 async function refusesToReplayCommittedChunk(): Promise<void> {
   const plan = createStoryAnalysisPlan('worker_no_replay', 'A complete story passage.');
   const initial = createStoryAnalysisExecution(plan);
@@ -349,6 +372,7 @@ await rejectsMalformedSavedChunkBeforeAnyNewQuotaUse();
 await startupRecoveryNeverReplaysAnUncertainCommittedChunk();
 await terminalParentRecoveryReleasesEveryUnstartedReservation();
 await refusesToReplayCommittedChunk();
+await quotaCommitFailureReleasesCurrentAndFutureReservations();
 await persistsMatchingProviderCallStatesForEveryTransition();
 await persistsFailedAndReleasedProviderCallStatesTogether();
 console.log('Story analysis worker tests passed.');

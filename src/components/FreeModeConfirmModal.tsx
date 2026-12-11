@@ -69,7 +69,7 @@ export const FreeModeConfirmModal: React.FC<Props> = ({
             <span className="font-medium text-slate-900 dark:text-slate-100 text-right">{jobLabel}</span>
           </div>
           <div className="py-2.5 flex items-center justify-between gap-4">
-            <span className="text-slate-500 dark:text-slate-400">Verified Free-Tier Model</span>
+            <span className="text-slate-500 dark:text-slate-400">Requested Model (Access Unverified)</span>
             <span className="font-mono text-xs font-medium text-slate-900 dark:text-slate-100">{model}</span>
           </div>
           <div className="py-2.5 flex items-center justify-between gap-4">

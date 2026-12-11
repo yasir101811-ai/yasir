@@ -27,7 +27,7 @@ function safeEnd(text: string, start: number, proposedEnd: number): number {
 function preferredBoundary(text: string, start: number, hardEnd: number): number {
   const minimum = start + Math.floor((hardEnd - start) * 0.65);
   const window = text.slice(minimum, hardEnd);
-  const patterns = [/\\n\\s*\\n/g, /\\n/g, /[.!?۔؟]["'”’)]?\\s+/g, /\\s+/g];
+  const patterns = [/\n\s*\n/g, /\n/g, /[.!?۔؟]["'”’)]?\s+/g, /\s+/g];
   for (const pattern of patterns) {
     let match: RegExpExecArray | null;
     let last = -1;

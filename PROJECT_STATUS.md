@@ -9,14 +9,15 @@ Delivery target: **Chrome browser only** on desktop/laptop and mobile. No PWA in
 
 | Area | Current status | Evidence / limitation |
 |---|---|---|
-| TypeScript | PASS | Latest GitHub Actions run completed the TypeScript check. |
-| Production web build | PASS | Latest GitHub Actions run completed the Vite production build. |
+| TypeScript | PASS | Latest successful CI checked the application types; the newly added chunker suite is awaiting its own CI run. |
+| Production web build | PASS | Latest successful CI completed the Vite production build; the current changes do not alter browser UI. |
 | Automatic story length guard | PASS | Tests cover 100,000-character boundaries and combined Story Bible + selected story for episode planning. Oversized automatic requests are rejected; they are **not chunked**. |
+| Lossless story chunking foundation | NEW; CI PENDING | Added deterministic core source ranges, separate overlap context, UTF-16 surrogate-pair boundary protection, and exact reconstruction tests. This utility is **not integrated into AI orchestration**; it does not yet provide chunk-by-chunk analysis or semantic reconciliation. |
 | Firestore security rules | CI TESTED | Emulator tests exercise owner read/create and denial cases, including cross-user and unverified access. This does **not** prove the live Firebase project has the latest rules deployed. |
 | Free-tier eligibility messaging | HONESTLY UNVERIFIED | The model allowlist is not proof of project entitlement. Gemini access can fail with provider permission/quota errors. |
 | Chrome-only shell | SOURCE CHANGED | PWA/install workflow was removed from the source. Actual signed-in Chrome testing on desktop and mobile remains outstanding. |
 | Upload input validation | CI TESTED | Authenticated story/media upload routes use strict canonical base64 decoding, explicit MIME allowlist and common signature checks; JSON body limit is 48 MB to accommodate 35 MB binary uploads after base64 expansion. Not malware scanning or deep format validation. Files remain local. See `docs/UPLOAD_VALIDATION.md`. |
-| Original story preservation | IMPLEMENTED, NOT FULLY ACCEPTANCE-TESTED | The editor and upload/extraction paths are present. Save now rejects text above 180,000 characters instead of silently truncating; automatic AI processing still rejects above 100,000 until chunking is implemented. |
+| Original story preservation | IMPLEMENTED, NOT FULLY ACCEPTANCE-TESTED | The editor and upload/extraction paths are present. Save now rejects text above 180,000 characters instead of silently truncating; automatic AI processing still rejects above 100,000 until chunk orchestration and reconciliation are implemented. |
 | Character continuity | LOCKED-FIELD SECURITY ENFORCED; VISUAL GENERATION NOT VERIFIED | Firestore rules now prevent edits to locked character identity fields and primary reference checksum; additional angle references may only be appended, not removed/replaced. AI planning payloads now include age, face, hair, build, identifiers, wardrobe, voice and reference asset IDs/hashes, with explicit instructions to preserve locked identity in every episode/scene. Emulator tests cover lock invariants. There is no verified image/video generation provider to prove visual identity across generated episodes. |
 | MP4 / audio production | MANUAL WORKFLOW ONLY | Manual upload/download and prompt preparation exist. Automated video, image, Urdu TTS, and lip-sync providers are not verified as connected. |
 | Individual asset file writes | CI TESTED; PAIR NOT TRANSACTIONAL | Binary and metadata files are individually published through flushed same-directory temp files and atomic no-overwrite links; a metadata failure rolls back the newly written binary. A crash between the two files can still leave an orphan; local disk remains non-durable across ephemeral redeploys. |
@@ -25,19 +26,19 @@ Delivery target: **Chrome browser only** on desktop/laptop and mobile. No PWA in
 
 ## Latest CI evidence
 
-Latest successful code verification:
+Previously verified successful code run:
 - Run ID: `48770828119`
 - Tested code commit: `94c51fa63773f1358f91af49340e4c2de982c28a`
 - Result: `success`
 - Completed: dependency installation, TypeScript, story-length safety, quota reservation/recovery tests, atomic JSON persistence tests, story save-limit tests, Free Mode model allowlist tests, strict upload/base64/MIME tests, atomic no-overwrite asset file tests, Firestore Emulator tests (14 allow/deny assertions including locked character identity), and Vite production build.
 
-This verifies repository CI only. It does not establish deployed browser behavior, provider entitlement, visual identity in generated media, or durable production storage.
+A new CI run is expected for the lossless chunking foundation and its test registration. Until that run completes successfully, do not describe the latest branch as fully CI-verified. CI verifies repository code only; it does not establish deployed browser behavior, provider entitlement, visual identity in generated media, or durable production storage.
 
 ## Release blockers still open
 
-1. **Quota durability/atomicity:** the new startup reconciliation reduces orphaned reservations after single-process crashes, but the ledger and jobs remain separate JSON files. Move them into a transactional shared store or keep a strictly single persistent instance with explicit backup/restore and restart tests. Multi-instance use remains unsafe.
+1. **Quota durability/atomicity:** the startup reconciliation reduces orphaned reservations after single-process crashes, but the ledger and jobs remain separate JSON files. Move them into a transactional shared store or keep a strictly single persistent instance with explicit backup/restore and restart tests. Multi-instance use remains unsafe.
 2. **Durable storage:** move job records, quota ledger, and media assets from local disk to a supported durable store, or explicitly restrict deployment to a single persistent server instance with tested backups. Do not enable paid cloud services.
-3. **Long-story processing:** automatic AI analysis still has a 100,000-character safety limit. The save layer now rejects stories above the 180,000-character editor limit rather than silently truncating them. Implement tested source-preserving chunking/reconciliation to support the full 180,000 characters. Never silently truncate.
+3. **Long-story processing:** automatic AI analysis still has a 100,000-character safety limit. A lossless chunk-splitting foundation now exists, but chunk-by-chunk model orchestration, stable character/event reconciliation, chronology checks, and exact-source acceptance tests are not implemented. Support the full 180,000-character editor limit only after this end-to-end path passes. Never silently truncate.
 4. **Provider access:** `gemini-3.5-flash-lite` is no longer selectable until verified. Test the exact remaining `gemini-4-hydrogen` model using the user's actual project credentials without enabling billing. Do not call a model “verified” until it succeeds.
 5. **Browser acceptance:** test sign-in, story input, jobs, download and responsive layout in real Chrome on desktop and mobile.
 6. **Deployment:** establish a real HTTPS hosting target and verify environment configuration, durable storage, restart behavior, and security rules. No production URL is currently verified.

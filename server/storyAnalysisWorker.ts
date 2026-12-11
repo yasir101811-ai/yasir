@@ -100,8 +100,8 @@ export async function executeStoryAnalysisChunks(
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       execution = settleStoryChunk(execution, index, { state: 'failed', error: message });
-      await dependencies.persistExecution(execution);
       await dependencies.settleQuota(attempt.reservationId, 'failed');
+      await persistMatchingLedgers(execution);
       for (const future of execution.attempts.slice(index + 1)) {
         if (future.state === 'released') await dependencies.releaseQuota(future.reservationId);
       }
@@ -111,8 +111,8 @@ export async function executeStoryAnalysisChunks(
       state: 'succeeded',
       result: result as unknown as Record<string, unknown>,
     });
-    await dependencies.persistExecution(execution);
     await dependencies.settleQuota(attempt.reservationId, 'succeeded');
+    await persistMatchingLedgers(execution);
     results.push(result);
   }
 

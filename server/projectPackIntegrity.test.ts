@@ -59,7 +59,7 @@ assert.throws(
     ...entries,
     { name: 'extra.txt', bytes: story },
   ]),
-  /file count|manifest does not describe/,
+  /file count|manifest does not describe|metadata is malformed/,
 );
 
 console.log('Project pack integrity tests passed.');

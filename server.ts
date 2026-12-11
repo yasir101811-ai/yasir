@@ -28,7 +28,7 @@ import {
 import { extractStoryFromBuffer } from './server/storyExtractor.ts';
 import { assertUploadMimeMatches, assertUploadSize, decodeStrictBase64, sanitizeUploadFileName } from './server/uploadValidation.ts';
 import { writeNewFileAtomic } from './server/atomicAssetFile.ts';
-import { assertRegularAssetFile } from './server/assetFilesystem.ts';
+import { readRegularAssetFile } from './server/assetFilesystem.ts';
 import { getProviderMatrix, probeGeminiTextAccess } from './server/providers/providerRegistry.ts';
 
 const firebaseConfigPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
@@ -473,7 +473,7 @@ async function startServer() {
         res.status(404).json({ error: 'Asset not found.' });
         return;
       }
-      const meta = JSON.parse(fs.readFileSync(metaPath, 'utf-8')) as {
+      const meta = JSON.parse(readRegularAssetFile(metaPath).toString('utf-8')) as {
         assetId?: unknown;
         projectId?: unknown;
         ownerId?: unknown;
@@ -491,9 +491,8 @@ async function startServer() {
         res.status(500).json({ error: 'Asset MIME metadata is invalid.' });
         return;
       }
-      assertRegularAssetFile(filePath);
-      assertRegularAssetFile(metaPath);
-      const fileBytes = fs.readFileSync(filePath);
+      const fileBytes = readRegularAssetFile(filePath);
+      const metadataBytes = readRegularAssetFile(metaPath);
       try {
         assertUploadSize(meta.mimeType, fileBytes.length);
       } catch {
@@ -576,11 +575,9 @@ async function startServer() {
         if (!fs.existsSync(filePath) || !fs.existsSync(metaPath)) {
           throw new Error(`Export blocked: ${label} reference image is missing from project storage.`);
         }
-        assertRegularAssetFile(filePath);
-        assertRegularAssetFile(metaPath);
-        const bytes = fs.readFileSync(filePath);
+        const bytes = readRegularAssetFile(filePath);
+        const metadata = JSON.parse(readRegularAssetFile(metaPath).toString('utf-8')) as { sha256?: string; projectId?: string; ownerId?: string; assetId?: string };
         const actualHash = crypto.createHash('sha256').update(bytes).digest('hex');
-        const metadata = JSON.parse(fs.readFileSync(metaPath, 'utf-8')) as { sha256?: string; projectId?: string; ownerId?: string; assetId?: string };
         if (
           actualHash !== expectedHash.toLowerCase() ||
           metadata.sha256 !== actualHash ||
@@ -666,18 +663,16 @@ async function startServer() {
           if (!fs.existsSync(filePath) || !fs.existsSync(metaPath)) {
             throw new Error(`Export blocked: media asset "${item.assetId}" is missing from project storage.`);
           }
-          assertRegularAssetFile(filePath);
-          assertRegularAssetFile(metaPath);
-          const stat = fs.statSync(filePath);
-          if (!stat.isFile() || stat.size < 1 || stat.size > MAX_EXPORT_ASSET_BYTES) {
+          const bytes = readRegularAssetFile(filePath);
+          const metadataBytes = readRegularAssetFile(metaPath);
+          if (bytes.length < 1 || bytes.length > MAX_EXPORT_ASSET_BYTES) {
             throw new Error('Export blocked: media asset is empty, not a regular file, or exceeds the 35 MB per-file limit.');
           }
-          totalMediaBytes += stat.size;
+          totalMediaBytes += bytes.length;
           if (totalMediaBytes > maxTotalMediaBytes) {
             throw new Error('Export blocked: combined media files exceed the 250 MB ZIP export limit.');
           }
-          const bytes = fs.readFileSync(filePath);
-          const metadata = JSON.parse(fs.readFileSync(metaPath, 'utf-8')) as {
+          const metadata = JSON.parse(metadataBytes.toString('utf-8')) as {
             assetId?: unknown; projectId?: unknown; ownerId?: unknown;
             fileName?: unknown; sha256?: unknown; byteSize?: unknown;
           };

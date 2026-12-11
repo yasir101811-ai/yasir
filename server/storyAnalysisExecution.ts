@@ -24,19 +24,43 @@ export interface StoryAnalysisExecution {
  * the job store, which must save each transition before continuing.
  */
 export function createStoryAnalysisExecution(plan: StoryAnalysisPlan): StoryAnalysisExecution {
-  if (plan.chunks.length === 0 || plan.chunks.length !== plan.reservationIds.length) {
+  if (!plan || plan.version !== 1
+    || typeof plan.jobId !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(plan.jobId)
+    || typeof plan.sourceSha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(plan.sourceSha256)
+    || !Number.isInteger(plan.sourceLength) || plan.sourceLength < 1
+    || !Array.isArray(plan.chunks) || plan.chunks.length === 0
+    || !Array.isArray(plan.reservationIds) || plan.chunks.length !== plan.reservationIds.length) {
     throw new Error('A complete, non-empty reserved story plan is required.');
+  }
+
+  let expectedSourceStart = 0;
+  const attempts = plan.chunks.map((chunk, index) => {
+    const expectedId = `job:${plan.jobId}:story-chunk:${String(index + 1).padStart(3, '0')}`;
+    if (!chunk || chunk.index !== index
+      || chunk.reservationId !== expectedId || plan.reservationIds[index] !== expectedId
+      || !Number.isInteger(chunk.sourceStart) || chunk.sourceStart !== expectedSourceStart
+      || !Number.isInteger(chunk.sourceEnd) || chunk.sourceEnd <= chunk.sourceStart
+      || typeof chunk.sourceText !== 'string'
+      || chunk.sourceText.length !== chunk.sourceEnd - chunk.sourceStart
+      || !Number.isInteger(chunk.contextStart) || chunk.contextStart < 0 || chunk.contextStart > chunk.sourceStart
+      || !Number.isInteger(chunk.contextEnd) || chunk.contextEnd < chunk.sourceEnd
+      || typeof chunk.contextText !== 'string'
+      || chunk.contextText.length !== chunk.contextEnd - chunk.contextStart
+      || chunk.contextText.slice(chunk.sourceStart - chunk.contextStart,
+        chunk.sourceStart - chunk.contextStart + chunk.sourceText.length) !== chunk.sourceText) {
+      throw new Error('Story plan chunks and reservation IDs are inconsistent or malformed.');
+    }
+    expectedSourceStart = chunk.sourceEnd;
+    return { index, reservationId: expectedId, state: 'reserved' as const };
+  });
+  if (expectedSourceStart !== plan.sourceLength) {
+    throw new Error('Story plan chunks do not cover the complete source length.');
   }
   return {
     version: 1,
     jobId: plan.jobId,
     sourceSha256: plan.sourceSha256,
-    attempts: plan.chunks.map((chunk, index) => {
-      if (chunk.index !== index || chunk.reservationId !== plan.reservationIds[index]) {
-        throw new Error('Story plan chunks and reservation IDs are inconsistent.');
-      }
-      return { index, reservationId: chunk.reservationId, state: 'reserved' as const };
-    }),
+    attempts,
     status: 'ready',
   };
 }

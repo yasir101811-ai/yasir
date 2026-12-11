@@ -13,6 +13,25 @@ const plan = createStoryAnalysisPlan('job_exec_01', source, {
   contextChars: 200,
 });
 assert.ok(plan.chunks.length > 1);
+const forgedPlan = structuredClone(plan);
+forgedPlan.chunks[0].sourceText = 'forged source';
+assert.throws(
+  () => createStoryAnalysisExecution(forgedPlan),
+  /malformed/,
+);
+const forgedReservationPlan = structuredClone(plan);
+forgedReservationPlan.reservationIds[0] = 'job:other:story-chunk:001';
+assert.throws(
+  () => createStoryAnalysisExecution(forgedReservationPlan),
+  /reservation IDs/,
+);
+const incompletePlan = structuredClone(plan);
+incompletePlan.sourceLength += 1;
+assert.throws(
+  () => createStoryAnalysisExecution(incompletePlan),
+  /complete source length/,
+);
+
 const initial = createStoryAnalysisExecution(plan);
 assert.equal(initial.status, 'ready');
 assert.ok(initial.attempts.every((item) => item.state === 'reserved'));

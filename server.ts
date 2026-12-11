@@ -217,7 +217,7 @@ async function startServer() {
         remainingToday: usage.remaining,
         idempotencyKey,
         warning:
-          `The model is on the app allowlist, but access for this Gemini project/local endpoint has not been verified. The request may fail. If the provider rejects it, the current app quota handling may still count the attempt. ${usage.remaining <= 5 ? `Low daily quota: ${usage.remaining}/${usage.limit} remaining.` : `${usage.remaining} of ${usage.limit} daily requests remain.`}`,
+          `The model is on the app allowlist, but access for this Gemini project/local endpoint has not been verified. The request may fail. The app temporarily reserves one daily quota slot while the job is queued or retried, commits it only after successful generation, and releases it after a terminal failure. This local JSON ledger is not safe for multiple server instances. ${usage.remaining <= 5 ? `Low daily quota: ${usage.remaining}/${usage.limit} remaining.` : `${usage.remaining} of ${usage.limit} daily requests remain.`}`,
 
       });
     } catch (err) {

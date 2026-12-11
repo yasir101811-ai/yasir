@@ -103,3 +103,11 @@ The earlier sections above contain historical snapshots. The following is the cu
 - **Deployment remains blocked:** no verified production URL or hosting environment is configured. Local JSON/media storage is not durable across ephemeral hosts and is not safe for multiple server instances. Real Chrome login and end-to-end acceptance on desktop/mobile remain outstanding.
 - **Provider remains unverified:** the allowlist does not prove free-tier entitlement. No verified free image/video/TTS/lip-sync provider is connected. No generated video or Urdu voice output should be claimed.
 - **Release state remains NOT READY FOR PRODUCTION.** Keep PR #1 Draft and do not merge or deploy without explicit user approval. Do not enable billing, paid services, or Firebase Blaze.
+
+
+## Story text extraction integrity — 2026-12-11
+
+- TXT extraction no longer trims leading or trailing whitespace from the extracted story text. It still removes a leading UTF-8 BOM and normalizes CRLF line endings to LF; the uploaded original file remains preserved byte-for-byte when story-file preservation is enabled.
+- Empty/whitespace-only TXT uploads continue to be rejected, while meaningful whitespace around story content is retained.
+- Added a regression test covering Urdu Unicode, leading/trailing spaces, blank lines, CRLF normalization, character/word counts, byte-size reporting, and whitespace-only rejection. The test is included in CI.
+- This change is awaiting Push and PR CI. It does not claim DOCX/PDF extraction is lossless for every document feature; scanned PDF OCR remains unavailable in Free Mode.

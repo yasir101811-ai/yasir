@@ -7,6 +7,7 @@ import {
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
+  deleteDoc,
   doc,
   getDoc,
   serverTimestamp,
@@ -187,6 +188,33 @@ async function run() {
       referenceAssetHash: 'b'.repeat(64),
       updatedAt: serverTimestamp(),
     }));
+
+    // Permanent IDs cannot be changed after registration.
+    await assertFails(updateDoc(doc(owner, 'projects/project_1/characters/char_1'), {
+      permanentCharacterCode: 'CHAR-999',
+      updatedAt: serverTimestamp(),
+    }));
+
+    // Character code registry entries are owner-readable, immutable, and non-recyclable.
+    const codeReservation = doc(owner, 'projects/project_1/characterCodes/CHAR-002');
+    await assertSucceeds(setDoc(codeReservation, {
+      ownerId: 'owner_1',
+      projectId: 'project_1',
+      permanentCharacterCode: 'CHAR-002',
+      characterId: 'char_2',
+      createdAt: serverTimestamp(),
+    }));
+    await assertSucceeds(getDoc(codeReservation));
+    await assertFails(setDoc(codeReservation, {
+      ownerId: 'owner_1',
+      projectId: 'project_1',
+      permanentCharacterCode: 'CHAR-002',
+      characterId: 'char_3',
+      createdAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(codeReservation, { characterId: 'char_3' }));
+    await assertFails(deleteDoc(codeReservation));
+    await assertFails(getDoc(doc(otherVerifiedUser, 'projects/project_1/characterCodes/CHAR-002')));
     await assertSucceeds(updateDoc(doc(owner, 'projects/project_1/characters/char_1'), {
       characterDevelopment: 'Learns to trust her family',
       updatedAt: serverTimestamp(),

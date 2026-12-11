@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import { assertUploadMimeMatches, decodeStrictBase64 } from './uploadValidation.ts';
+
+assert.deepEqual(decodeStrictBase64(Buffer.from('hello').toString('base64')), Buffer.from('hello'));
+assert.deepEqual(
+  decodeStrictBase64(`data:text/plain;base64,${Buffer.from('hello').toString('base64')}`),
+  Buffer.from('hello'),
+);
+assert.throws(() => decodeStrictBase64('%%%not-base64%%%'), /valid canonical base64/);
+assert.throws(() => decodeStrictBase64('aGVsbG8'), /valid canonical base64/);
+assert.throws(() => decodeStrictBase64(''), /non-empty/);
+
+assertUploadMimeMatches('text/plain', Buffer.from('Urdu story text'));
+assertUploadMimeMatches('application/pdf', Buffer.from('%PDF-1.7 test'));
+assertUploadMimeMatches('image/png', Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]));
+assertUploadMimeMatches('video/mp4', Buffer.from([0,0,0,24,0x66,0x74,0x79,0x70]));
+assert.throws(
+  () => assertUploadMimeMatches('image/png', Buffer.from('not an image')),
+  /do not match/,
+);
+assert.throws(
+  () => assertUploadMimeMatches('audio/unknown', Buffer.from('anything')),
+  /Unsupported file MIME/,
+);
+console.log('Upload validation tests passed.');

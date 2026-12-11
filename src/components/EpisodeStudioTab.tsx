@@ -145,6 +145,15 @@ export const EpisodeStudioTab: React.FC<Props> = ({
           // A persisted scene binding wins over mutable roster fields for this episode snapshot.
           if (boundReferences.has(assetId) || characterReferencePreviews[assetId] || characterReferenceErrors[assetId] || requestedAssetIds.has(assetId)) continue;
           requestedAssetIds.add(assetId);
+          if (!hash || !/^[a-f0-9]{64}$/i.test(hash)) {
+            if (!cancelled) {
+              setCharacterReferenceErrors((previous) => ({
+                ...previous,
+                [assetId]: 'Reference image is not shown because its SHA-256 integrity hash is missing or invalid.',
+              }));
+            }
+            continue;
+          }
           try {
             const url = await fetchAssetBlobUrl(project.id, assetId, hash);
             if (!cancelled) {
@@ -172,6 +181,15 @@ export const EpisodeStudioTab: React.FC<Props> = ({
       for (const [assetId, expectedHash] of boundReferences) {
         if (characterReferencePreviews[assetId] || characterReferenceErrors[assetId] || requestedAssetIds.has(assetId)) continue;
         requestedAssetIds.add(assetId);
+        if (!expectedHash || !/^[a-f0-9]{64}$/i.test(expectedHash)) {
+          if (!cancelled) {
+            setCharacterReferenceErrors((previous) => ({
+              ...previous,
+              [assetId]: 'Saved scene reference is not shown because its SHA-256 integrity hash is missing or invalid.',
+            }));
+          }
+          continue;
+        }
         try {
           const url = await fetchAssetBlobUrl(project.id, assetId, expectedHash);
           if (!cancelled) {

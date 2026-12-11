@@ -8,7 +8,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dastaan-json-store-'));
 const file = path.join(dir, 'nested', 'records.json');
 
 try {
-  assert.deepEqual(readJsonFile(file, [] as string[], Array.isArray), []);
+  assert.deepEqual(readJsonFile<string[]>(file, [], (value): value is string[] => Array.isArray(value) && value.every((item) => typeof item === 'string')), []);
 
   writeJsonFileAtomic(file, [{ id: 'safe-record' }]);
   assert.deepEqual(readJsonFile(file, [], (value): value is Array<{ id: string }> =>
@@ -17,7 +17,7 @@ try {
 
   const original = fs.readFileSync(file, 'utf-8');
   fs.writeFileSync(file, '{"broken":', 'utf-8');
-  assert.throws(() => readJsonFile(file, [], Array.isArray), /corrupt and was not reset/);
+  assert.throws(() => readJsonFile<string[]>(file, [], (value): value is string[] => Array.isArray(value) && value.every((item) => typeof item === 'string')), /corrupt and was not reset/);
   assert.equal(fs.readFileSync(file, 'utf-8'), '{"broken":');
 
   fs.writeFileSync(file, '{"not":"an array"}', 'utf-8');

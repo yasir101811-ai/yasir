@@ -270,6 +270,7 @@ export interface ProviderStatusInfo {
   id: string;
   modality: 'text' | 'image' | 'video' | 'tts' | 'lipsync';
   name: string;
+  configured: boolean;
   connected: boolean;
   freeTierEligible: boolean;
   modelOrEndpoint: string;

@@ -81,6 +81,8 @@ jobs:
         run: npm run test:character-export-integrity
       - name: Test media ownership and integrity before ZIP export
         run: npm run test:export-asset-integrity
+      - name: Test project pack manifest and media integrity
+        run: npm run test:project-pack-integrity
       - name: Test asset filesystem path safety
         run: npm run test:asset-filesystem
       - name: Test lossless story text extraction

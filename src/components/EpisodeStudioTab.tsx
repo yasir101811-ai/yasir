@@ -121,10 +121,12 @@ export const EpisodeStudioTab: React.FC<Props> = ({
     let cancelled = false;
     const loadSceneReferences = async () => {
       const usedCodes = new Set(scenes.flatMap((scene) => scene.characterCodes || []).map((code) => code.trim().toUpperCase()));
+      const requestedAssetIds = new Set<string>();
       for (const character of characters) {
         if (!usedCodes.has(character.permanentCharacterCode.trim().toUpperCase())) continue;
         const assetId = character.referenceAssetId;
-        if (!assetId || characterReferencePreviews[assetId] || characterReferenceErrors[assetId]) continue;
+        if (!assetId || characterReferencePreviews[assetId] || characterReferenceErrors[assetId] || requestedAssetIds.has(assetId)) continue;
+        requestedAssetIds.add(assetId);
         try {
           const url = await fetchAssetBlobUrl(project.id, assetId, character.referenceAssetHash);
           if (!cancelled) {
@@ -157,7 +159,8 @@ export const EpisodeStudioTab: React.FC<Props> = ({
         }
       }
       for (const [assetId, expectedHash] of boundReferences) {
-        if (characterReferencePreviews[assetId] || characterReferenceErrors[assetId]) continue;
+        if (characterReferencePreviews[assetId] || characterReferenceErrors[assetId] || requestedAssetIds.has(assetId)) continue;
+        requestedAssetIds.add(assetId);
         try {
           const url = await fetchAssetBlobUrl(project.id, assetId, expectedHash);
           if (!cancelled) {

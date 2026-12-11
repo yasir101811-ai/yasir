@@ -15,7 +15,7 @@ Delivery target: **Chrome browser only** on desktop/laptop and mobile. No PWA in
 | Firestore security rules | CI TESTED | Emulator tests exercise owner read/create and denial cases, including cross-user and unverified access. This does **not** prove the live Firebase project has the latest rules deployed. |
 | Free-tier eligibility messaging | HONESTLY UNVERIFIED | The model allowlist is not proof of project entitlement. Gemini access can fail with provider permission/quota errors. |
 | Chrome-only shell | SOURCE CHANGED | PWA/install workflow was removed from the source. Actual signed-in Chrome testing on desktop and mobile remains outstanding. |
-| Upload input validation | SOURCE UPDATED; CI PENDING | Authenticated story and media upload routes now reject malformed base64, unsupported MIME types and common file-signature mismatches. This is not malware scanning or deep format validation; files remain on local disk. See `docs/UPLOAD_VALIDATION.md`. |\n| Original story preservation | IMPLEMENTED, NOT FULLY ACCEPTANCE-TESTED | The editor and upload/extraction paths are present. Save now rejects text above 180,000 characters instead of silently truncating; automatic AI processing still rejects above 100,000 until chunking is implemented. |
+| Upload input validation | CI TESTED | Authenticated story and media upload routes now reject malformed base64, unsupported MIME types and common file-signature mismatches. This is not malware scanning or deep format validation; files remain on local disk. See `docs/UPLOAD_VALIDATION.md`. |\n| Original story preservation | IMPLEMENTED, NOT FULLY ACCEPTANCE-TESTED | The editor and upload/extraction paths are present. Save now rejects text above 180,000 characters instead of silently truncating; automatic AI processing still rejects above 100,000 until chunking is implemented. |
 | Character continuity | LOCKED-FIELD SECURITY ENFORCED; VISUAL GENERATION NOT VERIFIED | Firestore rules now prevent edits to locked character identity fields and primary reference checksum; additional angle references may only be appended, not removed/replaced. AI planning payloads now include age, face, hair, build, identifiers, wardrobe, voice and reference asset IDs/hashes, with explicit instructions to preserve locked identity in every episode/scene. Emulator tests cover lock invariants. There is no verified image/video generation provider to prove visual identity across generated episodes. |
 | MP4 / audio production | MANUAL WORKFLOW ONLY | Manual upload/download and prompt preparation exist. Automated video, image, Urdu TTS, and lip-sync providers are not verified as connected. |
 | Jobs, usage and media persistence | LOCAL-DISK SAFEGUARDS IMPROVED; NOT PRODUCTION-DURABLE | Jobs/usage JSON now fail closed on malformed data, use unique temp files + fsync + atomic rename, and startup reconciles orphaned quota reservations against persisted jobs. Processing jobs with already-committed quota are not auto-replayed after restart, preventing a second provider request. Uploaded assets and JSON files remain local disk; cross-process transactions, multi-instance coordination, and redeploy durability are not established. |
@@ -24,10 +24,10 @@ Delivery target: **Chrome browser only** on desktop/laptop and mobile. No PWA in
 ## Latest CI evidence
 
 Latest successful code verification:
-- Run ID: `48769735151`
-- Tested code commit: `69287b14bfaaf001f74a375278933e67ea8606da`
+- Run ID: `48770388707`
+- Tested code commit: `fc43a19955bdcdc201be7d2f37eeb6937ca36058`
 - Result: `success`
-- Completed: dependency installation, TypeScript, story-length safety (including Story Bible-only and Logline fallback cases), quota reservation/recovery tests, atomic JSON persistence tests, story save-limit tests, Free Mode model allowlist tests, Firestore Emulator tests (14 allow/deny assertions including locked character identity), and Vite production build.
+- Completed: dependency installation, TypeScript, story-length safety, quota reservation/recovery tests, atomic JSON persistence tests, story save-limit tests, Free Mode model allowlist tests, strict upload/base64/MIME tests, Firestore Emulator tests (14 allow/deny assertions including locked character identity), and Vite production build.
 
 This verifies repository CI only. It does not establish deployed browser behavior, provider entitlement, visual identity in generated media, or durable production storage.
 

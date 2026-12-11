@@ -191,6 +191,10 @@ export const DashboardAndDramasView: React.FC<Props> = ({
       ) {
         throw new Error('Invalid or oversized JSON backup. Check the project, character, and episode data.');
       }
+      const charactersWithReferenceImages = (parsed.characters || []).filter(
+        (character) => Boolean(character.referenceAssetId) ||
+          (character.additionalRefAssetIds?.length ?? 0) > 0
+      ).length;
       const restored = await restoreProjectFromBackup({
         project: parsed.project,
         characters: parsed.characters,
@@ -198,7 +202,11 @@ export const DashboardAndDramasView: React.FC<Props> = ({
       });
       await onReloadProjects();
       onSelectProject(restored.id);
-      setStatusMsg(`Restored drama "${restored.title}" from backup JSON.`);
+      setStatusMsg(
+        charactersWithReferenceImages > 0
+          ? `Restored drama "${restored.title}". ${charactersWithReferenceImages} character(s) had reference images in the backup; media files are not transferred by JSON restore, so re-upload those images to re-establish visual references.`
+          : `Restored drama "${restored.title}" from backup JSON. Media files are not included.`
+      );
     } catch (err) {
       setStatusMsg(err instanceof Error ? err.message : 'Could not restore JSON backup.');
       setStatusIsError(true);

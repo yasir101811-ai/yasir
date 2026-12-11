@@ -673,8 +673,12 @@ async function startServer() {
           }
           const metadata = JSON.parse(metadataBytes.toString('utf-8')) as {
             assetId?: unknown; projectId?: unknown; ownerId?: unknown;
-            fileName?: unknown; sha256?: unknown; byteSize?: unknown;
+            fileName?: unknown; sha256?: unknown; byteSize?: unknown; mimeType?: unknown;
           };
+          if (typeof metadata.mimeType !== 'string') {
+            throw new Error('Export blocked: media asset MIME metadata is missing or invalid.');
+          }
+          assertUploadMimeMatches(metadata.mimeType, bytes);
           const verified = verifyExportAsset(item, project.id, req.uid!, metadata, bytes, usedMediaPaths);
           if (verified) {
             if (Object.prototype.hasOwnProperty.call(fileHashes, verified.zipPath)) {

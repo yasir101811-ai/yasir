@@ -79,7 +79,7 @@ export function bindSceneCharacterReferences<T extends Record<string, unknown>>(
       if (owner && owner !== character.permanentCharacterCode.trim().toUpperCase()) {
         throw new Error(`Reference asset "${assetId}" is assigned to more than one character.`);
       }
-      assetOwners.set(assetId, keyForCharacter(character));
+      assetOwners.set(assetId, character.permanentCharacterCode.trim().toUpperCase());
     }
     for (const [assetId, hash] of Object.entries(extraHashes)) {
       if (!extraIds.includes(assetId) || typeof hash !== 'string' || !/^[a-f0-9]{64}$/i.test(hash)) {

@@ -151,7 +151,7 @@ const contradictoryFailedState = structuredClone(failed);
 contradictoryFailedState.attempts[2].state = 'committed';
 assert.throws(
   () => recoverStoryAnalysisExecution(contradictoryFailedState, false),
-  /no committed call/,
+  /succeeded source prefix/,
 );
 
 const malformedFailure = structuredClone(failed);

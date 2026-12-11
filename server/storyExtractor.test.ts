@@ -68,6 +68,7 @@ assert.equal(pdfResult.sourceType, 'pdf');
 assert.equal(pdfResult.pageCount, 2);
 assert.match(pdfResult.extractedText, /Hello PDF/);
 assert.deepEqual(pdfResult.warnings, [
+  'PDF text is reconstructed from page layout; spacing and reading order may differ from the original document.',
   'Pages with no extractable text (possibly scanned images): 2. OCR is not connected in Free Mode.',
 ]);
 

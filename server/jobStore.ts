@@ -8,6 +8,7 @@ import {
   commitUserQuota,
   releaseUserQuota,
   reserveUserQuota,
+  reconcileQuotaForPersistedJobs,
   type FreeTierModel,
 } from './freeTierPolicy.ts';
 import { getAutomaticStoryLimitError } from './storyLimits.ts';
@@ -295,6 +296,7 @@ export async function cancelUserJob(ownerId: string, jobId: string): Promise<Per
 export async function resumePendingJobs(): Promise<void> {
   await withStoreLock(() => {
     const jobs = readJobsFromDisk();
+    reconcileQuotaForPersistedJobs(jobs);
     let changed = false;
     for (const job of jobs) {
       if (job.status === 'running' || job.status === 'processing' || job.status === 'queued' || job.status === 'pending') {

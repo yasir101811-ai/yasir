@@ -173,10 +173,16 @@ export function settleStoryChunk(
   if (!attempt || attempt.state !== 'committed') {
     throw new Error('Only a committed story chunk can be settled.');
   }
-  if (outcome.state === 'succeeded' && (!outcome.result || typeof outcome.result !== 'object' || Array.isArray(outcome.result))) {
+  if (!outcome || typeof outcome !== 'object'
+    || (outcome.state !== 'succeeded' && outcome.state !== 'failed')) {
+    throw new Error('A valid story chunk settlement outcome is required.');
+  }
+  if (outcome.state === 'succeeded'
+    && (!outcome.result || typeof outcome.result !== 'object' || Array.isArray(outcome.result))) {
     throw new Error('A structured chunk result is required.');
   }
-  if (outcome.state === 'failed' && !outcome.error.trim()) {
+  if (outcome.state === 'failed'
+    && (typeof outcome.error !== 'string' || !outcome.error.trim())) {
     throw new Error('A failure reason is required.');
   }
   const attempts = execution.attempts.map((item) => item.index !== index ? item : (

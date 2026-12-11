@@ -178,12 +178,15 @@ export function mergeStoryAnalysisChunks(
   });
   lockedCharacters.forEach((character, index) => validateCharacter(character, `lockedCharacters[${index}]`));
   const lockedCodes = new Set<string>();
+  const lockedNameCounts = new Map<string, number>();
   for (const character of lockedCharacters) {
     const code = normalizedKey(character.permanentCharacterCode);
     if (lockedCodes.has(code)) {
       throw new Error(`Locked character registry contains duplicate permanent character code "${character.permanentCharacterCode}".`);
     }
     lockedCodes.add(code);
+    const name = normalizedKey(character.name);
+    lockedNameCounts.set(name, (lockedNameCounts.get(name) || 0) + 1);
   }
 
   const events = ordered.flatMap((chunk) =>
@@ -229,6 +232,7 @@ export function mergeStoryAnalysisChunks(
       // model emitted a different/new code; generated records never merge by
       // name alone, so two distinct people sharing a name remain separate.
       const matchesLockedIdentity = lockedCodes.has(candidateCode)
+        && lockedNameCounts.get(nameKey) === 1
         && normalizedKey(candidate.name) === nameKey;
       return samePermanentId || matchesLockedIdentity;
     });

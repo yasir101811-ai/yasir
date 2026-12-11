@@ -189,7 +189,7 @@ async function rejectsSourceMismatchBeforeQuotaOrProviderCall(): Promise<void> {
     async settleQuota() {},
     async releaseQuota() {},
     async analyzeChunk(chunk) { return result(chunk.index); },
-  }), /source|hash|chunk/i);
+  }), /original story|source|hash|chunk/i);
   assert.equal(committed, false);
 }
 

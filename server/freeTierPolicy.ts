@@ -4,7 +4,7 @@ import { readJsonFile, writeJsonFileAtomic } from './atomicJsonFile.ts';
 import { getProviderMatrix } from './providers/providerRegistry.ts';
 import { commitQuota, getQuotaSnapshot, reconcileQuotaReservations, releaseQuota, reserveQuota, type UserUsageLedger } from './quotaLedger.ts';
 
-export const FREE_TIER_MODELS = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'local-llm'] as const;
+export const FREE_TIER_MODELS = ['gemini-4-hydrogen', 'local-llm'] as const;
 export type FreeTierModel = (typeof FREE_TIER_MODELS)[number];
 
 export const PAID_ONLY_MODELS = [
@@ -57,7 +57,7 @@ export const STUDIO_FEATURES = {
   continuity_audit: {
     label: 'Character Continuity Audit',
     availableInFreeMode: true,
-    model: 'gemini-3.5-flash-lite' as FreeTierModel,
+    model: 'gemini-4-hydrogen' as FreeTierModel,
     freeAlternative: 'Review locked character IDs, wardrobe notes, and voice tags side-by-side.',
   },
   ai_image_generation: {

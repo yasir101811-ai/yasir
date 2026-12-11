@@ -55,7 +55,8 @@ async function successRunsSequentiallyAndPersistsBeforeNextChunk(): Promise<void
       transitionOrder.push(`persist:${next.attempts.map((item) => item.state).join(',')}`);
     },
     async commitQuota(id) {
-      assert.equal(execution.attempts[0].state, 'committed', 'commit intent must be durable before quota mutation');
+      const attempt = execution.attempts.find((item) => item.reservationId === id);
+      assert.equal(attempt?.state, 'committed', 'commit intent must be durable before quota mutation');
       transitionOrder.push(`quota:${id}`);
       committed.push(id);
     },

@@ -346,15 +346,15 @@ export async function resumePendingJobs(): Promise<void> {
         const reservationState = job.quotaReservationId
           ? getUserQuotaReservationState(job.ownerId, job.quotaReservationId)
           : undefined;
-        if (reservationState === 'committed') {
-          // Quota is the source of truth if the process stopped between committing
-          // the reservation and persisting the matching per-call state.
-          if (job.providerCalls) {
-            const call = job.providerCalls.find((item) => item.reservationId === job.quotaReservationId);
-            if (call?.state === 'reserved') {
-              job.providerCalls = commitProviderCall(job.providerCalls, job.quotaReservationId!);
-              changed = true;
-            }
+        const currentCall = job.providerCalls?.find((item) => item.reservationId === job.quotaReservationId);
+        const currentCallMayHaveReachedProvider =
+          currentCall?.state === 'committed' || currentCall?.state === 'succeeded' || currentCall?.state === 'failed';
+        if (reservationState === 'committed' || currentCallMayHaveReachedProvider) {
+          // Quota is authoritative if the process stopped after charging but before
+          // the matching job-state write. Never replay an uncertain provider call.
+          if (reservationState === 'committed' && currentCall?.state === 'reserved' && job.providerCalls) {
+            job.providerCalls = commitProviderCall(job.providerCalls, job.quotaReservationId!);
+            changed = true;
           }
           job.status = 'failed';
           job.errorMessage =
@@ -375,6 +375,9 @@ export async function resumePendingJobs(): Promise<void> {
     }
     if (changed) {
       writeJobsToDisk(jobs);
+      // Reconcile all attempt reservations again after terminalizing uncertain jobs;
+      // unstarted reservations are released, while committed calls stay charged.
+      reconcileQuotaForPersistedJobs(jobs);
     }
   });
   if (activeQueue.length > 0) {

@@ -28,7 +28,8 @@
     "test:story-analysis-plan": "tsx server/storyAnalysisPlan.test.ts",
     "test:story-analysis-execution": "tsx server/storyAnalysisExecution.test.ts",
     "test:job-story-persistence": "tsx server/jobStore.story-analysis-persistence.test.ts",
-    "test:story-analysis-worker": "tsx server/storyAnalysisWorker.test.ts"
+    "test:story-analysis-worker": "tsx server/storyAnalysisWorker.test.ts",
+    "test:story-analysis-job-integration": "tsx server/jobStore.story-analysis-worker.integration.test.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

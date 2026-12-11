@@ -527,13 +527,11 @@ export async function updateCharacterProfile(
   updates: Partial<CharacterProfile>
 ): Promise<void> {
   const path = `projects/${projectId}/characters/${characterId}`;
+  if (updates.permanentCharacterCode !== undefined) {
+    throw new Error('Permanent character codes cannot be changed. Create a new character identity instead.');
+  }
   try {
     const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
-    if (updates.permanentCharacterCode !== undefined)
-      payload.permanentCharacterCode = updates.permanentCharacterCode
-        .toUpperCase()
-        .replace(/[^A-Z0-9-]/g, '')
-        .slice(0, 32);
     if (updates.name !== undefined) payload.name = updates.name.trim().slice(0, 100);
     if (updates.role !== undefined) payload.role = updates.role.trim().slice(0, 100);
     if (updates.ageRange !== undefined) payload.ageRange = updates.ageRange.slice(0, 80);

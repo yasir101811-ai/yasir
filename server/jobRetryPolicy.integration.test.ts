@@ -202,7 +202,9 @@ try {
     idempotencyKey: 'queued-cancel-target',
     payload,
   });
-  assert.equal(queued.job.status, 'queued');
+  // enqueueJob persists pending before the worker can pick it up; the
+  // blocker keeps this second job unstarted throughout the cancellation check.
+  assert.equal(queued.job.status, 'pending');
   const cancelledQueued = await jobs.cancelUserJob(queuedCancelOwner, queued.job.id);
   assert.equal(cancelledQueued.status, 'cancelled');
   assert.deepEqual(cancelledQueued.providerCalls?.map((call: { state: string }) => call.state), ['released']);

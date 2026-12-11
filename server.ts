@@ -205,7 +205,8 @@ async function startServer() {
 
       res.json({
         freeMode: true,
-        eligibleOnFreeTier: true,
+        eligibleOnFreeTier: null,
+        eligibilityStatus: 'unverified',
         jobType: jobType || 'scene_breakdown',
         model: verifiedModel,
         plannedUnits: units,
@@ -216,9 +217,8 @@ async function startServer() {
         remainingToday: usage.remaining,
         idempotencyKey,
         warning:
-          usage.remaining <= 5
-            ? `Low daily free-tier quota remaining (${usage.remaining}/${usage.limit}).`
-            : `Free Mode active: $0.00 estimated cost (${usage.remaining} of ${usage.limit} daily requests remaining).`,
+          `The model is on the app allowlist, but access for this Gemini project/local endpoint has not been verified. The request may fail. If the provider rejects it, the current app quota handling may still count the attempt. ${usage.remaining <= 5 ? `Low daily quota: ${usage.remaining}/${usage.limit} remaining.` : `${usage.remaining} of ${usage.limit} daily requests remain.`}`,
+
       });
     } catch (err) {
       res.status(403).json({

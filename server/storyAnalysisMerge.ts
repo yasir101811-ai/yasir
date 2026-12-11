@@ -110,9 +110,13 @@ function validateCharacter(character: StoryAnalysisCharacter, field: string): vo
     if (!character.additionalRefAssetHashes || typeof character.additionalRefAssetHashes !== 'object' || Array.isArray(character.additionalRefAssetHashes)) {
       throw new Error(`Story analysis field \"${field}.additionalRefAssetHashes\" must be an object.`);
     }
+    const additionalAssetIds = new Set(character.additionalRefAssetIds || []);
     for (const [assetId, hash] of Object.entries(character.additionalRefAssetHashes)) {
       if (!assetId.trim() || typeof hash !== 'string' || !/^[a-f0-9]{64}$/i.test(hash)) {
-        throw new Error(`Story analysis field \"${field}.additionalRefAssetHashes\" contains an invalid asset hash.`);
+        throw new Error(`Story analysis field "${field}.additionalRefAssetHashes" contains an invalid asset hash.`);
+      }
+      if (!additionalAssetIds.has(assetId)) {
+        throw new Error(`Story analysis field "${field}.additionalRefAssetHashes" references an asset absent from additionalRefAssetIds.`);
       }
     }
   }

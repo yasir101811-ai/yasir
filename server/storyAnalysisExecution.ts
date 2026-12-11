@@ -108,8 +108,8 @@ function assertExecution(execution: StoryAnalysisExecution): void {
     && (committedCount > 0 || failedCount > 0 || releasedCount > 0)) {
     throw new Error('A ready story analysis cannot contain committed, failed, or released chunks.');
   }
-  if (execution.status === 'failed' && failedCount + releasedCount === 0) {
-    throw new Error('A failed story analysis must contain a failed or released chunk.');
+  if (execution.status === 'failed' && (failedCount + releasedCount === 0 || committedCount > 0)) {
+    throw new Error('A failed story analysis must contain a failed or released chunk and no committed call.');
   }
   if (execution.status === 'interrupted'
     && (failedCount === 0 || !execution.attempts.some((attempt) => attempt.error?.includes('uncertain')))) {

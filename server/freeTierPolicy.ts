@@ -183,7 +183,7 @@ export function commitUserQuota(uid: string, reservationId: string): ReturnType<
   const usage = readUsage();
   const entry = usage[uid];
   const reservationDate = Object.entries(entry?.days || {}).find(
-    ([, day]) => day.reservations?.[reservationId] === 'reserved'
+    ([, day]) => Object.prototype.hasOwnProperty.call(day.reservations || {}, reservationId)
   )?.[0] || entry?.date || todayKey();
   usage[uid] = commitQuota(entry, reservationDate, reservationId);
   writeUsage(usage);
@@ -194,7 +194,7 @@ export function releaseUserQuota(uid: string, reservationId: string): ReturnType
   const usage = readUsage();
   const entry = usage[uid];
   const reservationDate = Object.entries(entry?.days || {}).find(
-    ([, day]) => day.reservations?.[reservationId] === 'reserved'
+    ([, day]) => Object.prototype.hasOwnProperty.call(day.reservations || {}, reservationId)
   )?.[0] || entry?.date || todayKey();
   usage[uid] = releaseQuota(entry, reservationDate, reservationId);
   writeUsage(usage);

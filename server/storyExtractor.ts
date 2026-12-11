@@ -70,21 +70,26 @@ export async function extractStoryFromBuffer(
     const paragraphMatches = xml.match(/<w:p\b[\s\S]*?<\/w:p>/g) ?? [];
     const paragraphs: string[] = [];
     for (const pXml of paragraphMatches) {
-      const normalized = pXml.replace(/<w:br\b[^>]*\/>/g, '\n').replace(/<w:tab\b[^>]*\/>/g, '\t');
       const runTexts: string[] = [];
-      const textRegex = /<w:t\b[^>]*>([\s\S]*?)<\/w:t>/g;
+      const tokenRegex = /<w:t\b[^>]*>([\s\S]*?)<\/w:t>|<w:br\b[^>]*\/>|<w:tab\b[^>]*\/>/g;
       let match: RegExpExecArray | null;
-      while ((match = textRegex.exec(normalized)) !== null) {
-        runTexts.push(decodeXmlEntities(match[1]));
+      while ((match = tokenRegex.exec(pXml)) !== null) {
+        if (match[1] !== undefined) {
+          runTexts.push(decodeXmlEntities(match[1]));
+        } else if (match[0].startsWith('<w:br')) {
+          runTexts.push('\n');
+        } else {
+          runTexts.push('\t');
+        }
       }
-      const line = runTexts.join('').trimEnd();
-      if (line.length > 0) {
+      const line = runTexts.join('');
+      if (line.trim().length > 0) {
         paragraphs.push(line);
       }
     }
 
-    const text = paragraphs.join('\n\n').trim();
-    if (!text) {
+    const text = paragraphs.join('\n\n');
+    if (!text.trim()) {
       throw new Error('No readable text was found inside the DOCX document.');
     }
     const words = text.split(/\s+/).filter(Boolean).length;

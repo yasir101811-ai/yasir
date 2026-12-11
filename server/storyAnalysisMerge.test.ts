@@ -157,6 +157,21 @@ assert.throws(
   /additionalRefAssetIds.*array of strings/,
 );
 
+const duplicateAdditionalReferenceIds = chunk(0, {
+  extractedCharacters: [{
+    permanentCharacterCode: 'CHAR-DUPLICATE-REF',
+    name: 'Duplicate Ref',
+    role: 'Lead',
+    voiceProfileName: 'Urdu voice',
+    additionalRefAssetIds: ['asset-side', 'asset-side'],
+    additionalRefAssetHashes: { 'asset-side': 'e'.repeat(64) },
+  }],
+});
+assert.throws(
+  () => mergeStoryAnalysisChunks([duplicateAdditionalReferenceIds]),
+  /additionalRefAssetIds.*duplicate asset IDs/,
+);
+
 const malformedAdditionalReferenceHashes = chunk(0, {
   extractedCharacters: [{
     permanentCharacterCode: 'CHAR-BAD-HASH',

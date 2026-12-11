@@ -147,5 +147,6 @@ async function refusesToReplayCommittedChunk(): Promise<void> {
 
 await successRunsSequentiallyAndPersistsBeforeNextChunk();
 await failureReleasesAllLaterReservations();
+await resumesSavedChunkWithoutRepeatingProviderCall();
 await refusesToReplayCommittedChunk();
 console.log('Story analysis worker tests passed.');

@@ -37,6 +37,8 @@ jobs:
         run: npm run test:free-tier-models
       - name: Test upload payload and MIME validation
         run: npm run test:upload-validation
+      - name: Test atomic asset writes
+        run: npm run test:atomic-assets
       - name: Firestore security rules emulator tests
         run: npm run test:rules
       - name: Build browser application

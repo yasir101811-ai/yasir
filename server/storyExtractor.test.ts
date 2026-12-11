@@ -19,6 +19,19 @@ await assert.rejects(
   /empty/,
 );
 
+await assert.rejects(
+  () => extractStoryFromBuffer(Buffer.from('not a zip archive'), 'broken.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
+  /not a valid DOCX archive/,
+);
+
+const incompleteDocx = new JSZip();
+incompleteDocx.file('word/styles.xml', '<w:styles/>');
+const incompleteDocxBytes = await incompleteDocx.generateAsync({ type: 'nodebuffer' });
+await assert.rejects(
+  () => extractStoryFromBuffer(incompleteDocxBytes, 'missing-document.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
+  /missing word\/document.xml/,
+);
+
 const docx = new JSZip();
 const documentXml = [
   '<?xml version="1.0" encoding="UTF-8"?>',

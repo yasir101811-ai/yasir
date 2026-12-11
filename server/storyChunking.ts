@@ -83,12 +83,34 @@ export function reconstructStoryFromChunks(chunks: StoryChunk[]): string {
   const ordered = [...chunks].sort((a, b) => a.index - b.index);
   let expectedStart = 0;
   let result = '';
-  for (const chunk of ordered) {
-    if (chunk.sourceStart !== expectedStart || chunk.sourceEnd < chunk.sourceStart) {
+  for (let position = 0; position < ordered.length; position += 1) {
+    const chunk = ordered[position];
+    if (chunk.index !== position
+      || chunk.sourceStart !== expectedStart
+      || chunk.sourceEnd <= chunk.sourceStart) {
       throw new Error('Story chunks are missing, overlapping, or out of order.');
     }
     if (chunk.sourceText.length !== chunk.sourceEnd - chunk.sourceStart) {
       throw new Error('Story chunk text does not match its declared source range.');
+    }
+    if (!Number.isInteger(chunk.contextStart)
+      || !Number.isInteger(chunk.contextEnd)
+      || chunk.contextStart < 0
+      || chunk.contextStart > chunk.sourceStart
+      || chunk.contextEnd < chunk.sourceEnd
+      || chunk.contextEnd - chunk.contextStart !== chunk.contextText.length) {
+      throw new Error('Story chunk context range is invalid.');
+    }
+    const coreOffset = chunk.sourceStart - chunk.contextStart;
+    if (chunk.contextText.slice(coreOffset, coreOffset + chunk.sourceText.length) !== chunk.sourceText) {
+      throw new Error('Story chunk context does not contain its exact source text.');
+    }
+    if (result.length > 0) {
+      const previous = result.charCodeAt(result.length - 1);
+      const current = chunk.sourceText.charCodeAt(0);
+      if (previous >= 0xd800 && previous <= 0xdbff && current >= 0xdc00 && current <= 0xdfff) {
+        throw new Error('Story chunk boundary splits a Unicode surrogate pair.');
+      }
     }
     result += chunk.sourceText;
     expectedStart = chunk.sourceEnd;

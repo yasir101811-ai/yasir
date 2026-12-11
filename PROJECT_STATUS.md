@@ -8,7 +8,7 @@ Delivery target: **Chrome browser only** on desktop/laptop and mobile. No PWA in
 ## Current release checkpoint (2026-12-11)
 
 - Commit `2b39539`: Push and Pull Request CI both passed, including Docker image build and a running-container `/api/health` smoke test. This verifies the container starts in CI; it does not deploy the service.
-- Commit `ccce034`: updates diagnostics to report the configured `PORT`. Push and Pull Request CI are running; do not mark this commit passed until both complete.
+- Current branch head `33f845229f1de200f4af603632dc70a53c8a0d9b`: status checkpoint updated. Its Push CI run `48851650998` is in progress; verify the result before marking this head green.
 - Pull Request #1 remains Draft on `audit/production-readiness-2026-12-11`; `main` has not been changed.
 - No production host, HTTPS URL, persistent volume, live Firebase authentication/rules acceptance, or desktop/mobile Chrome end-to-end run has been verified.
 - Current JSON job/quota storage is single-instance only. Use one server instance with a persistent mounted volume; do not scale out or use ephemeral storage for real user data.
@@ -28,7 +28,7 @@ Delivery target: **Chrome browser only** on desktop/laptop and mobile. No PWA in
 | Free-tier eligibility messaging | HONESTLY UNVERIFIED | The model allowlist is not proof of project entitlement. Gemini access can fail with provider permission/quota errors. |
 | Chrome-only shell | SOURCE CHANGED | PWA/install workflow was removed from the source. Actual signed-in Chrome testing on desktop and mobile remains outstanding. |
 | Upload input validation | CI TESTED | Authenticated story/media upload routes use strict canonical base64 decoding, explicit MIME allowlist and common signature checks; JSON body limit is 48 MB to accommodate 35 MB binary uploads after base64 expansion. Not malware scanning or deep format validation. Files remain local. See `docs/UPLOAD_VALIDATION.md`. |
-| Original story preservation | IMPLEMENTED, NOT FULLY ACCEPTANCE-TESTED | The editor and upload/extraction paths are present. Save now rejects text above 180,000 characters instead of silently truncating; automatic AI processing still rejects above 100,000 until chunk orchestration and reconciliation are implemented. |
+| Original story preservation | IMPLEMENTED, NOT FULLY ACCEPTANCE-TESTED | The editor and upload/extraction paths are present. Save now rejects text above 180,000 characters instead of silently truncating; automatic AI processing now uses the persisted sequential chunk worker and restart-recovery path; keep the 100,000-character safety limit until full 180,000-character acceptance tests pass. |
 | Character continuity | LOCKED-FIELD SECURITY ENFORCED; VISUAL GENERATION NOT VERIFIED | Firestore rules now prevent edits to locked character identity fields and primary reference checksum; additional angle references may only be appended, not removed/replaced. AI planning payloads now include age, face, hair, build, identifiers, wardrobe, voice and reference asset IDs/hashes, with explicit instructions to preserve locked identity in every episode/scene. Emulator tests cover lock invariants. There is no verified image/video generation provider to prove visual identity across generated episodes. |
 | MP4 / audio production | MANUAL WORKFLOW ONLY | Manual upload/download and prompt preparation exist. Automated video, image, Urdu TTS, and lip-sync providers are not verified as connected. |
 | Individual asset file writes | CI TESTED; PAIR NOT TRANSACTIONAL | Binary and metadata files are individually published through flushed same-directory temp files and atomic no-overwrite links; a metadata failure rolls back the newly written binary. A crash between the two files can still leave an orphan; local disk remains non-durable across ephemeral redeploys. |
@@ -155,3 +155,10 @@ The earlier sections above contain historical snapshots. The following is the cu
 - A Dockerfile and `.dockerignore` now package the Vite browser app and Express API together, exclude local data and environment secrets from the image, and default the persistent data root to `/app/data`. Deployment instructions include a named-volume example and require a single instance. A Docker image build has been added to CI; its first run is pending. This creates a reproducible container artifact, not a live website or a confirmed zero-cost host.
 
 - Container CI now also starts the built image and polls `/api/health`, so the Docker path is checked beyond image compilation. This smoke test is pending on the latest branch head; it does not replace real Firebase sign-in or persistent-volume acceptance.
+
+
+## Firebase Admin credential scope clarification — 2026-12-11
+
+- Source review confirms `server.ts` imports Firebase Admin Auth only for `verifyIdToken`; it does not use Admin Firestore, user-management, custom-token signing, or other privileged Admin APIs.
+- The Admin app is initialized with the Firebase `projectId` from `firebase-applet-config.json`. Firebase's ID-token verification documentation states that verification requires a project ID and describes explicit `projectId` as a supported source. Do not create or mount a long-lived service-account private key solely for this verification path. If privileged Admin API features are added later, review and configure their credential requirements separately.
+- Still unverified: real Firebase Google sign-in, final authorized domain, live Firestore rules deployment, and authenticated browser acceptance. This clarification removes an unnecessary secret-key deployment prerequisite; it does not mark Firebase production acceptance complete.

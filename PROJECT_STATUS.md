@@ -18,12 +18,12 @@ Delivery target: **Chrome browser only** on desktop/laptop and mobile. No PWA in
 | Original story preservation | IMPLEMENTED, NOT FULLY ACCEPTANCE-TESTED | The editor and upload/extraction paths are present. Save now rejects text above 180,000 characters instead of silently truncating; automatic AI processing still rejects above 100,000 until chunking is implemented. |
 | Character continuity | IMPLEMENTED IN DATA/PROMPT DESIGN, NOT GENERATION-VERIFIED | Persistent character codes and continuity fields are supplied to text planning. There is no verified image/video generation provider to prove visual identity across episodes. |
 | MP4 / audio production | MANUAL WORKFLOW ONLY | Manual upload/download and prompt preparation exist. Automated video, image, Urdu TTS, and lip-sync providers are not verified as connected. |
-| Jobs, usage and media persistence | LOCAL-DISK SAFEGUARDS IMPROVED; NOT PRODUCTION-DURABLE | Jobs/usage JSON now fail closed on malformed data, use unique temp files + fsync + atomic rename, and startup reconciles orphaned quota reservations against persisted jobs. Uploaded assets and the JSON files remain local disk; cross-process transactions, multi-instance coordination, and redeploy durability are not established. |
+| Jobs, usage and media persistence | LOCAL-DISK SAFEGUARDS IMPROVED; NOT PRODUCTION-DURABLE | Jobs/usage JSON now fail closed on malformed data, use unique temp files + fsync + atomic rename, and startup reconciles orphaned quota reservations against persisted jobs. Processing jobs with already-committed quota are not auto-replayed after restart, preventing a second provider request. Uploaded assets and JSON files remain local disk; cross-process transactions, multi-instance coordination, and redeploy durability are not established. |
 | Quota accounting | PARTIALLY IMPROVED; NOT PRODUCTION-SAFE | Jobs reserve idempotent quota slots, commit on success, and release on terminal failure/cancellation. Startup recovery reconciles reserved slots against persisted job states, releasing orphaned/terminal reservations and committing completed jobs. Tests cover duplicate operations, limits, retries, legacy migration, UTC midnight and recovery. The ledger remains separate local JSON; cross-process transaction and multi-instance guarantees are absent. |
 
 ## Latest CI evidence
 
-Latest successful code verification before the current persistence/story-save changes:
+Latest successful code verification before the current persistence/story-save/restart-recovery changes:
 - Run ID: `48765453991`
 - Tested commit: `3f3b68478dd488a181cdf24b4841560d61b51224`
 - Result: `success`

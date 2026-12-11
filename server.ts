@@ -26,7 +26,7 @@ import {
   type JobType,
 } from './server/jobStore.ts';
 import { extractStoryFromBuffer } from './server/storyExtractor.ts';
-import { assertUploadMimeMatches, assertUploadSize, decodeStrictBase64 } from './server/uploadValidation.ts';
+import { assertUploadMimeMatches, assertUploadSize, decodeStrictBase64, sanitizeUploadFileName } from './server/uploadValidation.ts';
 import { writeNewFileAtomic } from './server/atomicAssetFile.ts';
 import { getProviderMatrix, probeGeminiTextAccess } from './server/providers/providerRegistry.ts';
 
@@ -153,10 +153,7 @@ async function startServer() {
         return;
       }
 
-      const safeFileName = path.basename(fileName).trim();
-      if (!safeFileName || safeFileName === '.' || safeFileName === '..' || /[\x00-\x1f\x7f]/.test(safeFileName)) {
-        throw new Error('Invalid story file name.');
-      }
+      const safeFileName = sanitizeUploadFileName(fileName);
 
       const buffer = decodeStrictBase64(base64Data);
       if (buffer.length === 0 || buffer.length > 25 * 1024 * 1024) {
@@ -164,7 +161,7 @@ async function startServer() {
         return;
       }
 
-      const extension = path.extname(fileName).toLowerCase();
+      const extension = path.extname(safeFileName).toLowerCase();
       const resolvedMime = mimeType && mimeType !== 'application/octet-stream'
         ? mimeType
         : extension === '.txt' ? 'text/plain'
@@ -172,7 +169,7 @@ async function startServer() {
             : extension === '.docx' ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
               : '';
       assertUploadMimeMatches(resolvedMime, buffer);
-      const extraction = await extractStoryFromBuffer(buffer, path.basename(fileName), resolvedMime);
+      const extraction = await extractStoryFromBuffer(buffer, safeFileName, resolvedMime);
       const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
 
       let assetId: string | undefined;
@@ -425,10 +422,7 @@ async function startServer() {
       const buffer = decodeStrictBase64(base64Data);
       assertUploadSize(mimeType, buffer.length);
       assertUploadMimeMatches(mimeType, buffer);
-      const safeFileName = path.basename(fileName).trim();
-      if (!safeFileName || safeFileName === '.' || safeFileName === '..' || /[\x00-\x1f\x7f]/.test(safeFileName)) {
-        throw new Error('Invalid asset file name.');
-      }
+      const safeFileName = sanitizeUploadFileName(fileName);
       const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
       const projectDir = resolveConfinedPath(ASSETS_BASE_DIR, req.uid!, projectId);
       fs.mkdirSync(projectDir, { recursive: true });

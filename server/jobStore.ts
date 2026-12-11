@@ -684,6 +684,32 @@ async function processSingleJob(jobId: string): Promise<void> {
       ? `This feature is unavailable in Free Mode for the current Gemini project key (${rawMsg}). All manual Story Bible, Scene Breakdown, Urdu Script, Asset Upload, and Download tools remain fully functional at $0.00 cost.`
       : rawMsg;
     const isTransient = isTransientProviderError(rawMsg);
+    // If a chunked job fails before its first durable commit (for example,
+    // missing credentials or a quota-store error), release the whole untouched
+    // batch. If a commit may have happened, recovery marks it uncertain and
+    // releases only later chunks; it is never replayed automatically.
+    if (job.storyAnalysisPlan) {
+      const latest = readJobsFromDisk().find((record) => record.id === jobId);
+      if (latest?.storyAnalysisExecution) {
+        const wasNeverStarted = latest.storyAnalysisExecution.status === 'ready';
+        const recovered = recoverStoryAnalysisExecution(
+          latest.storyAnalysisExecution,
+          !wasNeverStarted,
+        );
+        await updateJobRecord(jobId, (record) => {
+          record.storyAnalysisExecution = recovered;
+          record.providerCalls = recovered.attempts.map((attempt) => ({
+            reservationId: attempt.reservationId,
+            state: attempt.state,
+          }));
+        });
+        for (const attempt of recovered.attempts) {
+          if (attempt.state === 'released') {
+            try { releaseUserQuota(job.ownerId, attempt.reservationId); } catch { /* preserve the original failure */ }
+          }
+        }
+      }
+    }
     let nextAttemptReservationId: string | undefined;
     let retryQuotaError: string | undefined;
 

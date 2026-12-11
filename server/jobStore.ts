@@ -119,7 +119,7 @@ function ensureDir(): void {
   }
 }
 
-function isPersistedJobArray(value: unknown): value is PersistedJob[] {
+export function isValidPersistedJobArray(value: unknown): value is PersistedJob[] {
   const validStatuses = ['pending', 'queued', 'processing', 'running', 'completed', 'failed', 'cancelled'];
   const validJobTypes = [
     'full_story_analysis', 'episode_plan', 'story_outline', 'scene_breakdown',
@@ -185,7 +185,7 @@ function validatePersistedStoryAnalysisState(
 
 function readJobsFromDisk(): PersistedJob[] {
   ensureDir();
-  return readJsonFile<PersistedJob[]>(JOBS_FILE, [], isPersistedJobArray);
+  return readJsonFile<PersistedJob[]>(JOBS_FILE, [], isValidPersistedJobArray);
 }
 
 function writeJobsToDisk(jobs: PersistedJob[]): void {

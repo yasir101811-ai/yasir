@@ -279,13 +279,14 @@ export async function cancelUserJob(ownerId: string, jobId: string): Promise<Per
     if (job.status === 'completed' || job.status === 'failed') {
       return job;
     }
-    if (job.status === 'pending' || job.status === 'queued') {
-      if (job.quotaReservationId) releaseUserQuota(ownerId, job.quotaReservationId);
-    }
+    const releaseReservation =
+      (job.status === 'pending' || job.status === 'queued') ? job.quotaReservationId : undefined;
     job.status = 'cancelled';
     job.updatedAt = new Date().toISOString();
     jobs[idx] = job;
     writeJobsToDisk(jobs);
+    // Persist cancellation first. A crash may leave a held reservation, but can never run an unreserved job.
+    if (releaseReservation) releaseUserQuota(ownerId, releaseReservation);
     return job;
   });
 }

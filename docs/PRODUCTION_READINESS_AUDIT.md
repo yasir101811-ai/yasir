@@ -26,6 +26,14 @@ Scope: static source inspection of the existing default-branch implementation. T
 
 **Required remediation:** Separate model allowlisting from project/provider eligibility. Run a safe provider readiness check before charging the app's quota, cache readiness briefly to avoid repeated probe calls, and make estimates say eligibility is unverified until confirmed. A blocked provider must not consume the user's application quota.
 
+### P0 — Firestore security test file does not execute Firestore rules
+
+**Evidence:** `firestore.rules.test.ts` exports a static array of 12 named cases and only asserts that the array length is 12. It does not import Firebase Rules Unit Testing, initialize an emulator, create authenticated/unauthenticated contexts, perform Firestore reads/writes, or assert allow/deny outcomes.
+
+**Impact:** The repository status document says 12 security invariants were verified, but the checked-in test file only verifies that 12 case descriptions exist. This is not evidence that the deployed Firestore rules enforce those cases.
+
+**Required remediation:** Add actual emulator-backed tests using `@firebase/rules-unit-testing` and the Firestore emulator. Exercise each case against the rules, include both expected-allow and expected-deny controls, and report test results only after the emulator suite executes. Until then, classify the security rules as source-reviewed but not behaviorally verified.
+
 ### P1 — Provider "connected" status can mean only "URL/key configured"
 
 **Evidence:** `server/providers/providerRegistry.ts` sets Gemini connected from presence of `GEMINI_API_KEY`, and local media providers connected from presence of their endpoint environment variable. Diagnostics treats non-text connected providers as `pass` without an actual request/health check.
@@ -58,6 +66,11 @@ Scope: static source inspection of the existing default-branch implementation. T
 - Individual asset downloads and optional flat ZIP export are implemented in the UI/server.
 - Paid-only model blocking and authenticated server endpoints are present.
 - Video/image/TTS/lip-sync are not faked as generated media when no provider is available.
+
+## Additional source change made on the audit branch
+
+- Updated provider status metadata to distinguish `configured` from `connected`. Merely setting a Gemini key or local endpoint no longer marks that provider as connected; the UI/API status now explicitly says that reachability and compatibility have not been tested. This is a reporting correction, not a live provider test.
+- No GitHub Actions workflow is present in the inspected repository tree, and no workflow run was returned for the latest audit-branch commit. Therefore no CI build result is available for these branch changes.
 
 ## Verification boundary
 

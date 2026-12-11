@@ -58,6 +58,29 @@ const docxResult = await extractStoryFromBuffer(
 assert.equal(docxResult.extractedText, '  آغاز\tدرمیان\nاگلا & متن  \n\n\n\nاردو پیراگراف  &#65;');
 assert.equal(docxResult.wordCount, 7);
 
+// XML 1.0 permits tab, LF, and CR as numeric character references.
+const whitespaceDocx = new JSZip();
+whitespaceDocx.file('word/document.xml', [
+  '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>',
+  '<w:p><w:r><w:t>A&#9;B&#10;C&#13;D</w:t></w:r></w:p>',
+  '</w:body></w:document>',
+].join(''));
+const whitespaceBytes = await whitespaceDocx.generateAsync({ type: 'nodebuffer' });
+const whitespaceResult = await extractStoryFromBuffer(whitespaceBytes, 'whitespace.docx');
+assert.equal(whitespaceResult.extractedText, 'A\\tB\\nC\\rD');
+
+const invalidXmlDocx = new JSZip();
+invalidXmlDocx.file('word/document.xml', [
+  '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>',
+  '<w:p><w:r><w:t>Invalid &#1; character</w:t></w:r></w:p>',
+  '</w:body></w:document>',
+].join(''));
+const invalidXmlBytes = await invalidXmlDocx.generateAsync({ type: 'nodebuffer' });
+await assert.rejects(
+  () => extractStoryFromBuffer(invalidXmlBytes, 'invalid-xml.docx'),
+  /invalid XML character reference/,
+);
+
 
 function makePdf(objects: string[]): Buffer {
   let pdf = '%PDF-1.4\n';

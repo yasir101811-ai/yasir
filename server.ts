@@ -576,6 +576,8 @@ async function startServer() {
         if (!fs.existsSync(filePath) || !fs.existsSync(metaPath)) {
           throw new Error(`Export blocked: ${label} reference image is missing from project storage.`);
         }
+        assertRegularAssetFile(filePath);
+        assertRegularAssetFile(metaPath);
         const bytes = fs.readFileSync(filePath);
         const actualHash = crypto.createHash('sha256').update(bytes).digest('hex');
         const metadata = JSON.parse(fs.readFileSync(metaPath, 'utf-8')) as { sha256?: string; projectId?: string; ownerId?: string; assetId?: string };

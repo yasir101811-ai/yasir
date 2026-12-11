@@ -91,4 +91,20 @@ assert.throws(
   /only non-empty strings/i,
 );
 
+
+assert.throws(
+  () => bindSceneCharacterReferences(
+    { characterCodes: ['CHAR-001', 'CHAR-002'] },
+    [roster[0], { ...roster[1], referenceAssetId: roster[0].referenceAssetId }],
+  ),
+  /assigned to more than one character/i,
+);
+assert.throws(
+  () => bindSceneCharacterReferences(
+    { characterCodes: ['CHAR-001'] },
+    [{ ...roster[0], additionalRefAssetIds: null as unknown as string[] }],
+  ),
+  /invalid additional reference asset IDs/i,
+);
+
 console.log('Character reference binding tests passed.');

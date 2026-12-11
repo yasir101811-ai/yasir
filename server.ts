@@ -103,7 +103,8 @@ const ALLOWED_JOB_TYPES: readonly JobType[] = [
 async function startServer() {
   const app = express();
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '40mb' }));
+  // 35 MB binary uploads expand to roughly 47 MB when base64-encoded.
+  app.use(express.json({ limit: '48mb' }));
 
   app.get('/api/health', (_req, res) => {
     const hasGeminiKey = Boolean(

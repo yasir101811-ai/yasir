@@ -97,7 +97,7 @@ export function isFreeTierModel(model: string): model is FreeTierModel {
 export function assertFreeTierModel(model: string): FreeTierModel {
   if (!isFreeTierModel(model)) {
     throw new Error(
-      `${UNAVAILABLE_IN_FREE_MODE_MSG} Model "${model}" is not on the verified Free Mode allowlist (${FREE_TIER_MODELS.join(', ')}).`
+      `${UNAVAILABLE_IN_FREE_MODE_MSG} Model "${model}" is not on the app's Free Mode allowlist (${FREE_TIER_MODELS.join(', ')}).`
     );
   }
   if (model === 'local-llm' && !process.env.LOCAL_LLM_BASE_URL?.trim()) {

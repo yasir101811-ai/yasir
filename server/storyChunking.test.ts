@@ -48,4 +48,14 @@ const splitSurrogate = [
 assert.throws(() => reconstructStoryFromChunks(splitSurrogate), /surrogate pair/);
 assert.throws(() => splitStoryIntoChunks('abc', { maxChunkChars: 1 }), /at least 2/);
 assert.deepEqual(splitStoryIntoChunks(''), []);
+// The editor accepts 180,000 source characters. Verify the chunking foundation
+// can preserve that full source exactly; this does not imply AI orchestration is integrated.
+const editorLimitStory = 'ا'.repeat(180000);
+const editorLimitChunks = splitStoryIntoChunks(editorLimitStory);
+assert.ok(editorLimitChunks.length > 1);
+assert.equal(reconstructStoryFromChunks(editorLimitChunks), editorLimitStory);
+assert.equal(editorLimitChunks[0].sourceStart, 0);
+assert.equal(editorLimitChunks.at(-1)?.sourceEnd, editorLimitStory.length);
+assert.ok(editorLimitChunks.every((chunk) => chunk.sourceText.length <= 24000));
+
 console.log('Lossless story chunking tests passed.');

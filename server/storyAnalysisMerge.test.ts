@@ -112,4 +112,34 @@ assert.throws(
   /duplicate permanent character code/,
 );
 
+const sameNameDifferentIds = mergeStoryAnalysisChunks([
+  chunk(0, {
+    extractedCharacters: [{
+      permanentCharacterCode: 'CHAR-ONE',
+      name: 'Same Name',
+      role: 'Lead',
+      voiceProfileName: 'Voice One',
+      facialFeatures: 'Oval face',
+    }],
+  }),
+  chunk(1, {
+    extractedCharacters: [{
+      permanentCharacterCode: 'CHAR-TWO',
+      name: 'Same Name',
+      role: 'Supporting',
+      voiceProfileName: 'Voice Two',
+      facialFeatures: 'Round face',
+    }],
+  }),
+]);
+assert.equal(sameNameDifferentIds.extractedCharacters.length, 2);
+assert.deepEqual(
+  sameNameDifferentIds.extractedCharacters.map((character) => character.permanentCharacterCode),
+  ['CHAR-ONE', 'CHAR-TWO'],
+);
+assert.deepEqual(
+  sameNameDifferentIds.extractedCharacters.map((character) => character.facialFeatures),
+  ['Oval face', 'Round face'],
+);
+
 console.log('Story analysis merge tests passed (ordering, de-duplication, locked identity precedence, and validation).');

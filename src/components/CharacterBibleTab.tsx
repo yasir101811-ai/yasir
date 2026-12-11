@@ -1185,6 +1185,26 @@ const IdentityDetailEditor: React.FC<{
               />
             </label>
           </div>
+          {(character.additionalRefAssetIds || []).length > 0 && (
+            <div className="grid grid-cols-3 gap-2 max-w-36">
+              {(character.additionalRefAssetIds || []).map((assetId, index) => (
+                <div key={assetId} className="space-y-1">
+                  <div className="aspect-square rounded-md overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800">
+                    {previews[assetId] ? (
+                      <img
+                        src={previews[assetId]}
+                        alt={`${character.name} reference angle ${index + 1}`}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="h-full flex items-center justify-center text-[9px] text-slate-500">Loading</div>
+                    )}
+                  </div>
+                  <div className="text-[9px] text-center text-slate-500">Angle {index + 1}</div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="flex-1 w-full space-y-4">

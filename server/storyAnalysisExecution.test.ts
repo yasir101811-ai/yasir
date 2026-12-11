@@ -131,6 +131,22 @@ assert.throws(
   /every chunk succeeded/,
 );
 
+const outOfOrderCommit = structuredClone(initial);
+outOfOrderCommit.attempts[1].state = 'committed';
+outOfOrderCommit.status = 'running';
+assert.throws(
+  () => commitNextStoryChunk(outOfOrderCommit, 0),
+  /succeeded source prefix/,
+);
+const outOfOrderFailure = structuredClone(initial);
+outOfOrderFailure.attempts[1].state = 'failed';
+outOfOrderFailure.attempts[1].error = 'provider error';
+outOfOrderFailure.status = 'failed';
+assert.throws(
+  () => recoverStoryAnalysisExecution(outOfOrderFailure, false),
+  /succeeded source prefix/,
+);
+
 const contradictoryFailedState = structuredClone(failed);
 contradictoryFailedState.attempts[2].state = 'committed';
 assert.throws(

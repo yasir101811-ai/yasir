@@ -191,7 +191,17 @@ export const DashboardAndDramasView: React.FC<Props> = ({
         (parsed.characters !== undefined && !Array.isArray(parsed.characters)) ||
         (parsed.episodes !== undefined && !Array.isArray(parsed.episodes)) ||
         (parsed.characters?.length ?? 0) > 150 ||
-        (parsed.episodes?.length ?? 0) > 200
+        (parsed.episodes?.length ?? 0) > 200 ||
+        (parsed.characters || []).some((character) =>
+          !character || typeof character !== 'object' ||
+          (character.name !== undefined && typeof character.name !== 'string') ||
+          (character.role !== undefined && typeof character.role !== 'string') ||
+          (character.voiceProfileName !== undefined && typeof character.voiceProfileName !== 'string')
+        ) ||
+        (parsed.episodes || []).some((episode) =>
+          !episode || typeof episode !== 'object' ||
+          (episode.title !== undefined && typeof episode.title !== 'string')
+        )
       ) {
         throw new Error('Invalid or oversized JSON backup. Check the project, character, and episode data.');
       }

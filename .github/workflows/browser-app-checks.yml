@@ -37,6 +37,8 @@ jobs:
         run: npm run test:story-analysis-plan
       - name: Test long-story execution and crash recovery
         run: npm run test:story-analysis-execution
+      - name: Test ordered long-story chunk worker
+        run: npm run test:story-analysis-worker
       - name: Test persisted long-story job validation
         run: npm run test:job-story-persistence
       - name: Test quota reservation ledger

@@ -91,7 +91,40 @@ try {
   assert.equal(policy.getUserUsage(attemptsUid).committed, 3);
   assert.equal(policy.getUserUsage(attemptsUid).reserved, 0);
 
-  console.log('Free Mode model allowlist, persisted atomic quota batch, and restart reconciliation tests passed.');
+  // Connect the deterministic long-story plan IDs to the real persisted quota batch.
+  const { createStoryAnalysisPlan } = await import('./storyAnalysisPlan.ts');
+  const longStory = 'ابتدائی منظر۔\\n\\n' + 'Story continuity detail. '.repeat(1200) + '\\n\\nاختتام۔';
+  const longPlan = createStoryAnalysisPlan('job_quota_story_01', longStory, {
+    maxChunkChars: 5000,
+    contextChars: 100,
+    maxChunks: 16,
+  });
+  assert.ok(longPlan.chunks.length > 1);
+  const storyUid = 'quota-long-story-integration-user';
+  const storyQuota = policy.reserveUserQuotaBatch(storyUid, longPlan.reservationIds);
+  assert.equal(storyQuota.reserved, longPlan.chunks.length);
+  assert.equal(storyQuota.used, longPlan.chunks.length);
+
+  // Simulate a provider call that may have reached the provider: charge that
+  // committed slot, and release every later unstarted chunk on terminal failure.
+  policy.commitUserQuota(storyUid, longPlan.reservationIds[0]);
+  policy.reconcileQuotaForPersistedJobs([{
+    ownerId: storyUid,
+    quotaReservationId: longPlan.reservationIds[1],
+    status: 'failed',
+    providerCalls: longPlan.reservationIds.map((reservationId, index) => ({
+      reservationId,
+      state: index === 0 ? 'committed' : 'reserved',
+    })),
+  }]);
+  assert.equal(policy.getUserQuotaReservationState(storyUid, longPlan.reservationIds[0]), 'committed');
+  assert.ok(longPlan.reservationIds.slice(1).every((id) =>
+    policy.getUserQuotaReservationState(storyUid, id) === 'released'
+  ));
+  assert.equal(policy.getUserUsage(storyUid).committed, 1);
+  assert.equal(policy.getUserUsage(storyUid).reserved, 0);
+
+  console.log('Free Mode model allowlist, persisted atomic quota batch, and restart reconciliation tests passed (including long-story plan-to-batch quota recovery).');
 } finally {
   process.chdir(originalCwd);
   fs.rmSync(tempDir, { recursive: true, force: true });

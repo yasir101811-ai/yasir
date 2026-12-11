@@ -220,18 +220,23 @@ export function recoverStoryAnalysisExecution(
   parentIsActive: boolean,
 ): StoryAnalysisExecution {
   assertExecution(execution);
-  let uncertain = execution.status === 'interrupted'
-    && execution.attempts.some((attempt) => attempt.state === 'failed' && attempt.error?.includes('uncertain'));
+  const hasUncertainOutcome = execution.status === 'interrupted'
+    || execution.attempts.some((attempt) => attempt.state === 'committed'
+      || (attempt.state === 'failed' && attempt.error?.includes('uncertain')));
+  // Once a provider outcome is uncertain, or the execution is already terminal,
+  // later chunks must never remain held for an automatic continuation.
+  const releaseUnstarted = !parentIsActive || hasUncertainOutcome
+    || execution.status === 'failed' || execution.status === 'abandoned';
   const attempts = execution.attempts.map((attempt) => {
     if (attempt.state === 'committed') {
-      uncertain = true;
       return { ...attempt, state: 'failed' as const, error: 'Interrupted after commit; provider outcome is uncertain. Manual review required.' };
     }
-    if (attempt.state === 'reserved' && !parentIsActive) {
+    if (attempt.state === 'reserved' && releaseUnstarted) {
       return { ...attempt, state: 'released' as const };
     }
     return attempt;
   });
+  const uncertain = hasUncertainOutcome;
   const status = execution.status === 'abandoned' ? 'abandoned'
     : uncertain ? 'interrupted'
       : attempts.some((attempt) => attempt.state === 'failed') ? 'failed'

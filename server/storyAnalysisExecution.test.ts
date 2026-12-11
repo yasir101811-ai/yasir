@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import { createStoryAnalysisPlan } from './storyAnalysisPlan.ts';
+import {
+  commitNextStoryChunk,
+  createStoryAnalysisExecution,
+  recoverStoryAnalysisExecution,
+  settleStoryChunk,
+} from './storyAnalysisExecution.ts';
+
+const source = 'کہانی کا آغاز۔\n\n' + 'Story detail. '.repeat(2400) + '\n\nاختتام۔';
+const plan = createStoryAnalysisPlan('job_exec_01', source, {
+  maxChunkChars: 10000,
+  contextChars: 200,
+});
+assert.ok(plan.chunks.length > 1);
+const initial = createStoryAnalysisExecution(plan);
+assert.equal(initial.status, 'ready');
+assert.ok(initial.attempts.every((item) => item.state === 'reserved'));
+
+assert.throws(() => commitNextStoryChunk(initial, 1), /source order/);
+let running = commitNextStoryChunk(initial, 0);
+assert.equal(running.attempts[0].state, 'committed');
+assert.throws(() => commitNextStoryChunk(running, 0), /reserved/);
+running = settleStoryChunk(running, 0, { state: 'succeeded', result: { events: [] } });
+assert.equal(running.status, 'ready');
+assert.deepEqual(running.attempts[0].result, { events: [] });
+
+const failed = settleStoryChunk(
+  commitNextStoryChunk(running, 1),
+  1,
+  { state: 'failed', error: 'provider unavailable' },
+);
+assert.equal(failed.status, 'failed');
+assert.throws(() => commitNextStoryChunk(failed, 2), /not accepting/);
+
+let complete = createStoryAnalysisExecution(plan);
+for (let index = 0; index < plan.chunks.length; index += 1) {
+  complete = commitNextStoryChunk(complete, index);
+  complete = settleStoryChunk(complete, index, { state: 'succeeded', result: { index } });
+}
+assert.equal(complete.status, 'completed');
+
+const interrupted = recoverStoryAnalysisExecution(
+  commitNextStoryChunk(createStoryAnalysisExecution(plan), 0),
+  true,
+);
+assert.equal(interrupted.status, 'interrupted');
+assert.equal(interrupted.attempts[0].state, 'failed');
+assert.match(interrupted.attempts[0].error || '', /uncertain/);
+assert.ok(interrupted.attempts.slice(1).every((item) => item.state === 'reserved'));
+
+const abandoned = recoverStoryAnalysisExecution(createStoryAnalysisExecution(plan), false);
+assert.equal(abandoned.status, 'failed');
+assert.ok(abandoned.attempts.every((item) => item.state === 'released'));
+
+assert.throws(
+  () => settleStoryChunk(initial, 0, { state: 'succeeded', result: [] as unknown as Record<string, unknown> }),
+  /structured chunk result/,
+);
+
+console.log('Long-story execution state-machine tests passed (ordering, failure stop, success, and crash recovery).');

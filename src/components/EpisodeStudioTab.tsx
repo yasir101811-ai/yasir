@@ -374,10 +374,33 @@ export const EpisodeStudioTab: React.FC<Props> = ({
     characters.map((character) => [character.permanentCharacterCode.trim().toUpperCase(), character])
   );
   const sceneWarnings = scenes.map((sc) => {
-    const missing = (sc.characterCodes || []).filter(
-      (code) => !characterByCode.has(code.trim().toUpperCase())
-    );
-    return missing.length > 0 ? `Unregistered character code(s): ${missing.join(', ')}` : null;
+    const warnings = new Set(sc.continuityWarnings || []);
+    for (const rawCode of sc.characterCodes || []) {
+      const code = rawCode.trim().toUpperCase();
+      const binding = sc.characterReferenceBindings?.find(
+        (item) => item.permanentCharacterCode.trim().toUpperCase() === code
+      );
+      const character = characterByCode.get(code);
+      if (!binding && !character) {
+        warnings.add(`Unregistered character code: ${rawCode}`);
+        continue;
+      }
+      // Prefer the persisted scene snapshot. Only fall back to the live roster
+      // for older/manual scenes that do not yet have an identity binding.
+      const identityLocked = binding ? binding.identityLocked : character?.continuityLocked;
+      const referenceAssetId = binding ? binding.referenceAssetId : character?.referenceAssetId;
+      const referenceAssetHash = binding ? binding.referenceAssetHash : character?.referenceAssetHash;
+      const additionalIds = binding ? binding.additionalRefAssetIds : character?.additionalRefAssetIds || [];
+      const additionalHashes = binding ? binding.additionalRefAssetHashes : character?.additionalRefAssetHashes || {};
+      const displayName = binding?.characterName || character?.name || rawCode;
+      if (!identityLocked) warnings.add(`Character "${displayName}" (${rawCode}) is not continuity-locked.`);
+      if (!referenceAssetId) warnings.add(`Character "${displayName}" has no primary reference photo.`);
+      else if (!referenceAssetHash) warnings.add(`Character "${displayName}" primary reference photo has no saved SHA-256 integrity check.`);
+      for (const assetId of additionalIds || []) {
+        if (!additionalHashes?.[assetId]) warnings.add(`Additional reference photo "${assetId}" for "${displayName}" has no saved SHA-256 integrity check.`);
+      }
+    }
+    return warnings.size > 0 ? [...warnings].join(' ') : null;
   });
 
   // Episode Selector Strip shared across episode tabs

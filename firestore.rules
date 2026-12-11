@@ -317,6 +317,7 @@ service cloud.firestore {
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
+          && incoming().permanentCharacterCode == existing().permanentCharacterCode
           && (
             !existing().continuityLocked
             || (
@@ -335,7 +336,7 @@ service cloud.firestore {
             )
           )
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'permanentCharacterCode', 'name', 'role', 'ageRange', 'appearanceNotes',
+            'name', 'role', 'ageRange', 'appearanceNotes',
             'facialFeatures', 'hairstyle', 'hairColour', 'bodyBuild', 'identifyingTraits',
             'wardrobeContinuity', 'speakingStyle', 'relationships', 'characterDevelopment',
             'voiceProfileName', 'voiceTone', 'voiceDeliveryStyle', 'voiceProviderRef', 'voiceConsentVerified',
@@ -343,6 +344,24 @@ service cloud.firestore {
             'continuityLocked', 'rightsAuthorized', 'updatedAt'
           ]);
         allow delete: if isProjectOwner(projectId) && isValidId(characterId) && !existing().continuityLocked;
+      }
+
+      // Permanent character IDs are reserved once and never recycled.
+      match /characterCodes/{codeId} {
+        allow get: if isProjectOwner(projectId) && isValidId(codeId);
+        allow list: if false;
+        allow create: if isProjectOwner(projectId)
+          && isValidId(codeId)
+          && incoming().keys().hasAll(['ownerId', 'projectId', 'permanentCharacterCode', 'characterId', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'projectId', 'permanentCharacterCode', 'characterId', 'createdAt'])
+          && incoming().ownerId == request.auth.uid
+          && incoming().projectId == projectId
+          && incoming().permanentCharacterCode == codeId
+          && incoming().characterId is string
+          && incoming().characterId.size() >= 1
+          && incoming().characterId.size() <= 128
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
       }
 
       match /episodes/{episodeId} {

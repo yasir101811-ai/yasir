@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { getProviderMatrix } from './providers/providerRegistry.ts';
+import { commitQuota, getQuotaSnapshot, releaseQuota, reserveQuota, type UserUsageLedger } from './quotaLedger.ts';
 
 export const FREE_TIER_MODELS = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'local-llm'] as const;
 export type FreeTierModel = (typeof FREE_TIER_MODELS)[number];
@@ -123,10 +124,7 @@ const DATA_DIR = path.resolve(process.cwd(), 'data');
 const USAGE_FILE = path.join(DATA_DIR, 'usage.json');
 
 interface UsageRecord {
-  [uid: string]: {
-    date: string;
-    count: number;
-  };
+  [uid: string]: UserUsageLedger;
 }
 
 function ensureDataDir(): void {
@@ -158,35 +156,47 @@ function writeUsage(usage: UsageRecord): void {
   fs.renameSync(tmp, USAGE_FILE);
 }
 
-export function getUserUsage(uid: string): { date: string; used: number; limit: number; remaining: number } {
+export function getUserUsage(uid: string): {
+  date: string;
+  used: number;
+  committed: number;
+  reserved: number;
+  limit: number;
+  remaining: number;
+} {
   const today = todayKey();
-  const usage = readUsage();
-  const entry = usage[uid];
-  const used = entry && entry.date === today ? entry.count : 0;
-  return {
-    date: today,
-    used,
-    limit: FREE_MODE_DAILY_LIMIT,
-    remaining: Math.max(0, FREE_MODE_DAILY_LIMIT - used),
-  };
+  return getQuotaSnapshot(readUsage()[uid], today, FREE_MODE_DAILY_LIMIT);
 }
 
-export function consumeUserQuota(uid: string): { date: string; used: number; limit: number; remaining: number } {
+export function reserveUserQuota(
+  uid: string,
+  reservationId: string
+): ReturnType<typeof getUserUsage> {
   const today = todayKey();
   const usage = readUsage();
-  const current = usage[uid] && usage[uid].date === today ? usage[uid].count : 0;
-  if (current >= FREE_MODE_DAILY_LIMIT) {
-    throw new Error(
-      `Daily Free Mode limit reached (${FREE_MODE_DAILY_LIMIT} free AI requests per day). Edit scripts manually or try again after UTC midnight.`
-    );
-  }
-  const nextCount = current + 1;
-  usage[uid] = { date: today, count: nextCount };
+  usage[uid] = reserveQuota(usage[uid], today, reservationId, FREE_MODE_DAILY_LIMIT);
   writeUsage(usage);
-  return {
-    date: today,
-    used: nextCount,
-    limit: FREE_MODE_DAILY_LIMIT,
-    remaining: Math.max(0, FREE_MODE_DAILY_LIMIT - nextCount),
-  };
+  return getQuotaSnapshot(usage[uid], today, FREE_MODE_DAILY_LIMIT);
+}
+
+export function commitUserQuota(uid: string, reservationId: string): ReturnType<typeof getUserUsage> {
+  const usage = readUsage();
+  const entry = usage[uid];
+  const reservationDate = Object.entries(entry?.days || {}).find(
+    ([, day]) => day.reservations?.[reservationId] === 'reserved'
+  )?.[0] || entry?.date || todayKey();
+  usage[uid] = commitQuota(entry, reservationDate, reservationId);
+  writeUsage(usage);
+  return getQuotaSnapshot(usage[uid], todayKey(), FREE_MODE_DAILY_LIMIT);
+}
+
+export function releaseUserQuota(uid: string, reservationId: string): ReturnType<typeof getUserUsage> {
+  const usage = readUsage();
+  const entry = usage[uid];
+  const reservationDate = Object.entries(entry?.days || {}).find(
+    ([, day]) => day.reservations?.[reservationId] === 'reserved'
+  )?.[0] || entry?.date || todayKey();
+  usage[uid] = releaseQuota(entry, reservationDate, reservationId);
+  writeUsage(usage);
+  return getQuotaSnapshot(usage[uid], todayKey(), FREE_MODE_DAILY_LIMIT);
 }

@@ -63,7 +63,20 @@ validateStoryAnalysisExecution(restoredPartial);
 assert.deepEqual(restoredPartial.attempts[0].result, { events: [] }, 'completed chunk result survives JSON persistence');
 assert.equal(restoredPartial.attempts[1].state, 'reserved', 'only the next ordered chunk remains reserved');
 
-const failed = settleStoryChunk(
+
+// Restart with a successfully saved prefix and untouched reservations is safe:
+// retain the prefix and resume only the next ordered chunk.
+const recoveredActivePrefix = recoverStoryAnalysisExecution(restoredPartial, true);
+assert.equal(recoveredActivePrefix.status, 'ready');
+assert.equal(recoveredActivePrefix.attempts[0].state, 'succeeded');
+assert.ok(recoveredActivePrefix.attempts.slice(1).every((item) => item.state === 'reserved'));
+validateStoryAnalysisExecution(JSON.parse(JSON.stringify(recoveredActivePrefix)));
+// If the parent is no longer active, preserve saved work but release the tail.
+const recoveredInactivePrefix = recoverStoryAnalysisExecution(restoredPartial, false);
+assert.equal(recoveredInactivePrefix.status, 'abandoned');
+assert.equal(recoveredInactivePrefix.attempts[0].state, 'succeeded');
+assert.ok(recoveredInactivePrefix.attempts.slice(1).every((item) => item.state === 'released'));
+\nconst failed = settleStoryChunk(
   commitNextStoryChunk(running, 1),
   1,
   { state: 'failed', error: 'provider unavailable' },

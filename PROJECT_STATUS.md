@@ -116,3 +116,5 @@ The earlier sections above contain historical snapshots. The following is the cu
 - The extractor regression suite currently covers TXT and DOCX. PDF extraction still needs dedicated fixtures for reading order, page boundaries, empty/scanned pages, and Urdu text; OCR remains unavailable.
 
 - Added a generated two-page PDF regression fixture: one page with a text layer and one empty/scanned-like page. Tests assert page count, extracted text, explicit no-OCR warning, and rejection of image-only PDFs. These PDF tests are awaiting CI verification; they do not provide OCR.
+
+- PDF extraction now emits an explicit warning that reconstructed spacing and reading order may differ from the original page layout; the regression fixture asserts this warning alongside the empty/scanned-page warning.

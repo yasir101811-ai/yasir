@@ -37,7 +37,7 @@ function result(chunkIndex: number): StoryAnalysisChunkResult {
 
 async function successRunsSequentiallyAndPersistsBeforeNextChunk(): Promise<void> {
   const source = 'First story passage.\n\nSecond story passage.';
-  const plan = createStoryAnalysisPlan('worker_success', source, { maxChunkChars: 25, overlapChars: 0 });
+  const plan = createStoryAnalysisPlan('worker_success', source, { maxChunkChars: 25, contextChars: 0 });
   assert.equal(plan.chunks.length, 2);
   const initial = createStoryAnalysisExecution(plan);
   let execution = initial;
@@ -77,7 +77,7 @@ async function successRunsSequentiallyAndPersistsBeforeNextChunk(): Promise<void
 
 async function failureReleasesAllLaterReservations(): Promise<void> {
   const source = 'First story passage.\n\nSecond story passage.';
-  const plan = createStoryAnalysisPlan('worker_failure', source, { maxChunkChars: 25, overlapChars: 0 });
+  const plan = createStoryAnalysisPlan('worker_failure', source, { maxChunkChars: 25, contextChars: 0 });
   assert.equal(plan.chunks.length, 2);
   const initial = createStoryAnalysisExecution(plan);
   let saved = initial;

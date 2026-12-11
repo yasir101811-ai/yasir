@@ -196,11 +196,28 @@ export const DashboardAndDramasView: React.FC<Props> = ({
           !character || typeof character !== 'object' ||
           (character.name !== undefined && typeof character.name !== 'string') ||
           (character.role !== undefined && typeof character.role !== 'string') ||
-          (character.voiceProfileName !== undefined && typeof character.voiceProfileName !== 'string')
+          (character.voiceProfileName !== undefined && typeof character.voiceProfileName !== 'string') ||
+          (character.referenceAssetId !== undefined && typeof character.referenceAssetId !== 'string') ||
+          (character.referenceAssetHash !== undefined && typeof character.referenceAssetHash !== 'string') ||
+          (character.additionalRefAssetIds !== undefined &&
+            (!Array.isArray(character.additionalRefAssetIds) ||
+              character.additionalRefAssetIds.length > 6 ||
+              character.additionalRefAssetIds.some((id) => typeof id !== 'string' || !id.trim()))) ||
+          (character.additionalRefAssetHashes !== undefined &&
+            (!character.additionalRefAssetHashes ||
+              typeof character.additionalRefAssetHashes !== 'object' ||
+              Array.isArray(character.additionalRefAssetHashes) ||
+              Object.values(character.additionalRefAssetHashes).some(
+                (hash) => typeof hash !== 'string' || !/^[a-f0-9]{64}$/i.test(hash)
+              )))
         ) ||
         (parsed.episodes || []).some((episode) =>
           !episode || typeof episode !== 'object' ||
-          (episode.title !== undefined && typeof episode.title !== 'string')
+          (episode.title !== undefined && typeof episode.title !== 'string') ||
+          (episode.episodeNumber !== undefined &&
+            (!Number.isInteger(episode.episodeNumber) || episode.episodeNumber < 1)) ||
+          (episode.scenes !== undefined &&
+            (!Array.isArray(episode.scenes) || episode.scenes.length > 500))
         )
       ) {
         throw new Error('Invalid or oversized JSON backup. Check the project, character, and episode data.');

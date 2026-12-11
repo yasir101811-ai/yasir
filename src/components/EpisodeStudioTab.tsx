@@ -22,7 +22,7 @@ import type {
   JobType,
   SceneShot,
 } from '../types/studio';
-import { uploadManualAsset } from '../lib/api';
+import { fetchAssetBlobUrl, uploadManualAsset } from '../lib/api';
 import {
   createEpisode,
   registerProjectAsset,
@@ -87,6 +87,8 @@ export const EpisodeStudioTab: React.FC<Props> = ({
   const [savingEp, setSavingEp] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
   const [copiedSceneIdx, setCopiedSceneIdx] = useState<number | null>(null);
+  const [characterReferencePreviews, setCharacterReferencePreviews] = useState<Record<string, string>>({});
+  const [characterReferenceErrors, setCharacterReferenceErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     setPrefEpCount(project.preferredEpisodeCount || 3);
@@ -107,6 +109,43 @@ export const EpisodeStudioTab: React.FC<Props> = ({
       );
     }
   }, [activeEpisode]);
+
+  // Load the exact registered character reference images used by the scene roster.
+  useEffect(() => {
+    let cancelled = false;
+    const loadSceneReferences = async () => {
+      const usedCodes = new Set(scenes.flatMap((scene) => scene.characterCodes || []).map((code) => code.trim().toUpperCase()));
+      for (const character of characters) {
+        if (!usedCodes.has(character.permanentCharacterCode.trim().toUpperCase())) continue;
+        const assetId = character.referenceAssetId;
+        if (!assetId || characterReferencePreviews[assetId] || characterReferenceErrors[assetId]) continue;
+        try {
+          const url = await fetchAssetBlobUrl(project.id, assetId, character.referenceAssetHash);
+          if (!cancelled) {
+            setCharacterReferencePreviews((previous) => ({ ...previous, [assetId]: url }));
+            setCharacterReferenceErrors((previous) => {
+              const next = { ...previous };
+              delete next[assetId];
+              return next;
+            });
+          } else {
+            URL.revokeObjectURL(url);
+          }
+        } catch (error) {
+          if (!cancelled) {
+            setCharacterReferenceErrors((previous) => ({
+              ...previous,
+              [assetId]: error instanceof Error ? error.message : 'Reference image could not be verified or loaded.',
+            }));
+          }
+        }
+      }
+    };
+    void loadSceneReferences();
+    return () => {
+      cancelled = true;
+    };
+  }, [characters, scenes, project.id, characterReferencePreviews, characterReferenceErrors]);
 
   const handleCreateEpisode = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -981,6 +1020,18 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                                 <div className="font-mono text-slate-500 dark:text-slate-400">
                                   {code} · {character?.continuityLocked || binding?.identityLocked ? 'Identity locked' : 'Not locked'}
                                 </div>
+                                {character?.referenceAssetId && characterReferencePreviews[character.referenceAssetId] && (
+                                  <img
+                                    src={characterReferencePreviews[character.referenceAssetId]}
+                                    alt={`Approved reference for ${character.name}`}
+                                    className="mt-2 h-24 w-24 rounded-md border border-slate-200 dark:border-slate-700 object-cover"
+                                  />
+                                )}
+                                {character?.referenceAssetId && characterReferenceErrors[character.referenceAssetId] && (
+                                  <div className="mt-1 text-amber-700 dark:text-amber-400">
+                                    Image verification failed: {characterReferenceErrors[character.referenceAssetId]}
+                                  </div>
+                                )}
                                 {character?.referenceImageName || character?.referenceAssetId || binding?.referenceAssetId ? (
                                   <div className="mt-1 text-emerald-700 dark:text-emerald-400">
                                     Reference: {character?.referenceImageName || character?.referenceAssetId || binding?.referenceAssetId}

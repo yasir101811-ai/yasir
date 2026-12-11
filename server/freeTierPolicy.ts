@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { readJsonFile, writeJsonFileAtomic } from './atomicJsonFile.ts';
 import { getProviderMatrix } from './providers/providerRegistry.ts';
-import { commitQuota, getQuotaSnapshot, releaseQuota, reserveQuota, type UserUsageLedger } from './quotaLedger.ts';
+import { commitQuota, getQuotaSnapshot, reconcileQuotaReservations, releaseQuota, reserveQuota, type UserUsageLedger } from './quotaLedger.ts';
 
 export const FREE_TIER_MODELS = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'local-llm'] as const;
 export type FreeTierModel = (typeof FREE_TIER_MODELS)[number];
@@ -211,4 +211,26 @@ export function releaseUserQuota(uid: string, reservationId: string): ReturnType
   usage[uid] = releaseQuota(entry, reservationDate, reservationId);
   writeUsage(usage);
   return getQuotaSnapshot(usage[uid], todayKey(), FREE_MODE_DAILY_LIMIT);
+}
+
+export function reconcileQuotaForPersistedJobs(
+  jobs: Array<{ ownerId: string; quotaReservationId?: string; status: string }>
+): void {
+  const usage = readUsage();
+  const statusesByOwner: Record<string, Record<string, string>> = {};
+  for (const job of jobs) {
+    if (!job.quotaReservationId) continue;
+    statusesByOwner[job.ownerId] ||= {};
+    statusesByOwner[job.ownerId][job.quotaReservationId] = job.status;
+  }
+
+  let changed = false;
+  for (const [uid, entry] of Object.entries(usage)) {
+    const reconciled = reconcileQuotaReservations(entry, statusesByOwner[uid] || {});
+    if (JSON.stringify(reconciled) !== JSON.stringify(entry)) {
+      usage[uid] = reconciled || entry;
+      changed = true;
+    }
+  }
+  if (changed) writeUsage(usage);
 }

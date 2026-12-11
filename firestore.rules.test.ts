@@ -33,6 +33,22 @@ const validProject = (ownerId: string, projectId = 'project_1') => ({
   updatedAt: serverTimestamp(),
 });
 
+async function seedUserProfile(uid: string) {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), `users/${uid}`), {
+      uid,
+      email: `${uid}@example.test`,
+      displayName: 'Creator',
+      role: 'creator',
+      dailyFreeAiCalls: 0,
+      dailyQuotaDate: '2026-12-11',
+      storageBytesUsed: 0,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+  });
+}
+
 async function seedProject(ownerId: string) {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), 'projects/project_1'), {
@@ -90,6 +106,7 @@ async function run() {
 
   try {
     await seedProject('owner_1');
+    await seedUserProfile('owner_1');
     await seedLockedCharacter('owner_1');
 
     const owner = testEnv.authenticatedContext('owner_1', {
@@ -108,6 +125,23 @@ async function run() {
     }).firestore();
 
     const anonymous = testEnv.unauthenticatedContext().firestore();
+
+    await assertSucceeds(updateDoc(doc(owner, 'users/owner_1'), {
+      displayName: 'Updated Creator',
+      updatedAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(doc(owner, 'users/owner_1'), {
+      dailyFreeAiCalls: 0,
+      updatedAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(doc(owner, 'users/owner_1'), {
+      dailyQuotaDate: '2099-01-01',
+      updatedAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(doc(owner, 'users/owner_1'), {
+      storageBytesUsed: 0,
+      updatedAt: serverTimestamp(),
+    }));
 
     await assertSucceeds(getDoc(doc(owner, 'projects/project_1')));
     await assertFails(getDoc(doc(otherVerifiedUser, 'projects/project_1')));
@@ -159,7 +193,7 @@ async function run() {
       validProject('owner_3', 'project_5'),
     ));
 
-    console.log('Firestore rules emulator tests passed (14 allow/deny assertions, including locked character identity invariants).');
+    console.log('Firestore rules emulator tests passed (18 allow/deny assertions, including locked character identity invariants).');
   } finally {
     await testEnv.cleanup();
   }

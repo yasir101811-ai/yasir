@@ -96,6 +96,52 @@ export function reserveQuota(
   return withDay(entry, date, day);
 }
 
+/**
+ * Atomically reserves every provider-call slot needed by a planned multi-call
+ * job. If any ID is invalid/released or the daily budget is insufficient, the
+ * original ledger is returned unchanged by throwing before any reservation is
+ * written. Callers must persist this returned ledger in one write.
+ */
+export function reserveQuotaBatch(
+  entry: UserUsageLedger | undefined,
+  date: string,
+  reservationIds: string[],
+  limit: number
+): UserUsageLedger {
+  if (reservationIds.length === 0) throw new Error('At least one quota reservation ID is required.');
+  if (reservationIds.some((id) => typeof id !== 'string' || !id.trim())) {
+    throw new Error('Every quota reservation ID must be a non-empty string.');
+  }
+  if (new Set(reservationIds).size !== reservationIds.length) {
+    throw new Error('Quota reservation IDs in a batch must be unique.');
+  }
+
+  const priorStates = new Map<string, QuotaReservationState | undefined>();
+  for (const id of reservationIds) {
+    const state = Object.values(entry?.days || {})
+      .map((day) => day.reservations?.[id])
+      .find((value) => value !== undefined);
+    if (state === 'released') {
+      throw new Error(`Quota reservation "${id}" was already released. A new reservation ID is required.`);
+    }
+    priorStates.set(id, state);
+  }
+
+  const newReservationCount = [...priorStates.values()].filter((state) => state === undefined).length;
+  const day = readDay(entry, date);
+  const snapshot = getQuotaSnapshot(withDay(entry, date, day), date, limit);
+  if (snapshot.used + newReservationCount > limit) {
+    throw new Error(
+      `Daily Free Mode limit reached (${limit} free AI requests per day). The complete multi-call batch was not reserved.`
+    );
+  }
+
+  for (const [id, state] of priorStates) {
+    if (state === undefined) day.reservations[id] = 'reserved';
+  }
+  return withDay(entry, date, day);
+}
+
 export function commitQuota(
   entry: UserUsageLedger | undefined,
   date: string,

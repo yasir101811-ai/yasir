@@ -23,13 +23,13 @@ Delivery target: **Chrome browser only** on desktop/laptop and mobile. No PWA in
 
 ## Latest CI evidence
 
-Latest successful workflow run before quota-ledger changes:
-- Run ID: `48763989273`
-- Tested commit: `345d1f3b1b7af307a2124546bad6ee6138a0fe6d`
+Latest successful code verification:
+- Run ID: `48765453991`
+- Tested commit: `3f3b68478dd488a181cdf24b4841560d61b51224`
 - Result: `success`
-- Completed: dependency installation, TypeScript, story-limit tests, Firestore emulator tests, and Vite production build.
+- Completed: dependency installation, TypeScript, story-limit tests, quota-ledger lifecycle tests, Firestore emulator tests, and Vite production build.
 
-This is CI verification of source/build/test steps only; it does not establish deployed browser behavior, provider entitlement, or durable production storage.
+A documentation-only quota accounting note was committed afterward. This CI verification does not establish deployed browser behavior, provider entitlement, or durable production storage.
 
 ## Release blockers still open
 

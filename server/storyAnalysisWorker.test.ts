@@ -46,13 +46,19 @@ async function successRunsSequentiallyAndPersistsBeforeNextChunk(): Promise<void
   const committed: string[] = [];
   const settled: string[] = [];
   const released: string[] = [];
+  const transitionOrder: string[] = [];
 
   const output = await executeStoryAnalysisChunks(plan, source, initial, [], {
     async persistExecution(next) {
       execution = next;
       persistedStates.push(next.attempts.map((item) => item.state).join(','));
+      transitionOrder.push(`persist:${next.attempts.map((item) => item.state).join(',')}`);
     },
-    async commitQuota(id) { committed.push(id); },
+    async commitQuota(id) {
+      assert.equal(execution.attempts[0].state, 'committed', 'commit intent must be durable before quota mutation');
+      transitionOrder.push(`quota:${id}`);
+      committed.push(id);
+    },
     async settleQuota(id, outcome) { settled.push(`${id}:${outcome}`); },
     async releaseQuota(id) { released.push(id); },
     async analyzeChunk(chunk) {
@@ -67,6 +73,7 @@ async function successRunsSequentiallyAndPersistsBeforeNextChunk(): Promise<void
 
   assert.deepEqual(calls, ['0', '1']);
   assert.deepEqual(committed, plan.reservationIds);
+  assert.ok(transitionOrder.indexOf(`persist:committed,reserved`) < transitionOrder.indexOf(`quota:${plan.reservationIds[0]}`), 'durable commit intent precedes quota commit');
   assert.deepEqual(settled, plan.reservationIds.map((id) => `${id}:succeeded`));
   assert.deepEqual(released, []);
   assert.equal(output.execution.status, 'completed');

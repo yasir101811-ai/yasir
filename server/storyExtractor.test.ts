@@ -44,7 +44,7 @@ const documentXml = [
   '<w:body>',
   '<w:p><w:r><w:t xml:space="preserve">  آغاز</w:t></w:r><w:r><w:tab/></w:r><w:r><w:t>درمیان</w:t></w:r><w:r><w:br/></w:r><w:r><w:t>اگلا &amp; متن  </w:t></w:r></w:p>',
   '<w:p></w:p>',
-  '<w:p><w:r><w:t>اردو پیراگراف  </w:t></w:r></w:p>',
+  '<w:p><w:r><w:t>اردو پیراگراف  &amp;#65;</w:t></w:r></w:p>',
   '</w:body>',
   '</w:document>',
 ].join('');
@@ -55,7 +55,7 @@ const docxResult = await extractStoryFromBuffer(
   'urdu-story.docx',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 );
-assert.equal(docxResult.extractedText, '  آغاز\tدرمیان\nاگلا & متن  \n\n\n\nاردو پیراگراف  ');
+assert.equal(docxResult.extractedText, '  آغاز\tدرمیان\nاگلا & متن  \n\n\n\nاردو پیراگراف  &#65;');
 assert.equal(docxResult.wordCount, 7);
 
 

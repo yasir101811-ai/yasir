@@ -25,12 +25,14 @@ function decodeXmlEntities(text: string): string {
         const codePoint = token.startsWith('#x')
           ? Number.parseInt(token.slice(2), 16)
           : Number.parseInt(token.slice(1), 10);
-        if (
-          !Number.isInteger(codePoint) ||
-          codePoint <= 0 ||
-          codePoint > 0x10ffff ||
-          (codePoint >= 0xd800 && codePoint <= 0xdfff)
-        ) {
+        const isValidXml10Character =
+          codePoint === 0x9 ||
+          codePoint === 0xa ||
+          codePoint === 0xd ||
+          (codePoint >= 0x20 && codePoint <= 0xd7ff) ||
+          (codePoint >= 0xe000 && codePoint <= 0xfffd) ||
+          (codePoint >= 0x10000 && codePoint <= 0x10ffff);
+        if (!Number.isInteger(codePoint) || !isValidXml10Character) {
           throw new Error('DOCX contains an invalid XML character reference.');
         }
         return String.fromCodePoint(codePoint);

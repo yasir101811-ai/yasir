@@ -122,21 +122,27 @@ export function mergeStoryAnalysisChunks(
     }
   }
 
-  const charactersByKey = new Map<string, StoryAnalysisCharacter>();
+  const mergedCharacters: StoryAnalysisCharacter[] = [];
   for (const character of [...lockedCharacters, ...ordered.flatMap((chunk) => chunk.extractedCharacters)]) {
-    const key = character.permanentCharacterCode.trim()
-      ? `code:${normalizedKey(character.permanentCharacterCode)}`
-      : `name:${normalizedKey(character.name)}`;
-    if (!key || key === 'name:') continue;
-    const existing = charactersByKey.get(key);
-    if (!existing || character.continuityLocked) {
-      charactersByKey.set(key, { ...character });
-    } else {
-      // Fill unknown fields only; never overwrite a previously established identity.
-      for (const [field, value] of Object.entries(character)) {
-        if ((existing as unknown as Record<string, unknown>)[field] === undefined && value !== undefined) {
-          (existing as unknown as Record<string, unknown>)[field] = value;
-        }
+    const codeKey = normalizedKey(character.permanentCharacterCode);
+    const nameKey = normalizedKey(character.name);
+    const existingIndex = mergedCharacters.findIndex((candidate) =>
+      (codeKey && normalizedKey(candidate.permanentCharacterCode) === codeKey)
+      || (nameKey && normalizedKey(candidate.name) === nameKey)
+    );
+    if (existingIndex === -1) {
+      mergedCharacters.push({ ...character });
+      continue;
+    }
+    const existing = mergedCharacters[existingIndex];
+    if (character.continuityLocked) {
+      mergedCharacters[existingIndex] = { ...character };
+      continue;
+    }
+    // Fill unknown fields only; never overwrite an established identity.
+    for (const [field, value] of Object.entries(character)) {
+      if ((existing as unknown as Record<string, unknown>)[field] === undefined && value !== undefined) {
+        (existing as unknown as Record<string, unknown>)[field] = value;
       }
     }
   }
@@ -153,6 +159,6 @@ export function mergeStoryAnalysisChunks(
       events,
     },
     locations: [...locationsByKey.values()],
-    extractedCharacters: [...charactersByKey.values()],
+    extractedCharacters: mergedCharacters,
   };
 }

@@ -63,5 +63,9 @@ jobs:
         run: npm run test:atomic-assets
       - name: Firestore security rules emulator tests
         run: npm run test:rules
+      - name: Test character reference binding and identity continuity
+        run: npm run test:character-reference-bindings
+      - name: Test character identity integrity before export
+        run: npm run test:character-export-integrity
       - name: Build browser application
         run: npm run build

@@ -167,6 +167,52 @@ try {
   assert.equal(quota.getUserUsage(cancelOwner).committed, 1);
   assert.equal(quota.getUserUsage(cancelOwner).reserved, 0);
 
+  // Concurrent duplicate submissions with the same idempotency key must
+  // return the original persisted job and must not reserve or call the provider twice.
+  const duplicateOwner = 'retry-integration-idempotency';
+  let duplicateStarted!: () => void;
+  let releaseDuplicate!: () => void;
+  const duplicateProviderStarted = new Promise<void>((resolve) => { duplicateStarted = resolve; });
+  const duplicateProviderGate = new Promise<void>((resolve) => { releaseDuplicate = resolve; });
+  let duplicateProviderCalls = 0;
+  globalThis.fetch = (async () => {
+    duplicateProviderCalls += 1;
+    duplicateStarted();
+    await duplicateProviderGate;
+    return new Response(JSON.stringify({
+      choices: [{ message: { content: JSON.stringify(analysis) } }],
+    }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }) as typeof fetch;
+
+  const duplicateInput = {
+    ownerId: duplicateOwner,
+    projectId: 'project-idempotency',
+    jobType: 'full_story_analysis' as const,
+    model: 'local-llm',
+    idempotencyKey: 'same-request-key-123',
+    payload,
+  };
+  const originalSubmission = await jobs.enqueueJob(duplicateInput);
+  await duplicateProviderStarted;
+  const duplicateSubmission = await jobs.enqueueJob(duplicateInput);
+  assert.equal(originalSubmission.deduplicated, false);
+  assert.equal(duplicateSubmission.deduplicated, true);
+  assert.equal(duplicateSubmission.job.id, originalSubmission.job.id);
+  assert.equal(quota.getUserUsage(duplicateOwner).used, 1);
+  assert.equal(quota.getUserUsage(duplicateOwner).reserved, 0);
+  assert.equal(duplicateProviderCalls, 1);
+  releaseDuplicate();
+  const deduplicatedCompleted = await waitForTerminalJob(
+    jobs.getUserJob, duplicateOwner, originalSubmission.job.id
+  );
+  assert.equal(deduplicatedCompleted.status, 'completed');
+  assert.equal(deduplicatedCompleted.attempts, 1);
+  assert.equal(duplicateProviderCalls, 1);
+  assert.equal(quota.getUserUsage(duplicateOwner).committed, 1);
+
   console.log('Job retry integration tests passed (retry quota, exhausted quota, and cancellation settlement).');
 } finally {
   globalThis.fetch = originalFetch;

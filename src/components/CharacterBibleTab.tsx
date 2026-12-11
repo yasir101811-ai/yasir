@@ -666,6 +666,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
             <IdentityDetailEditor
               character={activeChar}
               previews={previews}
+              previewErrors={previewErrors}
               onToggleLock={() => void handleToggleLock(activeChar)}
               onUploadImage={(file, extra) => void handleUploadCharacterImage(activeChar, file, extra)}
               onSaveFields={async (patch) => {
@@ -1151,10 +1152,11 @@ export const CharacterBibleTab: React.FC<Props> = ({
 const IdentityDetailEditor: React.FC<{
   character: CharacterProfile;
   previews: Record<string, string>;
+  previewErrors: Record<string, string>;
   onToggleLock: () => void;
   onUploadImage: (file: File, extraAngle: boolean) => void;
   onSaveFields: (patch: Partial<CharacterProfile>) => Promise<void>;
-}> = ({ character, previews, onToggleLock, onUploadImage, onSaveFields }) => {
+}> = ({ character, previews, previewErrors, onToggleLock, onUploadImage, onSaveFields }) => {
   const [face, setFace] = useState(character.facialFeatures || '');
   const [hair, setHair] = useState(character.hairstyle || '');
   const [hairColor, setHairColor] = useState(character.hairColour || '');

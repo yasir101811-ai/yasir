@@ -93,3 +93,18 @@ jobs:
         run: npm run build
       - name: Build deployment container image
         run: docker build --tag dastaan-studio:ci .
+      - name: Smoke-test deployment container health endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          container_id=$(docker run --detach --publish 3000:3000 dastaan-studio:ci)
+          cleanup() { docker logs "$container_id" || true; docker rm --force "$container_id" >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:3000/api/health; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo 'Container health endpoint did not become ready.'
+          exit 1

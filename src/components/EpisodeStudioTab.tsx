@@ -983,7 +983,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                                 </div>
                                 {character?.referenceImageName || character?.referenceAssetId || binding?.referenceAssetId ? (
                                   <div className="mt-1 text-emerald-700 dark:text-emerald-400">
-                                    Reference: {character.referenceImageName || character.referenceAssetId || binding?.referenceAssetId}
+                                    Reference: {character?.referenceImageName || character?.referenceAssetId || binding?.referenceAssetId}
                                   </div>
                                 ) : (
                                   <div className="mt-1 text-amber-700 dark:text-amber-400">

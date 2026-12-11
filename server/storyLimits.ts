@@ -7,17 +7,35 @@ export interface StoryLimitPayload {
 }
 
 /**
- * Returns a user-facing error for automatic jobs that cannot safely process
- * the entire source. Manual jobs are not restricted by this guard.
+ * Measures the source text actually sent to the model. Episode planning sends
+ * both the Story Bible and the selected source story, so both must fit the
+ * same safety budget. Full analysis sends only the selected source story.
+ */
+export function getAutomaticStoryTextLength(
+  jobType: string,
+  payload: StoryLimitPayload
+): number {
+  if (jobType !== 'full_story_analysis' && jobType !== 'episode_plan') return 0;
+
+  const storyText = payload.originalStory || payload.storyBible || payload.logline || '';
+  if (jobType === 'episode_plan') {
+    return payload.storyBible
+      ? payload.storyBible.length + storyText.length
+      : storyText.length;
+  }
+  return storyText.length;
+}
+
+/**
+ * Rejects automatic jobs whose complete source text exceeds the safe budget.
+ * It never truncates or silently discards any part of the submitted story.
  */
 export function getAutomaticStoryLimitError(
   jobType: string,
   payload: StoryLimitPayload
 ): string | null {
-  if (jobType !== 'full_story_analysis' && jobType !== 'episode_plan') return null;
+  const totalChars = getAutomaticStoryTextLength(jobType, payload);
+  if (totalChars <= MAX_AUTOMATED_STORY_CHARS) return null;
 
-  const storyText = payload.originalStory || payload.storyBible || payload.logline || '';
-  if (storyText.length <= MAX_AUTOMATED_STORY_CHARS) return null;
-
-  return `Automatic story analysis currently supports at most ${MAX_AUTOMATED_STORY_CHARS.toLocaleString()} characters. This request was not queued. The app will not silently analyze only part of your story; complete long-story chunk processing is not implemented yet. Use the manual workflow until this limit is removed.`;
+  return `Automatic story processing currently supports at most ${MAX_AUTOMATED_STORY_CHARS.toLocaleString()} combined source characters for this operation. This request contains ${totalChars.toLocaleString()} characters and was not queued. The app will not silently analyze only part of your story; use the manual workflow until safe long-story processing is available.`;
 }

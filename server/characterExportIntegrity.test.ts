@@ -50,3 +50,20 @@ assert.throws(
   () => validateCharacterExportReferences([], [{ episodeNumber: 2, scenes: [{ sceneNumber: 3, characterReferenceBindings: [{ permanentCharacterCode: 'CHAR-001', referenceAssetId: 'yasir-main', additionalRefAssetIds: [] }] }] }], verify),
   /Episode 2 scene 3 character CHAR-001 primary portrait has no valid SHA-256/,
 );
+
+assert.throws(
+  () => validateCharacterExportReferences([{ name: 'Yasir', additionalRefAssetIds: [], additionalRefAssetHashes: null }], [], verify),
+  /Yasir has an invalid additional reference hash map/,
+);
+assert.throws(
+  () => validateCharacterExportReferences([{ name: 'Yasir', additionalRefAssetIds: [], additionalRefAssetHashes: [] }], [], verify),
+  /Yasir has an invalid additional reference hash map/,
+);
+assert.throws(
+  () => validateCharacterExportReferences([{ name: 'Yasir', additionalRefAssetIds: ['yasir-side'], additionalRefAssetHashes: { 'other-person': 'b'.repeat(64) } }], [], verify),
+  /Yasir has an unexpected additional reference hash/,
+);
+assert.throws(
+  () => validateCharacterExportReferences([], [{ episodeNumber: 1, scenes: [{ sceneNumber: 1, characterReferenceBindings: [{ permanentCharacterCode: 'CHAR-001', additionalRefAssetIds: [], additionalRefAssetHashes: null }] }] }], verify),
+  /Episode 1 scene 1 character CHAR-001 has an invalid additional reference hash map/,
+);

@@ -100,6 +100,45 @@ try {
     [[1, 'Event 1'], [2, 'Event 2']],
   );
 
+  // Simulate a process restart after chunk one was durably saved but before
+  // chunk two started. Restore the job and quota files to that exact prefix,
+  // then ask JobStore startup recovery to continue only the reserved suffix.
+  const partialExecution = JSON.parse(JSON.stringify(persistedSuccess.storyAnalysisExecution));
+  partialExecution.status = 'ready';
+  partialExecution.attempts = partialExecution.attempts.map((attempt: { index: number; reservationId: string; state: string; result?: unknown }) =>
+    attempt.index === 0
+      ? { ...attempt, state: 'succeeded', result: persistedSuccess.storyAnalysisExecution.attempts[0].result }
+      : { index: attempt.index, reservationId: attempt.reservationId, state: 'reserved' },
+  );
+  persistedSuccess.status = 'processing';
+  persistedSuccess.storyAnalysisExecution = partialExecution;
+  persistedSuccess.providerCalls = partialExecution.attempts.map((attempt: { reservationId: string; state: string }) => ({
+    reservationId: attempt.reservationId,
+    state: attempt.state,
+  }));
+  delete persistedSuccess.result;
+  delete persistedSuccess.resultSummary;
+  fs.writeFileSync(jobsFile, JSON.stringify(persistedJobs), 'utf8');
+  const usageFile = path.join(tempDir, 'data', 'usage.json');
+  const persistedUsage = JSON.parse(fs.readFileSync(usageFile, 'utf8'));
+  const successDay = persistedUsage[successOwner].days[persistedUsage[successOwner].date];
+  successDay.used = 1;
+  successDay.reservations[partialExecution.attempts[0].reservationId] = 'committed';
+  successDay.reservations[partialExecution.attempts[1].reservationId] = 'reserved';
+  fs.writeFileSync(usageFile, JSON.stringify(persistedUsage), 'utf8');
+  let resumedCalls = 0;
+  globalThis.fetch = (async () => {
+    resumedCalls += 1;
+    return response(providerResult(1));
+  }) as typeof fetch;
+  await jobs.resumePendingJobs();
+  const prefixRecovered = await waitForTerminalJob(jobs.getUserJob, successOwner, success.job.id);
+  assert.equal(prefixRecovered.status, 'completed');
+  assert.equal(resumedCalls, 1, 'restart must call only the unsaved suffix chunk');
+  assert.deepEqual(prefixRecovered.providerCalls?.map((call: { state: string }) => call.state), ['succeeded', 'succeeded']);
+  assert.equal(quota.getUserUsage(successOwner).used, 2);
+  assert.equal(quota.getUserUsage(successOwner).reserved, 0);
+
   // Failure on chunk two must stop the worker and release every later chunk.
   let failureCalls = 0;
   globalThis.fetch = (async () => {

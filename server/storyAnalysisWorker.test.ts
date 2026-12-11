@@ -345,6 +345,27 @@ async function quotaCommitFailureReleasesCurrentAndFutureReservations(): Promise
   assert.equal(settlements, 0, 'a provider outcome does not exist before the call');
 }
 
+async function durableIntentWriteFailureStopsBeforeQuotaAndProvider(): Promise<void> {
+  const plan = createStoryAnalysisPlan('worker_intent_write_failure', 'A complete story passage.');
+  const initial = createStoryAnalysisExecution(plan);
+  let attemptedState: string | undefined;
+  let quotaCommits = 0;
+  let providerCalls = 0;
+  await assert.rejects(() => executeStoryAnalysisChunks(plan, 'A complete story passage.', initial, [], {
+    async persistExecution(next) {
+      attemptedState = next.attempts[0].state;
+      throw new Error('simulated durable write failure');
+    },
+    async commitQuota() { quotaCommits += 1; },
+    async settleQuota() {},
+    async releaseQuota() {},
+    async analyzeChunk() { providerCalls += 1; return result(0); },
+  }), /simulated durable write failure/);
+  assert.equal(attemptedState, 'committed', 'the attempted durable record must carry the no-replay intent');
+  assert.equal(quotaCommits, 0, 'quota is untouched when the intent write fails');
+  assert.equal(providerCalls, 0, 'provider is never called when the intent write fails');
+}
+
 async function refusesToReplayCommittedChunk(): Promise<void> {
   const plan = createStoryAnalysisPlan('worker_no_replay', 'A complete story passage.');
   const initial = createStoryAnalysisExecution(plan);
@@ -371,6 +392,7 @@ await rejectsSourceMismatchBeforeQuotaOrProviderCall();
 await rejectsMalformedSavedChunkBeforeAnyNewQuotaUse();
 await startupRecoveryNeverReplaysAnUncertainCommittedChunk();
 await terminalParentRecoveryReleasesEveryUnstartedReservation();
+await durableIntentWriteFailureStopsBeforeQuotaAndProvider();
 await refusesToReplayCommittedChunk();
 await quotaCommitFailureReleasesCurrentAndFutureReservations();
 await persistsMatchingProviderCallStatesForEveryTransition();

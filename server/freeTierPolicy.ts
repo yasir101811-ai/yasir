@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { readJsonFile, writeJsonFileAtomic } from './atomicJsonFile.ts';
 import { getProviderMatrix } from './providers/providerRegistry.ts';
 import { commitQuota, getQuotaSnapshot, releaseQuota, reserveQuota, type UserUsageLedger } from './quotaLedger.ts';
 
@@ -137,23 +138,17 @@ function todayKey(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+function isUsageRecord(value: unknown): value is UsageRecord {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
 function readUsage(): UsageRecord {
   ensureDataDir();
-  if (!fs.existsSync(USAGE_FILE)) {
-    return {};
-  }
-  try {
-    return JSON.parse(fs.readFileSync(USAGE_FILE, 'utf-8')) as UsageRecord;
-  } catch {
-    return {};
-  }
+  return readJsonFile<UsageRecord>(USAGE_FILE, {}, isUsageRecord);
 }
 
 function writeUsage(usage: UsageRecord): void {
-  ensureDataDir();
-  const tmp = `${USAGE_FILE}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(usage, null, 2), 'utf-8');
-  fs.renameSync(tmp, USAGE_FILE);
+  writeJsonFileAtomic(USAGE_FILE, usage);
 }
 
 export function getUserUsage(uid: string): {

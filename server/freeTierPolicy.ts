@@ -234,3 +234,15 @@ export function reconcileQuotaForPersistedJobs(
   }
   if (changed) writeUsage(usage);
 }
+
+export function getUserQuotaReservationState(
+  uid: string,
+  reservationId: string
+): 'reserved' | 'committed' | 'released' | undefined {
+  const entry = readUsage()[uid];
+  for (const day of Object.values(entry?.days || {})) {
+    const state = day.reservations?.[reservationId];
+    if (state) return state;
+  }
+  return undefined;
+}

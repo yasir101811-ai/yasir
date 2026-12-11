@@ -93,10 +93,10 @@ export function assertUploadSize(mime: string, byteSize: number): void {
 
 /** Return a bounded basename safe for metadata and download headers. */
 export function sanitizeUploadFileName(input: unknown): string {
-  if (typeof input !== 'string' || !input.trim() || /[\\x00-\\x1f\\x7f]/.test(input)) {
+  if (typeof input !== 'string' || !input.trim() || /[\x00-\x1f\x7f]/.test(input)) {
     throw new Error('Invalid upload file name.');
   }
-  const normalized = input.replace(/\\\\/g, '/');
+  const normalized = input.replace(/\\/g, '/');
   const name = path.posix.basename(normalized).trim();
   if (!name || name === '.' || name === '..') {
     throw new Error('Invalid upload file name.');

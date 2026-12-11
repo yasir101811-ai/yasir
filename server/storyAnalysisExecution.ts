@@ -173,7 +173,8 @@ export function recoverStoryAnalysisExecution(
   parentIsActive: boolean,
 ): StoryAnalysisExecution {
   assertExecution(execution);
-  let uncertain = false;
+  let uncertain = execution.status === 'interrupted'
+    && execution.attempts.some((attempt) => attempt.state === 'failed' && attempt.error?.includes('uncertain'));
   const attempts = execution.attempts.map((attempt) => {
     if (attempt.state === 'committed') {
       uncertain = true;

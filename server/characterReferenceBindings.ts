@@ -34,6 +34,7 @@ export function bindSceneCharacterReferences<T extends Record<string, unknown>>(
   }
   const codes = (scene.characterCodes || []) as unknown[];
   const byCode = new Map<string, CharacterReferenceRosterEntry>();
+  const assetOwners = new Map<string, string>();
   for (const [index, character] of roster.entries()) {
     if (!character || typeof character !== 'object'
       || typeof character.permanentCharacterCode !== 'string'
@@ -54,16 +55,31 @@ export function bindSceneCharacterReferences<T extends Record<string, unknown>>(
         throw new Error(`Character "${character.name}" has a primary reference hash without an asset ID.`);
       }
     }
+    if (character.additionalRefAssetIds !== undefined && !Array.isArray(character.additionalRefAssetIds)) {
+      throw new Error(`Character "${character.name}" has invalid additional reference asset IDs.`);
+    }
     const extraIds = character.additionalRefAssetIds || [];
-    if (!Array.isArray(extraIds) || extraIds.length > 6
+    if (extraIds.length > 6
       || extraIds.some((id) => typeof id !== 'string' || !id.trim())
       || new Set(extraIds).size !== extraIds.length
       || (character.referenceAssetId && extraIds.includes(character.referenceAssetId))) {
       throw new Error(`Character "${character.name}" has invalid or duplicate additional reference asset IDs.`);
     }
-    const extraHashes = character.additionalRefAssetHashes || {};
-    if (!extraHashes || typeof extraHashes !== 'object' || Array.isArray(extraHashes)) {
+    if (character.additionalRefAssetHashes !== undefined
+      && (!character.additionalRefAssetHashes || typeof character.additionalRefAssetHashes !== 'object' || Array.isArray(character.additionalRefAssetHashes))) {
       throw new Error(`Character "${character.name}" has invalid additional reference hashes.`);
+    }
+    const extraHashes = character.additionalRefAssetHashes || {};
+    const ownedAssetIds = [
+      ...(character.referenceAssetId ? [character.referenceAssetId] : []),
+      ...extraIds,
+    ];
+    for (const assetId of ownedAssetIds) {
+      const owner = assetOwners.get(assetId);
+      if (owner && owner !== character.permanentCharacterCode.trim().toUpperCase()) {
+        throw new Error(`Reference asset "${assetId}" is assigned to more than one character.`);
+      }
+      assetOwners.set(assetId, keyForCharacter(character));
     }
     for (const [assetId, hash] of Object.entries(extraHashes)) {
       if (!extraIds.includes(assetId) || typeof hash !== 'string' || !/^[a-f0-9]{64}$/i.test(hash)) {

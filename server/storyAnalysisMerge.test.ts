@@ -101,4 +101,15 @@ assert.throws(
   /At least one analyzed story chunk/,
 );
 
+const emptyIdentity = chunk(0);
+emptyIdentity.extractedCharacters[0].permanentCharacterCode = '  ';
+assert.throws(
+  () => mergeStoryAnalysisChunks([emptyIdentity]),
+  /permanentCharacterCode.*must not be empty/,
+);
+assert.throws(
+  () => mergeStoryAnalysisChunks([chunk(0)], [locked, { ...locked, name: 'Ayesha duplicate' }]),
+  /duplicate permanent character code/,
+);
+
 console.log('Story analysis merge tests passed (ordering, de-duplication, locked identity precedence, and validation).');

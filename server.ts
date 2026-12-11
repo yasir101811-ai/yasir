@@ -32,6 +32,7 @@ import { readRegularAssetFile } from './server/assetFilesystem.ts';
 import { getProviderMatrix, probeGeminiTextAccess } from './server/providers/providerRegistry.ts';
 import { resolveAppPort } from './server/listenPort.ts';
 import { resolveDataDirectory } from './server/storagePaths.ts';
+import { acquireSingleInstanceLock } from './server/singleInstanceLock.ts';
 
 const firebaseConfigPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
 const firebaseConfig = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf-8')) as {
@@ -877,14 +878,28 @@ async function startServer() {
     });
   }
 
+  // JSON job/quota files are not safe for concurrent server processes. Acquire
+  // an exclusive lock before recovery or any background worker can touch them.
+  const dataDirectory = resolveDataDirectory(process.env.DASTAAN_DATA_DIR);
+  const releaseStorageLock = acquireSingleInstanceLock(dataDirectory);
+  process.once('exit', releaseStorageLock);
+
   // Recover queued jobs and reconcile quota reservations before accepting API traffic.
   // If persisted state is corrupt, fail startup visibly instead of serving an empty/reset view.
   await resumePendingJobs();
 
   const PORT = resolveAppPort(process.env.PORT);
-  app.listen(PORT, '0.0.0.0', () => {
+  const httpServer = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Dastaan Studio server running on http://0.0.0.0:${PORT} (Free Mode active)`);
   });
+  const shutdown = () => {
+    httpServer.close(() => {
+      releaseStorageLock();
+      process.exit(0);
+    });
+  };
+  process.once('SIGINT', shutdown);
+  process.once('SIGTERM', shutdown);
 }
 
 void startServer().catch((error) => {

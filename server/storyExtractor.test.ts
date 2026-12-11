@@ -60,7 +60,7 @@ const pdfBuffer = makePdf([
   '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 6 0 R >>',
   '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 7 0 R >>',
   '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-  '<< /Length 49 >>\nstream\nBT /F1 12 Tf 50 750 Td (Hello PDF) Tj ET\nendstream',
+  '<< /Length 41 >>\nstream\nBT /F1 12 Tf 50 750 Td (Hello PDF) Tj ET\nendstream',
   '<< /Length 0 >>\nstream\n\nendstream',
 ]);
 const pdfResult = await extractStoryFromBuffer(pdfBuffer, 'sample.pdf', 'application/pdf');

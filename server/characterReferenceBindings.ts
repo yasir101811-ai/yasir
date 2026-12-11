@@ -26,12 +26,53 @@ export function bindSceneCharacterReferences<T extends Record<string, unknown>>(
   scene: T,
   roster: CharacterReferenceRosterEntry[],
 ): T & { characterReferenceBindings: CharacterReferenceBinding[]; continuityWarnings: string[] } {
-  const codes = Array.isArray(scene.characterCodes) ? scene.characterCodes : [];
+  if (!Array.isArray(roster)) {
+    throw new Error('Character roster must be an array.');
+  }
+  if (scene.characterCodes !== undefined && !Array.isArray(scene.characterCodes)) {
+    throw new Error('Scene characterCodes must be an array when provided.');
+  }
+  const codes = (scene.characterCodes || []) as unknown[];
   const byCode = new Map<string, CharacterReferenceRosterEntry>();
-  for (const character of roster) {
+  for (const [index, character] of roster.entries()) {
+    if (!character || typeof character !== 'object'
+      || typeof character.permanentCharacterCode !== 'string'
+      || !character.permanentCharacterCode.trim()
+      || typeof character.name !== 'string' || !character.name.trim()
+      || typeof character.continuityLocked !== 'boolean') {
+      throw new Error(`Character roster entry ${index} has invalid identity fields.`);
+    }
+    if (character.referenceAssetId !== undefined
+      && (typeof character.referenceAssetId !== 'string' || !character.referenceAssetId.trim())) {
+      throw new Error(`Character "${character.name}" has an empty primary reference asset ID.`);
+    }
+    if (character.referenceAssetHash !== undefined) {
+      if (typeof character.referenceAssetHash !== 'string' || !/^[a-f0-9]{64}$/i.test(character.referenceAssetHash)) {
+        throw new Error(`Character "${character.name}" has an invalid primary reference SHA-256 hash.`);
+      }
+      if (!character.referenceAssetId?.trim()) {
+        throw new Error(`Character "${character.name}" has a primary reference hash without an asset ID.`);
+      }
+    }
+    const extraIds = character.additionalRefAssetIds || [];
+    if (!Array.isArray(extraIds) || extraIds.length > 6
+      || extraIds.some((id) => typeof id !== 'string' || !id.trim())
+      || new Set(extraIds).size !== extraIds.length
+      || (character.referenceAssetId && extraIds.includes(character.referenceAssetId))) {
+      throw new Error(`Character "${character.name}" has invalid or duplicate additional reference asset IDs.`);
+    }
+    const extraHashes = character.additionalRefAssetHashes || {};
+    if (!extraHashes || typeof extraHashes !== 'object' || Array.isArray(extraHashes)) {
+      throw new Error(`Character "${character.name}" has invalid additional reference hashes.`);
+    }
+    for (const [assetId, hash] of Object.entries(extraHashes)) {
+      if (!extraIds.includes(assetId) || typeof hash !== 'string' || !/^[a-f0-9]{64}$/i.test(hash)) {
+        throw new Error(`Character "${character.name}" has an invalid or unregistered additional reference hash.`);
+      }
+    }
     const key = character.permanentCharacterCode.trim().toUpperCase();
-    if (!key || byCode.has(key)) {
-      throw new Error(`Character roster contains an empty or duplicate permanent code "${character.permanentCharacterCode}".`);
+    if (byCode.has(key)) {
+      throw new Error(`Character roster contains a duplicate permanent code "${character.permanentCharacterCode}".`);
     }
     byCode.set(key, character);
   }
@@ -40,7 +81,9 @@ export function bindSceneCharacterReferences<T extends Record<string, unknown>>(
   const warnings: string[] = [];
   const seen = new Set<string>();
   for (const rawCode of codes) {
-    if (typeof rawCode !== 'string' || !rawCode.trim()) continue;
+    if (typeof rawCode !== 'string' || !rawCode.trim()) {
+      throw new Error('Scene characterCodes must contain only non-empty strings.');
+    }
     const code = rawCode.trim().toUpperCase();
     if (seen.has(code)) continue;
     seen.add(code);

@@ -100,6 +100,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
 
   // Asset previews mapped by assetId
   const [previews, setPreviews] = useState<Record<string, string>>({});
+  const [previewErrors, setPreviewErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     setStoryBible(project.storyBible);
@@ -122,12 +123,23 @@ export const CharacterBibleTab: React.FC<Props> = ({
         for (const aid of ids) {
           if (!previews[aid]) {
             try {
-              const url = await fetchAssetBlobUrl(project.id, aid);
+              const expectedHash = aid === c.referenceAssetId ? c.referenceAssetHash : undefined;
+              const url = await fetchAssetBlobUrl(project.id, aid, expectedHash);
               if (!cancelled) {
                 setPreviews((prev) => ({ ...prev, [aid]: url }));
+                setPreviewErrors((prev) => {
+                  const next = { ...prev };
+                  delete next[aid];
+                  return next;
+                });
               }
-            } catch {
-              // Asset may not exist on ephemeral container restart
+            } catch (error) {
+              if (!cancelled) {
+                setPreviewErrors((prev) => ({
+                  ...prev,
+                  [aid]: error instanceof Error ? error.message : 'Reference image could not be verified or loaded.',
+                }));
+              }
             }
           }
         }
@@ -940,6 +952,11 @@ export const CharacterBibleTab: React.FC<Props> = ({
                       </div>
                     )}
                   </div>
+                  {c.referenceAssetId && previewErrors[c.referenceAssetId] && (
+                    <p role="alert" className="max-w-xs text-xs text-red-700 dark:text-red-300">
+                      Reference integrity warning: {previewErrors[c.referenceAssetId]}
+                    </p>
+                  )}
 
                   <div className="flex-1 min-w-0 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">

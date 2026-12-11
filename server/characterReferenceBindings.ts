@@ -26,6 +26,9 @@ export function bindSceneCharacterReferences<T extends Record<string, unknown>>(
   scene: T,
   roster: CharacterReferenceRosterEntry[],
 ): T & { characterReferenceBindings: CharacterReferenceBinding[]; continuityWarnings: string[] } {
+  if (!scene || typeof scene !== 'object' || Array.isArray(scene)) {
+    throw new Error('Scene data must be an object.');
+  }
   if (!Array.isArray(roster)) {
     throw new Error('Character roster must be an array.');
   }

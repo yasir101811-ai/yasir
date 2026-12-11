@@ -4,6 +4,7 @@ import {
   getQuotaSnapshot,
   releaseQuota,
   reserveQuota,
+  reconcileQuotaReservations,
   type UserUsageLedger,
 } from './quotaLedger.ts';
 
@@ -68,3 +69,20 @@ assert.equal(getQuotaSnapshot(overnight, date, 2).committed, 1);
 assert.equal(getQuotaSnapshot(overnight, nextDate, 2).used, 0);
 
 console.log('Quota ledger tests passed (idempotent reserve/commit/release, limits, retries, legacy migration).');
+
+let recovery: UserUsageLedger | undefined;
+recovery = reserveQuota(recovery, date, 'recovery-active', 5);
+recovery = reserveQuota(recovery, date, 'recovery-completed', 5);
+recovery = reserveQuota(recovery, date, 'recovery-failed', 5);
+recovery = reserveQuota(recovery, date, 'recovery-orphan', 5);
+recovery = reconcileQuotaReservations(recovery, {
+  'recovery-active': 'processing',
+  'recovery-completed': 'completed',
+  'recovery-failed': 'failed',
+});
+assert.equal(getQuotaSnapshot(recovery, date, 5).committed, 1);
+assert.equal(getQuotaSnapshot(recovery, date, 5).reserved, 1);
+assert.equal(getQuotaSnapshot(recovery, date, 5).remaining, 3);
+assert.equal(recovery?.days?.[date]?.reservations['recovery-failed'], 'released');
+assert.equal(recovery?.days?.[date]?.reservations['recovery-orphan'], 'released');
+console.log('Quota restart reconciliation tests passed (active holds retained, completed committed, failed/orphaned released).');

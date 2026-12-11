@@ -126,6 +126,9 @@ export const EpisodeStudioTab: React.FC<Props> = ({
       for (const scene of scenes) {
         for (const binding of scene.characterReferenceBindings || []) {
           if (binding.referenceAssetId) boundReferences.set(binding.referenceAssetId, binding.referenceAssetHash);
+          for (const assetId of binding.additionalRefAssetIds || []) {
+            boundReferences.set(assetId, binding.additionalRefAssetHashes?.[assetId]);
+          }
         }
       }
       for (const character of characters) {
@@ -1075,6 +1078,26 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                                 {referenceAssetId && referenceError && (
                                   <div className="mt-1 text-amber-700 dark:text-amber-400">
                                     Image verification failed: {referenceError}
+                                  </div>
+                                )}
+                                {(binding?.additionalRefAssetIds || []).length > 0 && (
+                                  <div className="mt-2 flex flex-wrap gap-2">
+                                    {binding?.additionalRefAssetIds.map((assetId, angleIndex) => (
+                                      <div key={assetId} className="flex flex-col gap-1">
+                                        {characterReferencePreviews[assetId] ? (
+                                          <img
+                                            src={characterReferencePreviews[assetId]}
+                                            alt={`Approved angle ${angleIndex + 1} for ${binding.characterName}`}
+                                            className="h-16 w-16 rounded-md border border-slate-200 dark:border-slate-700 object-cover"
+                                          />
+                                        ) : (
+                                          <div className="h-16 w-16 rounded-md border border-dashed border-slate-300 dark:border-slate-600 flex items-center justify-center text-[9px] text-slate-500">
+                                            {characterReferenceErrors[assetId] ? 'Check failed' : 'Loading'}
+                                          </div>
+                                        )}
+                                        <span className="text-[9px] text-slate-500">Angle {angleIndex + 1}</span>
+                                      </div>
+                                    ))}
                                   </div>
                                 )}
                                 {character?.referenceImageName || character?.referenceAssetId || binding?.referenceAssetId ? (

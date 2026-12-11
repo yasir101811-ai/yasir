@@ -479,6 +479,7 @@ async function startServer() {
         fileName?: unknown;
         mimeType?: unknown;
         sha256?: unknown;
+        byteSize?: unknown;
       };
       if (meta.assetId !== assetId || meta.projectId !== projectId || meta.ownerId !== req.uid) {
         res.status(500).json({ error: 'Asset ownership metadata is invalid.' });
@@ -490,6 +491,16 @@ async function startServer() {
         return;
       }
       const fileBytes = fs.readFileSync(filePath);
+      try {
+        assertUploadSize(meta.mimeType, fileBytes.length);
+      } catch {
+        res.status(500).json({ error: 'Stored asset size is invalid.' });
+        return;
+      }
+      if (meta.byteSize !== fileBytes.length) {
+        res.status(500).json({ error: 'Stored asset size metadata does not match file contents.' });
+        return;
+      }
       const actualHash = crypto.createHash('sha256').update(fileBytes).digest('hex');
       if (typeof meta.sha256 !== 'string' || actualHash !== meta.sha256) {
         res.status(500).json({ error: 'File integrity checksum mismatch detected.' });

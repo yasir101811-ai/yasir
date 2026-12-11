@@ -231,14 +231,38 @@ export function releaseUserQuota(uid: string, reservationId: string): ReturnType
 }
 
 export function reconcileQuotaForPersistedJobs(
-  jobs: Array<{ ownerId: string; quotaReservationId?: string; status: string }>
+  jobs: Array<{
+    ownerId: string;
+    quotaReservationId?: string;
+    status: string;
+    providerCalls?: Array<{ reservationId: string; state: string }>;
+  }>
 ): void {
   const usage = readUsage();
   const statusesByOwner: Record<string, Record<string, string>> = {};
   for (const job of jobs) {
-    if (!job.quotaReservationId) continue;
     statusesByOwner[job.ownerId] ||= {};
-    statusesByOwner[job.ownerId][job.quotaReservationId] = job.status;
+    const mapped = statusesByOwner[job.ownerId];
+    if (job.providerCalls?.length) {
+      for (const call of job.providerCalls) {
+        // A committed/settled call means the provider may have received it:
+        // preserve its charge even if a crash interrupted the job write.
+        if (call.state === 'committed' || call.state === 'succeeded' || call.state === 'failed') {
+          mapped[call.reservationId] = 'completed';
+        } else if (call.state === 'released') {
+          mapped[call.reservationId] = 'failed';
+        } else {
+          mapped[call.reservationId] =
+            ['pending', 'queued', 'processing', 'running'].includes(job.status)
+              ? job.status
+              : 'failed';
+        }
+      }
+    }
+    // Legacy jobs may not yet have a providerCalls array.
+    if (job.quotaReservationId && !mapped[job.quotaReservationId]) {
+      mapped[job.quotaReservationId] = job.status;
+    }
   }
 
   let changed = false;

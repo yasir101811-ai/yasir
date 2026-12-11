@@ -761,7 +761,7 @@ async function startServer() {
     checks.push({
       name: 'Application Health',
       status: 'pass',
-      detail: 'Express + Vite server running on port 3000 in strict Free Mode.',
+      detail: `Express + Vite server running on port ${process.env.PORT || '3000'} in strict Free Mode.`,
       affectedFeature: 'All Studio UI & REST Endpoints',
     });
 

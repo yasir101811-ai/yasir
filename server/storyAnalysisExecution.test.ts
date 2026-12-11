@@ -86,6 +86,16 @@ assert.equal(recoverStoryAnalysisExecution(abandoned, false).status, 'abandoned'
 assert.equal(recoverStoryAnalysisExecution(abandoned, true).status, 'abandoned');
 assert.throws(() => commitNextStoryChunk(abandoned, 0), /not accepting/);
 
+let partialBeforeAbandon = commitNextStoryChunk(createStoryAnalysisExecution(plan), 0);
+partialBeforeAbandon = settleStoryChunk(partialBeforeAbandon, 0, {
+  state: 'succeeded', result: { events: ['first chunk'] },
+});
+const partiallyAbandoned = recoverStoryAnalysisExecution(partialBeforeAbandon, false);
+assert.equal(partiallyAbandoned.status, 'abandoned');
+assert.equal(partiallyAbandoned.attempts[0].state, 'succeeded');
+assert.ok(partiallyAbandoned.attempts.slice(1).every((item) => item.state === 'released'));
+assert.equal(recoverStoryAnalysisExecution(partiallyAbandoned, true).status, 'abandoned');
+
 assert.throws(
   () => settleStoryChunk(
     commitNextStoryChunk(initial, 0),

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { resolveDataDirectory } from './storagePaths.ts';
 import crypto from 'node:crypto';
 import { readJsonFile, writeJsonFileAtomic } from './atomicJsonFile.ts';
 import { GoogleGenAI, Type } from '@google/genai';
@@ -108,7 +109,7 @@ export interface PersistedJob {
   completedAt?: string;
 }
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+const DATA_DIR = resolveDataDirectory(process.env.DASTAAN_DATA_DIR);
 const JOBS_FILE = path.join(DATA_DIR, 'jobs.json');
 
 function assertStoryFitsAutomaticAnalysis(

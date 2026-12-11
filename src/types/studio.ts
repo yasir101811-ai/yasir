@@ -162,6 +162,7 @@ export interface CharacterProfile {
   referenceAssetHash?: string;
   referenceImageName?: string;
   additionalRefAssetIds?: string[];
+  additionalRefAssetHashes?: Record<string, string>;
   continuityLocked: boolean;
   rightsAuthorized: boolean;
   createdAt?: unknown;

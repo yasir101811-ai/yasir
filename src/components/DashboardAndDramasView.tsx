@@ -133,6 +133,40 @@ export const DashboardAndDramasView: React.FC<Props> = ({
     }
   };
 
+  const handleDownloadJsonBackup = () => {
+    if (!activeProject) {
+      setStatusMsg('Select a drama before creating its backup.');
+      setStatusIsError(true);
+      return;
+    }
+    try {
+      const backup = {
+        format: 'dastaan-studio-backup',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        project: activeProject,
+        characters,
+        episodes,
+      };
+      const blob = new Blob([JSON.stringify(backup, null, 2)], {
+        type: 'application/json;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Dastaan_${activeProject.title.replace(/[^a-z0-9-_]+/gi, '_').slice(0, 80) || 'Drama'}_Backup.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setStatusMsg(`Created JSON backup for "${activeProject.title}" with ${characters.length} character(s) and ${episodes.length} episode(s). Media files are not embedded.`);
+      setStatusIsError(false);
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : 'Could not create JSON backup.');
+      setStatusIsError(true);
+    }
+  };
+
   const handleRestoreJsonBackup = async (file: File) => {
     setStatusMsg('');
     setStatusIsError(false);
@@ -321,6 +355,15 @@ export const DashboardAndDramasView: React.FC<Props> = ({
                 }}
               />
             </label>
+            <button
+              type="button"
+              onClick={handleDownloadJsonBackup}
+              disabled={!activeProject}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40"
+            >
+              <FolderOpen className="w-3.5 h-3.5" />
+              Export Active Drama Backup
+            </button>
             <button
               type="button"
               onClick={onCreateNewClick}

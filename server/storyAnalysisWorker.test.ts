@@ -128,6 +128,30 @@ async function resumesSavedChunkWithoutRepeatingProviderCall(): Promise<void> {
   assert.deepEqual(output.result.storyAnalysis.events.map((event) => event.order), [1, 2]);
 }
 
+
+async function rejectsLatePlanMismatchBeforeAnyQuotaOrProviderCall(): Promise<void> {
+  const plan = createStoryAnalysisPlan('worker_preflight', 'First story passage.\\n\\nSecond story passage.', { maxChunkChars: 25, contextChars: 0 });
+  assert.equal(plan.chunks.length, 2);
+  const initial = createStoryAnalysisExecution(plan);
+  const malformed = {
+    ...initial,
+    attempts: initial.attempts.map((attempt, index) =>
+      index === 1 ? { ...attempt, reservationId: 'wrong-reservation-id' } : attempt
+    ),
+  };
+  const committed: string[] = [];
+  const called: number[] = [];
+  await assert.rejects(() => executeStoryAnalysisChunks(plan, malformed, [], {
+    async persistExecution() {},
+    async commitQuota(id) { committed.push(id); },
+    async settleQuota() {},
+    async releaseQuota() {},
+    async analyzeChunk(chunk) { called.push(chunk.index); return result(chunk.index); },
+  }), /reservation order is invalid/);
+  assert.deepEqual(committed, []);
+  assert.deepEqual(called, []);
+}
+
 async function refusesToReplayCommittedChunk(): Promise<void> {
   const plan = createStoryAnalysisPlan('worker_no_replay', 'A complete story passage.');
   const initial = createStoryAnalysisExecution(plan);
@@ -148,5 +172,6 @@ async function refusesToReplayCommittedChunk(): Promise<void> {
 await successRunsSequentiallyAndPersistsBeforeNextChunk();
 await failureReleasesAllLaterReservations();
 await resumesSavedChunkWithoutRepeatingProviderCall();
+await rejectsLatePlanMismatchBeforeAnyQuotaOrProviderCall();
 await refusesToReplayCommittedChunk();
 console.log('Story analysis worker tests passed.');

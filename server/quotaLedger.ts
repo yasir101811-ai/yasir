@@ -124,3 +124,25 @@ export function releaseQuota(
   // Committed reservations are deliberately never refunded; repeated release calls are harmless.
   return withDay(entry, date, day);
 }
+
+export function reconcileQuotaReservations(
+  entry: UserUsageLedger | undefined,
+  jobStatuses: Record<string, string>
+): UserUsageLedger | undefined {
+  if (!entry?.days) return entry;
+  let reconciled = entry;
+  for (const [date, day] of Object.entries(entry.days)) {
+    for (const [reservationId, state] of Object.entries(day.reservations || {})) {
+      if (state !== 'reserved') continue;
+      const jobStatus = jobStatuses[reservationId];
+      if (jobStatus === 'completed') {
+        reconciled = commitQuota(reconciled, date, reservationId);
+      } else if (jobStatus === undefined || jobStatus === 'failed' || jobStatus === 'cancelled') {
+        // A reservation with no persisted job is an interrupted enqueue; terminal jobs no longer need a hold.
+        reconciled = releaseQuota(reconciled, date, reservationId);
+      }
+      // Pending/queued/processing/running jobs retain their reservation.
+    }
+  }
+  return reconciled;
+}

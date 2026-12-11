@@ -94,7 +94,23 @@ export async function executeStoryAnalysisChunks(
     // and will not replay it; quota reconciliation conservatively charges it.
     execution = commitNextStoryChunk(execution, index);
     await persistMatchingLedgers(execution);
-    await dependencies.commitQuota(attempt.reservationId);
+    try {
+      await dependencies.commitQuota(attempt.reservationId);
+    } catch (error) {
+      // The provider has not been invoked. Settle the intent as a definite
+      // pre-call failure and release the current and future reservations.
+      const message = error instanceof Error ? error.message : String(error);
+      execution = settleStoryChunk(execution, index, {
+        state: 'failed',
+        error: `Quota commit failed before provider call: ${message}`,
+      });
+      await persistMatchingLedgers(execution);
+      await dependencies.releaseQuota(attempt.reservationId);
+      for (const future of execution.attempts.slice(index + 1)) {
+        if (future.state === 'released') await dependencies.releaseQuota(future.reservationId);
+      }
+      throw error;
+    }
 
     let result: StoryAnalysisChunkResult;
     try {

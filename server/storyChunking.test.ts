@@ -59,6 +59,18 @@ const splitSurrogate = [
 ];
 assert.throws(() => reconstructStoryFromChunks(splitSurrogate), /surrogate pair/);
 assert.throws(() => splitStoryIntoChunks('abc', { maxChunkChars: 1 }), /at least 2/);
+
+const paragraphStory = 'A'.repeat(340) + '\n\n' + 'B'.repeat(340) + '\n\n' + 'C'.repeat(340);
+const paragraphChunks = splitStoryIntoChunks(paragraphStory, { maxChunkChars: 500, contextChars: 0 });
+assert.ok(paragraphChunks.length > 1);
+assert.ok(paragraphChunks[0].sourceText.endsWith('\n\n'), 'Prefer paragraph boundary over hard character cutoff');
+validateStoryChunksAgainstSource(paragraphStory, paragraphChunks);
+
+const sentenceStory = 'A'.repeat(340) + '. ' + 'B'.repeat(340) + '. ' + 'C'.repeat(340);
+const sentenceChunks = splitStoryIntoChunks(sentenceStory, { maxChunkChars: 500, contextChars: 0 });
+assert.ok(sentenceChunks[0].sourceText.endsWith('. '), 'Prefer sentence boundary when no paragraph break is available');
+validateStoryChunksAgainstSource(sentenceStory, sentenceChunks);
+
 assert.deepEqual(splitStoryIntoChunks(''), []);
 // The editor accepts 180,000 source characters. Verify the chunking foundation
 // can preserve that full source exactly; this does not imply AI orchestration is integrated.

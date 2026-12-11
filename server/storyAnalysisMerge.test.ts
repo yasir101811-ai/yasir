@@ -83,8 +83,12 @@ assert.equal(protectedIdentity.permanentCharacterCode, 'CHAR-LOCKED');
 assert.equal(protectedIdentity.facialFeatures, 'Exact locked oval face');
 assert.equal(protectedIdentity.hairstyle, 'Long black hair');
 assert.equal(protectedIdentity.voiceProfileName, 'Locked Urdu voice');
+assert.equal(protectedIdentity.ageRange, undefined);
 assert.equal(protectedIdentity.hairColour, undefined);
 assert.equal(protectedIdentity.bodyBuild, undefined);
+assert.equal(protectedIdentity.identifyingTraits, undefined);
+assert.equal(protectedIdentity.wardrobeContinuity, undefined);
+assert.equal(protectedIdentity.voiceDeliveryStyle, undefined);
 
 // If two locked people share a display name, a model-generated new code is
 // ambiguous and must not be attached to either person's canonical identity.

@@ -11,6 +11,7 @@ import {
   getDoc,
   serverTimestamp,
   setDoc,
+  updateDoc,
 } from 'firebase/firestore';
 
 const PROJECT_ID = 'demo-dastaan-studio';
@@ -42,6 +43,43 @@ async function seedProject(ownerId: string) {
   });
 }
 
+async function seedLockedCharacter(ownerId: string) {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'projects/project_1/characters/char_1'), {
+      id: 'char_1',
+      projectId: 'project_1',
+      ownerId,
+      permanentCharacterCode: 'CHAR-001',
+      name: 'Amina',
+      role: 'Lead',
+      ageRange: '30s',
+      appearanceNotes: 'Oval face, distinctive eyes',
+      facialFeatures: 'Oval face, dark eyes',
+      hairstyle: 'Long braided hair',
+      hairColour: 'Black',
+      bodyBuild: 'Average',
+      identifyingTraits: 'Small mole near left eyebrow',
+      wardrobeContinuity: 'Blue shawl and cream dress',
+      speakingStyle: 'Measured and warm',
+      relationships: 'Daughter of the family',
+      characterDevelopment: 'Starts cautious',
+      voiceProfileName: 'Amina-Voice',
+      voiceTone: 'Warm',
+      voiceDeliveryStyle: 'calm',
+      voiceProviderRef: 'human-actor-direct',
+      voiceConsentVerified: true,
+      referenceAssetId: 'ref_primary',
+      referenceAssetHash: 'a'.repeat(64),
+      referenceImageName: 'amina-reference.png',
+      additionalRefAssetIds: ['ref_angle_1'],
+      continuityLocked: true,
+      rightsAuthorized: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+  });
+}
+
 async function run() {
   testEnv = await initializeTestEnvironment({
     projectId: PROJECT_ID,
@@ -52,6 +90,7 @@ async function run() {
 
   try {
     await seedProject('owner_1');
+    await seedLockedCharacter('owner_1');
 
     const owner = testEnv.authenticatedContext('owner_1', {
       email: 'owner@example.test',
@@ -75,6 +114,23 @@ async function run() {
     await assertFails(getDoc(doc(unverifiedUser, 'projects/project_1')));
     await assertFails(getDoc(doc(anonymous, 'projects/project_1')));
 
+    await assertFails(updateDoc(doc(owner, 'projects/project_1/characters/char_1'), {
+      facialFeatures: 'Different face',
+      updatedAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(doc(owner, 'projects/project_1/characters/char_1'), {
+      hairstyle: 'Different hairstyle',
+      updatedAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(doc(owner, 'projects/project_1/characters/char_1'), {
+      referenceAssetHash: 'b'.repeat(64),
+      updatedAt: serverTimestamp(),
+    }));
+    await assertSucceeds(updateDoc(doc(owner, 'projects/project_1/characters/char_1'), {
+      characterDevelopment: 'Learns to trust her family',
+      updatedAt: serverTimestamp(),
+    }));
+
     await assertSucceeds(setDoc(
       doc(owner, 'projects/project_2'),
       validProject('owner_1', 'project_2'),
@@ -95,7 +151,7 @@ async function run() {
       validProject('owner_3', 'project_5'),
     ));
 
-    console.log('Firestore rules emulator tests passed (8 allow/deny assertions).');
+    console.log('Firestore rules emulator tests passed (12 allow/deny assertions, including locked character identity invariants).');
   } finally {
     await testEnv.cleanup();
   }

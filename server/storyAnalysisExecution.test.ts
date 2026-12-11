@@ -48,6 +48,9 @@ assert.equal(interrupted.status, 'interrupted');
 assert.equal(interrupted.attempts[0].state, 'failed');
 assert.match(interrupted.attempts[0].error || '', /uncertain/);
 assert.ok(interrupted.attempts.slice(1).every((item) => item.state === 'reserved'));
+const recoveredAgain = recoverStoryAnalysisExecution(interrupted, true);
+assert.equal(recoveredAgain.status, 'interrupted');
+assert.equal(recoveredAgain.attempts[0].state, 'failed');
 
 const abandoned = recoverStoryAnalysisExecution(createStoryAnalysisExecution(plan), false);
 assert.equal(abandoned.status, 'failed');

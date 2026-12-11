@@ -379,20 +379,36 @@ export async function cancelUserJob(ownerId: string, jobId: string): Promise<Per
     if (job.status === 'completed' || job.status === 'failed') {
       return job;
     }
-    const releaseReservation =
-      (job.status === 'pending' || job.status === 'queued') ? job.quotaReservationId : undefined;
-    if (releaseReservation && job.providerCalls) {
-      const pendingCall = job.providerCalls.find((call) => call.reservationId === releaseReservation);
-      if (pendingCall?.state === 'reserved') {
-        job.providerCalls = releaseProviderCall(job.providerCalls, releaseReservation);
+    const reservationsToRelease: string[] = [];
+    if (job.storyAnalysisPlan && job.storyAnalysisExecution) {
+      // For chunked work, cancellation releases every unstarted chunk. A
+      // committed in-flight call becomes uncertain and is never replayed.
+      const recovered = recoverStoryAnalysisExecution(job.storyAnalysisExecution, false);
+      job.storyAnalysisExecution = recovered;
+      job.providerCalls = recovered.attempts.map((attempt) => ({
+        reservationId: attempt.reservationId,
+        state: attempt.state,
+      }));
+      for (const attempt of recovered.attempts) {
+        if (attempt.state === 'released') reservationsToRelease.push(attempt.reservationId);
+      }
+    } else {
+      const releaseReservation =
+        (job.status === 'pending' || job.status === 'queued') ? job.quotaReservationId : undefined;
+      if (releaseReservation && job.providerCalls) {
+        const pendingCall = job.providerCalls.find((call) => call.reservationId === releaseReservation);
+        if (pendingCall?.state === 'reserved') {
+          job.providerCalls = releaseProviderCall(job.providerCalls, releaseReservation);
+          reservationsToRelease.push(releaseReservation);
+        }
       }
     }
     job.status = 'cancelled';
     job.updatedAt = new Date().toISOString();
     jobs[idx] = job;
     writeJobsToDisk(jobs);
-    // Persist cancellation first. A crash may leave a held reservation, but can never run an unreserved job.
-    if (releaseReservation) releaseUserQuota(ownerId, releaseReservation);
+    // Persist cancellation first; quota releases follow the durable job record.
+    for (const reservationId of reservationsToRelease) releaseUserQuota(ownerId, reservationId);
     return job;
   });
 }
@@ -617,10 +633,16 @@ async function processSingleJob(jobId: string): Promise<void> {
           settleQuota: async () => { /* committed quota remains charged for any provider outcome */ },
           releaseQuota: async (reservationId) => { releaseUserQuota(job.ownerId, reservationId); },
           persistExecution: async (execution, providerCallStates) => {
+            let cancelled = false;
             await updateJobRecord(jobId, (record) => {
+              if (record.status === 'cancelled') {
+                cancelled = true;
+                return;
+              }
               record.storyAnalysisExecution = execution;
               record.providerCalls = providerCallStates.map((call) => ({ ...call }));
             });
+            if (cancelled) throw new Error('Story analysis was cancelled; no further chunks will be started.');
           },
           analyzeChunk: async (chunk) => {
             const generated = await executeFreeTierGeneration(
@@ -694,7 +716,7 @@ async function processSingleJob(jobId: string): Promise<void> {
         const wasNeverStarted = latest.storyAnalysisExecution.status === 'ready';
         const recovered = recoverStoryAnalysisExecution(
           latest.storyAnalysisExecution,
-          !wasNeverStarted,
+          latest.status !== 'cancelled' && !wasNeverStarted,
         );
         await updateJobRecord(jobId, (record) => {
           record.storyAnalysisExecution = recovered;

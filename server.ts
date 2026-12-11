@@ -728,15 +728,17 @@ async function startServer() {
       const slug = project.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project';
       const bundleName = `${slug}-production-pack.zip`;
 
-      res.json({
-        bundleName,
-        fileCount: entryNames.length,
-        totalBytes: zipBuffer.length,
-        zipSha256,
-        integrityVerified: true,
-        includedSections: ['original-story', 'story-bible', 'characters', 'episodes', 'urdu-scripts', 'prompts', 'media', 'manifest'],
-        zipBase64: zipBuffer.toString('base64'),
-      });
+      const includedSections = ['original-story', 'story-bible', 'characters', 'episodes', 'urdu-scripts', 'prompts', 'media', 'manifest'];
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', `attachment; filename="${bundleName}"`);
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Export-Bundle-Name', encodeURIComponent(bundleName));
+      res.setHeader('X-Export-File-Count', String(entryNames.length));
+      res.setHeader('X-Export-Total-Bytes', String(zipBuffer.length));
+      res.setHeader('X-Export-SHA256', zipSha256);
+      res.setHeader('X-Export-Integrity-Verified', 'true');
+      res.setHeader('X-Export-Included-Sections', JSON.stringify(includedSections));
+      res.send(zipBuffer);
     } catch (err) {
       res.status(500).json({
         error: err instanceof Error ? err.message : 'ZIP export failed integrity verification.',

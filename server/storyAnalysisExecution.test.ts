@@ -110,6 +110,10 @@ const failedWithPending = settleStoryChunk(
 const recoveredFailed = recoverStoryAnalysisExecution(failedWithPending, true);
 assert.equal(recoveredFailed.status, 'failed');
 assert.ok(recoveredFailed.attempts.slice(1).every((item) => item.state === 'released'));
+validateStoryAnalysisExecution(JSON.parse(JSON.stringify(recoveredFailed)));
+const recoveredFailedAgain = recoverStoryAnalysisExecution(recoveredFailed, true);
+assert.equal(recoveredFailedAgain.status, 'failed', 'terminal failure cannot be revived after restart');
+assert.deepEqual(recoveredFailedAgain.attempts, recoveredFailed.attempts, 'repeated recovery preserves settled chunk history');
 
 const abandoned = recoverStoryAnalysisExecution(createStoryAnalysisExecution(plan), false);
 assert.equal(abandoned.status, 'abandoned');

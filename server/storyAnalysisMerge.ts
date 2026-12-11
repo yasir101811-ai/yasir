@@ -237,10 +237,17 @@ export function mergeStoryAnalysisChunks(
       continue;
     }
     const existing = mergedCharacters[existingIndex];
-    // The first record is authoritative when it comes from the locked registry.
-    // A model-generated continuityLocked flag is untrusted and must never replace it.
-    // Fill unknown fields only; never overwrite an established identity.
+    // A registry record is the sole authority for appearance and voice.
+    // Never let model output fill even currently-empty identity fields on a locked record.
+    // The model's continuityLocked flag is untrusted and has no authority here.
+    const existingIsLocked = lockedCodes.has(normalizedKey(existing.permanentCharacterCode));
+    const immutableIdentityFields = new Set([
+      'permanentCharacterCode', 'ageRange', 'facialFeatures', 'hairstyle',
+      'hairColour', 'bodyBuild', 'identifyingTraits', 'wardrobeContinuity',
+      'voiceProfileName', 'voiceDeliveryStyle',
+    ]);
     for (const [field, value] of Object.entries(character)) {
+      if (existingIsLocked && immutableIdentityFields.has(field)) continue;
       if ((existing as unknown as Record<string, unknown>)[field] === undefined && value !== undefined) {
         (existing as unknown as Record<string, unknown>)[field] = value;
       }

@@ -12,14 +12,31 @@ export interface StoryExtractionResult {
 }
 
 function decodeXmlEntities(text: string): string {
-  return text
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_m, dec) => String.fromCodePoint(Number(dec)))
-    .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex) => String.fromCodePoint(parseInt(hex, 16)));
+  // Decode exactly one XML entity layer. Sequential replacements would
+  // incorrectly decode text such as &amp;#65; twice into "A".
+  return text.replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, (entity, token: string) => {
+    switch (token) {
+      case 'amp': return '&';
+      case 'lt': return '<';
+      case 'gt': return '>';
+      case 'quot': return '"';
+      case 'apos': return "'";
+      default: {
+        const codePoint = token.startsWith('#x')
+          ? Number.parseInt(token.slice(2), 16)
+          : Number.parseInt(token.slice(1), 10);
+        if (
+          !Number.isInteger(codePoint) ||
+          codePoint <= 0 ||
+          codePoint > 0x10ffff ||
+          (codePoint >= 0xd800 && codePoint <= 0xdfff)
+        ) {
+          throw new Error('DOCX contains an invalid XML character reference.');
+        }
+        return String.fromCodePoint(codePoint);
+      }
+    }
+  });
 }
 
 export async function extractStoryFromBuffer(

@@ -122,6 +122,13 @@ export function bindSceneCharacterReferences<T extends Record<string, unknown>>(
     });
     if (!character.referenceAssetId) {
       warnings.push(`Character "${character.name}" (${character.permanentCharacterCode}) has no primary reference photo registered.`);
+    } else if (!character.referenceAssetHash) {
+      warnings.push(`Character "${character.name}" (${character.permanentCharacterCode}) has a primary reference photo without a saved SHA-256 integrity check.`);
+    }
+    for (const assetId of character.additionalRefAssetIds || []) {
+      if (!character.additionalRefAssetHashes?.[assetId]) {
+        warnings.push(`Additional reference photo "${assetId}" for character "${character.name}" has no saved SHA-256 integrity check.`);
+      }
     }
   }
   return { ...scene, characterReferenceBindings: bindings, continuityWarnings: warnings };

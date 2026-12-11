@@ -3,7 +3,11 @@ import { validateCharacterExportReferences } from './characterExportIntegrity.ts
 
 const verified: Array<{ assetId: unknown; hash: unknown; label: string }> = [];
 const verify = (assetId: unknown, hash: unknown, label: string) => {
-  if (assetId !== undefined && assetId !== null && assetId !== '') verified.push({ assetId, hash, label });
+  if (assetId === undefined || assetId === null || assetId === '') return;
+  if (typeof hash !== 'string' || !/^[a-f0-9]{64}$/i.test(hash)) {
+    throw new Error(`${label} has no valid SHA-256 identity checksum`);
+  }
+  verified.push({ assetId, hash, label });
 };
 
 validateCharacterExportReferences(
@@ -33,4 +37,16 @@ assert.throws(
 assert.throws(
   () => validateCharacterExportReferences([], null, verify),
   /episode list is malformed/,
+);
+assert.throws(
+  () => validateCharacterExportReferences([{ name: 'Yasir', referenceAssetId: 'yasir-main' }], [], verify),
+  /Yasir primary portrait has no valid SHA-256/,
+);
+assert.throws(
+  () => validateCharacterExportReferences([{ name: 'Yasir', additionalRefAssetIds: ['yasir-side'], additionalRefAssetHashes: {} }], [], verify),
+  /Yasir additional portrait has no valid SHA-256/,
+);
+assert.throws(
+  () => validateCharacterExportReferences([], [{ episodeNumber: 2, scenes: [{ sceneNumber: 3, characterReferenceBindings: [{ permanentCharacterCode: 'CHAR-001', referenceAssetId: 'yasir-main', additionalRefAssetIds: [] }] }] }], verify),
+  /Episode 2 scene 3 character CHAR-001 primary portrait has no valid SHA-256/,
 );

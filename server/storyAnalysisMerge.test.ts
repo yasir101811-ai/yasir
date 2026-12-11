@@ -46,7 +46,7 @@ const locked = {
   voiceProfileName: 'Locked Urdu voice',
   voiceTone: 'Warm and calm',
   referenceAssetId: 'asset-primary-01',
-  referenceAssetHash: 'sha256-primary-01',
+  referenceAssetHash: 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
   additionalRefAssetIds: ['asset-front-01', 'asset-side-01'],
   additionalRefAssetHashes: { 'asset-front-01': 'a'.repeat(64), 'asset-side-01': 'b'.repeat(64) },
   facialFeatures: 'Exact locked oval face',
@@ -69,7 +69,7 @@ assert.equal(merged.extractedCharacters[0].hairstyle, 'Long black hair');
 assert.equal(merged.extractedCharacters[0].voiceProfileName, 'Locked Urdu voice');
 assert.equal(merged.extractedCharacters[0].voiceTone, 'Warm and calm');
 assert.equal(merged.extractedCharacters[0].referenceAssetId, 'asset-primary-01');
-assert.equal(merged.extractedCharacters[0].referenceAssetHash, 'sha256-primary-01');
+assert.equal(merged.extractedCharacters[0].referenceAssetHash, 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff');
 assert.deepEqual(merged.extractedCharacters[0].additionalRefAssetIds, ['asset-front-01', 'asset-side-01']);
 assert.deepEqual(merged.extractedCharacters[0].additionalRefAssetHashes, { 'asset-front-01': 'a'.repeat(64), 'asset-side-01': 'b'.repeat(64) });
 
@@ -94,7 +94,7 @@ assert.equal(protectedIdentity.facialFeatures, 'Exact locked oval face');
 assert.equal(protectedIdentity.hairstyle, 'Long black hair');
 assert.equal(protectedIdentity.voiceProfileName, 'Locked Urdu voice');
 assert.equal(protectedIdentity.referenceAssetId, 'asset-primary-01');
-assert.equal(protectedIdentity.referenceAssetHash, 'sha256-primary-01');
+assert.equal(protectedIdentity.referenceAssetHash, 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff');
 assert.deepEqual(protectedIdentity.additionalRefAssetIds, ['asset-front-01', 'asset-side-01']);
 assert.deepEqual(protectedIdentity.additionalRefAssetHashes, { 'asset-front-01': 'a'.repeat(64), 'asset-side-01': 'b'.repeat(64) });
 assert.equal(protectedIdentity.ageRange, undefined);
@@ -213,6 +213,49 @@ const malformedAdditionalReferenceHashes = chunk(0, {
 assert.throws(
   () => mergeStoryAnalysisChunks([malformedAdditionalReferenceHashes]),
   /additionalRefAssetHashes.*invalid asset hash/,
+);
+
+const malformedPrimaryReferenceHash = chunk(0, {
+  extractedCharacters: [{
+    permanentCharacterCode: 'CHAR-BAD-PRIMARY-HASH',
+    name: 'Bad Primary Hash',
+    role: 'Lead',
+    voiceProfileName: 'Urdu voice',
+    referenceAssetId: 'asset-primary',
+    referenceAssetHash: 'not-a-sha256',
+  }],
+});
+assert.throws(
+  () => mergeStoryAnalysisChunks([malformedPrimaryReferenceHash]),
+  /referenceAssetHash.*valid SHA-256/,
+);
+
+const orphanedPrimaryReferenceHash = chunk(0, {
+  extractedCharacters: [{
+    permanentCharacterCode: 'CHAR-ORPHAN-PRIMARY-HASH',
+    name: 'Orphan Primary Hash',
+    role: 'Lead',
+    voiceProfileName: 'Urdu voice',
+    referenceAssetHash: 'e'.repeat(64),
+  }],
+});
+assert.throws(
+  () => mergeStoryAnalysisChunks([orphanedPrimaryReferenceHash]),
+  /referenceAssetHash.*requires a registered referenceAssetId/,
+);
+
+const emptyPrimaryReferenceId = chunk(0, {
+  extractedCharacters: [{
+    permanentCharacterCode: 'CHAR-EMPTY-PRIMARY-ID',
+    name: 'Empty Primary ID',
+    role: 'Lead',
+    voiceProfileName: 'Urdu voice',
+    referenceAssetId: ' ',
+  }],
+});
+assert.throws(
+  () => mergeStoryAnalysisChunks([emptyPrimaryReferenceId]),
+  /referenceAssetId.*must not be empty/,
 );
 
 const orphanedAdditionalReferenceHash = chunk(0, {

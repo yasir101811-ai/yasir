@@ -15,6 +15,7 @@ import {
 import { getAutomaticStoryLimitError } from './storyLimits.ts';
 import { isTransientProviderError, reserveRetryAttemptQuota } from './jobRetryPolicy.ts';
 import { commitProviderCall, createProviderCallLedger, isValidProviderCallLedger, releaseProviderCall, settleProviderCall, type ProviderCallLedger } from './providerCallLedger.ts';
+import { mergeStoryAnalysisChunks, type StoryAnalysisCharacter, type StoryAnalysisChunkResult } from './storyAnalysisMerge.ts';
 
 export type JobType =
   | 'full_story_analysis'
@@ -686,19 +687,46 @@ ${storyText}`,
 
     const chars = Array.isArray(parsed.extractedCharacters) ? parsed.extractedCharacters : [];
     const locs = Array.isArray(parsed.locations) ? parsed.locations : [];
+    const lockedCharacters: StoryAnalysisCharacter[] = payload.characters
+      .filter((character) => character.continuityLocked)
+      .map((character) => ({
+        permanentCharacterCode: character.permanentCharacterCode,
+        name: character.name,
+        role: character.role,
+        ageRange: character.ageRange,
+        facialFeatures: character.facialFeatures || character.appearanceNotes,
+        hairstyle: character.hairstyle,
+        hairColour: character.hairColour,
+        bodyBuild: character.bodyBuild,
+        identifyingTraits: character.identifyingTraits,
+        wardrobeContinuity: character.wardrobeContinuity,
+        speakingStyle: character.speakingStyle,
+        voiceProfileName: character.voiceProfileName,
+        voiceDeliveryStyle: character.voiceDeliveryStyle,
+        continuityLocked: true,
+      }));
+    // Apply the canonical registry after model output. Prompt instructions alone
+    // cannot protect locked face, age, hair, build, wardrobe, voice or permanent IDs.
+    const merged = mergeStoryAnalysisChunks([{
+      chunkIndex: 0,
+      storyBible: String(parsed.storyBible || ''),
+      storyAnalysis: parsed.storyAnalysis as StoryAnalysisChunkResult['storyAnalysis'],
+      locations: locs as StoryAnalysisChunkResult['locations'],
+      extractedCharacters: chars as StoryAnalysisChunkResult['extractedCharacters'],
+    }], lockedCharacters);
     return {
       data: {
-        storyBibleAddition: String(parsed.storyBible || ''),
+        storyBibleAddition: merged.storyBible,
         storyAnalysis: {
-          ...(parsed.storyAnalysis as Record<string, unknown>),
+          ...merged.storyAnalysis,
           analyzedAt: new Date().toISOString(),
           analyzedByModel: model,
           reviewedByUser: false,
         },
-        locations: locs,
-        extractedCharacters: chars,
+        locations: merged.locations,
+        extractedCharacters: merged.extractedCharacters,
       },
-      summary: `Analyzed full story: ${chars.length} characters, ${locs.length} locations extracted via ${model} ($0.00).`,
+      summary: `Analyzed full story: ${merged.extractedCharacters.length} characters, ${merged.locations.length} locations extracted via ${model} ($0.00); locked registry identity enforced.`,
     };
   }
 

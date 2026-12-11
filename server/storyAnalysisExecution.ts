@@ -142,8 +142,13 @@ function assertExecution(execution: StoryAnalysisExecution): void {
       || execution.attempts.every((attempt) => attempt.state === 'succeeded'))) {
     throw new Error('A ready story analysis must have pending reserved chunks and no committed, failed, or released chunks.');
   }
-  if (execution.status === 'failed' && (failedCount !== 1 || committedCount > 0)) {
-    throw new Error('A failed story analysis must contain exactly one failed chunk and no committed call.');
+  if (execution.status === 'failed') {
+    const failedIndex = execution.attempts.findIndex((attempt) => attempt.state === 'failed');
+    if (failedCount !== 1 || committedCount > 0
+      || failedIndex !== succeededPrefixLength
+      || execution.attempts.slice(failedIndex + 1).some((attempt) => attempt.state !== 'released')) {
+      throw new Error('A failed story analysis must contain one failed chunk after the succeeded prefix and release every later chunk.');
+    }
   }
   if (execution.status === 'abandoned'
     && (failedCount > 0 || committedCount > 0 || releasedCount === 0
@@ -210,11 +215,18 @@ export function settleStoryChunk(
     && (typeof outcome.error !== 'string' || !outcome.error.trim())) {
     throw new Error('A failure reason is required.');
   }
-  const attempts = execution.attempts.map((item) => item.index !== index ? item : (
-    outcome.state === 'succeeded'
-      ? { ...item, state: 'succeeded' as const, result: outcome.result }
-      : { ...item, state: 'failed' as const, error: outcome.error.slice(0, 950) }
-  ));
+  const attempts = execution.attempts.map((item) => {
+    if (item.index === index) {
+      return outcome.state === 'succeeded'
+        ? { ...item, state: 'succeeded' as const, result: outcome.result }
+        : { ...item, state: 'failed' as const, error: outcome.error.slice(0, 950) };
+    }
+    // A terminal failure must not leave future chunk reservations held.
+    if (outcome.state === 'failed' && item.index > index && item.state === 'reserved') {
+      return { ...item, state: 'released' as const };
+    }
+    return item;
+  });
   const status = outcome.state === 'failed'
     ? 'failed'
     : attempts.every((item) => item.state === 'succeeded') ? 'completed' : 'ready';

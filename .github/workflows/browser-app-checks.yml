@@ -33,6 +33,8 @@ jobs:
         run: npm run test:story-analysis-merge
       - name: Test lossless long-story analysis plan
         run: npm run test:story-analysis-plan
+      - name: Test long-story execution and crash recovery
+        run: npm run test:story-analysis-execution
       - name: Test quota reservation ledger
         run: npm run test:quota-ledger
       - name: Test automatic retry quota policy

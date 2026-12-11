@@ -473,23 +473,37 @@ async function startServer() {
         return;
       }
       const meta = JSON.parse(fs.readFileSync(metaPath, 'utf-8')) as {
-        fileName: string;
-        mimeType: string;
-        sha256: string;
+        assetId?: unknown;
+        projectId?: unknown;
+        ownerId?: unknown;
+        fileName?: unknown;
+        mimeType?: unknown;
+        sha256?: unknown;
       };
+      if (meta.assetId !== assetId || meta.projectId !== projectId || meta.ownerId !== req.uid) {
+        res.status(500).json({ error: 'Asset ownership metadata is invalid.' });
+        return;
+      }
+      const safeFileName = sanitizeUploadFileName(meta.fileName);
+      if (typeof meta.mimeType !== 'string') {
+        res.status(500).json({ error: 'Asset MIME metadata is invalid.' });
+        return;
+      }
       const fileBytes = fs.readFileSync(filePath);
       const actualHash = crypto.createHash('sha256').update(fileBytes).digest('hex');
-      if (actualHash !== meta.sha256) {
+      if (typeof meta.sha256 !== 'string' || actualHash !== meta.sha256) {
         res.status(500).json({ error: 'File integrity checksum mismatch detected.' });
         return;
       }
+      assertUploadMimeMatches(meta.mimeType, fileBytes);
       const asAttachment = req.query.download === '1';
+      const asciiFileName = safeFileName.replace(/[^a-zA-Z0-9._-]/g, '_').replace(/"/g, '');
       res.setHeader('Content-Type', meta.mimeType);
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('X-Asset-SHA256', actualHash);
       res.setHeader(
         'Content-Disposition',
-        `${asAttachment ? 'attachment' : 'inline'}; filename="${meta.fileName.replace(/"/g, '')}"`
+        `${asAttachment ? 'attachment' : 'inline'}; filename="${asciiFileName}"; filename*=UTF-8''${encodeURIComponent(safeFileName)}`
       );
       res.send(fileBytes);
     } catch (err) {

@@ -1054,7 +1054,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                             const binding = scene.characterReferenceBindings?.find(
                               (item) => item.permanentCharacterCode.trim().toUpperCase() === code.trim().toUpperCase()
                             );
-                            const referenceAssetId = character?.referenceAssetId || binding?.referenceAssetId;
+                            const referenceAssetId = binding?.referenceAssetId || character?.referenceAssetId;
                             const referenceError = referenceAssetId ? characterReferenceErrors[referenceAssetId] : undefined;
                             const referencePreview = referenceAssetId ? characterReferencePreviews[referenceAssetId] : undefined;
                             return (

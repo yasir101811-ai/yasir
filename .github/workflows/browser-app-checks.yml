@@ -89,6 +89,8 @@ jobs:
         run: npm run test:listen-port
       - name: Test configurable persistent storage directory
         run: npm run test:storage-paths
+      - name: Test single-instance JSON storage lock
+        run: npm run test:single-instance-lock
       - name: Build browser application
         run: npm run build
       - name: Build deployment container image

@@ -39,4 +39,47 @@ const docxResult = await extractStoryFromBuffer(
 assert.equal(docxResult.extractedText, '  آغاز\tدرمیان\nاگلا & متن  \n\nاردو پیراگراف  ');
 assert.equal(docxResult.wordCount, 7);
 
+
+function makePdf(objects: string[]): Buffer {
+  let pdf = '%PDF-1.4\n';
+  const offsets = [0];
+  for (let index = 0; index < objects.length; index++) {
+    offsets.push(Buffer.byteLength(pdf, 'binary'));
+    pdf += (index + 1) + ' 0 obj\n' + objects[index] + '\nendobj\n';
+  }
+  const xrefOffset = Buffer.byteLength(pdf, 'binary');
+  pdf += 'xref\n0 ' + (objects.length + 1) + '\n0000000000 65535 f \n';
+  for (const offset of offsets.slice(1)) pdf += String(offset).padStart(10, '0') + ' 00000 n \n';
+  pdf += 'trailer\n<< /Size ' + (objects.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + xrefOffset + '\n%%EOF\n';
+  return Buffer.from(pdf, 'binary');
+}
+
+const pdfBuffer = makePdf([
+  '<< /Type /Catalog /Pages 2 0 R >>',
+  '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>',
+  '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 6 0 R >>',
+  '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 7 0 R >>',
+  '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  '<< /Length 49 >>\nstream\nBT /F1 12 Tf 50 750 Td (Hello PDF) Tj ET\nendstream',
+  '<< /Length 0 >>\nstream\n\nendstream',
+]);
+const pdfResult = await extractStoryFromBuffer(pdfBuffer, 'sample.pdf', 'application/pdf');
+assert.equal(pdfResult.sourceType, 'pdf');
+assert.equal(pdfResult.pageCount, 2);
+assert.match(pdfResult.extractedText, /Hello PDF/);
+assert.deepEqual(pdfResult.warnings, [
+  'Pages with no extractable text (possibly scanned images): 2. OCR is not connected in Free Mode.',
+]);
+
+const imageOnlyPdf = makePdf([
+  '<< /Type /Catalog /Pages 2 0 R >>',
+  '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+  '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << >> /Contents 4 0 R >>',
+  '<< /Length 0 >>\nstream\n\nendstream',
+]);
+await assert.rejects(
+  () => extractStoryFromBuffer(imageOnlyPdf, 'scanned.pdf', 'application/pdf'),
+  /scanned or image-only/,
+);
+
 console.log('Story extractor tests passed.');

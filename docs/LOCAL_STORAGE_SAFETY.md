@@ -9,12 +9,15 @@ The current server still stores jobs in `data/jobs.json` and daily quota records
 - On worker startup, quota reservations are reconciled against persisted jobs:
   - active pending/queued/processing jobs keep their reservation;
   - completed jobs with a still-reserved slot are committed;
-- processing jobs whose slot was already committed before a crash are not automatically replayed; they are marked failed with a clear message so a provider request is not silently duplicated;
+  - processing jobs whose slot was already committed before a crash are not automatically replayed; they are marked failed with a clear message so a provider request is not silently duplicated;
   - failed/cancelled jobs release a still-reserved slot;
   - reservations with no persisted job are released as interrupted enqueue attempts.
 - Tests cover malformed JSON, unexpected shapes, atomic write/read, temp cleanup, quota recovery states, and reservations crossing UTC midnight.
+- Added a lossless story chunking utility that keeps canonical non-overlapping source ranges separate from overlapping context windows. It avoids splitting UTF-16 surrogate pairs and can reconstruct the exact original source from core chunks. A focused test suite is registered in CI.
 
 ## Remaining limitations
+
+The story chunker is currently a tested foundation only; it is **not yet wired into AI story analysis or episode-plan orchestration**, and it does not merge model outputs, reconcile cross-chunk character identities/events, or validate chronology. Automatic AI processing therefore remains capped at 100,000 combined source characters. Do not raise that limit until end-to-end chunk processing and reconciliation are implemented and tested up to the editor's 180,000-character limit.
 
 The job file and usage file are still separate. A process crash can occur between writes, and recovery only reconciles quota against the job snapshot available at startup. This does not provide a transaction across files, cross-process locking, or safe multi-instance coordination. File flush/rename also does not prove survival of an ephemeral host's redeploy or disk loss.
 

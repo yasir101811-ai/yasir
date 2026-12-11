@@ -278,13 +278,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
         includedSections: res.includedSections,
       });
 
-      const binary = atob(res.zipBase64);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) {
-        bytes[i] = binary.charCodeAt(i);
-      }
-      const blob = new Blob([bytes], { type: 'application/zip' });
-      triggerBlobDownload(blob, res.bundleName);
+      triggerBlobDownload(res.blob, res.bundleName);
       await onRefresh();
       setDownloadMsg(
         `Verified flat ZIP downloaded (${res.fileCount} files, no nested ZIPs, SHA-256 ${res.zipSha256.slice(0, 12)}…).`

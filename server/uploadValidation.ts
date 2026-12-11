@@ -1,3 +1,5 @@
+import path from 'node:path';
+
 export type SupportedUploadMime =
   | 'image/png'
   | 'image/jpeg'
@@ -87,4 +89,17 @@ export function assertUploadSize(mime: string, byteSize: number): void {
   if (byteSize > 35 * 1024 * 1024) {
     throw new Error('File must not exceed 35 MB.');
   }
+}
+
+/** Return a bounded basename safe for metadata and download headers. */
+export function sanitizeUploadFileName(input: unknown): string {
+  if (typeof input !== 'string' || !input.trim() || /[\\x00-\\x1f\\x7f]/.test(input)) {
+    throw new Error('Invalid upload file name.');
+  }
+  const normalized = input.replace(/\\\\/g, '/');
+  const name = path.posix.basename(normalized).trim();
+  if (!name || name === '.' || name === '..') {
+    throw new Error('Invalid upload file name.');
+  }
+  return name.slice(0, 200);
 }

@@ -93,7 +93,7 @@ try {
 
   // Connect the deterministic long-story plan IDs to the real persisted quota batch.
   const { createStoryAnalysisPlan } = await import('./storyAnalysisPlan.ts');
-  const longStory = 'ابتدائی منظر۔\\n\\n' + 'Story continuity detail. '.repeat(1200) + '\\n\\nاختتام۔';
+  const longStory = 'ابتدائی منظر۔\n\n' + 'Story continuity detail. '.repeat(1200) + '\n\nاختتام۔';
   const longPlan = createStoryAnalysisPlan('job_quota_story_01', longStory, {
     maxChunkChars: 5000,
     contextChars: 100,

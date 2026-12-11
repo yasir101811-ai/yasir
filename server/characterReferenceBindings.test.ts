@@ -165,7 +165,7 @@ const unverifiedReferences = bindSceneCharacterReferences(
 );
 assert.equal(unverifiedReferences.continuityWarnings.length, 2);
 assert.match(unverifiedReferences.continuityWarnings[0], /primary reference photo without a saved SHA-256/i);
-assert.match(unverifiedReferences.continuityWarnings[1], /additional reference photo.*without a saved SHA-256/i);
+assert.match(unverifiedReferences.continuityWarnings[1], /additional reference photo.*no saved SHA-256/i);
 
 
 assert.throws(

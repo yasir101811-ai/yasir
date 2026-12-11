@@ -9,10 +9,10 @@ Delivery target: **Chrome browser only** on desktop/laptop and mobile. No PWA in
 
 | Area | Current status | Evidence / limitation |
 |---|---|---|
-| TypeScript | PASS | Latest successful CI runs `48779425028` (PR) and `48779416528` (push) on commit `58653bbbb92ecdede8ee6952b6c467b167299997` checked the application types. |
-| Production web build | PASS | Latest successful CI runs `48779425028` (PR) and `48779416528` (push) on commit `58653bbbb92ecdede8ee6952b6c467b167299997` completed the Vite production build. |
+| TypeScript | PASS | Latest successful CI runs `48780446444` (PR) and `48780439152` (push) on commit `6d3eb3d9c3c40ff36232b64ad19b057e99f5a2ac` checked the application types. |
+| Production web build | PASS | Latest successful CI runs `48780446444` (PR) and `48780439152` (push) on commit `6d3eb3d9c3c40ff36232b64ad19b057e99f5a2ac` completed the Vite production build. |
 | Automatic story length guard | PASS | Tests cover 100,000-character boundaries and combined Story Bible + selected story for episode planning. Oversized automatic requests are rejected; they are **not chunked**. |
-| Lossless story chunking foundation | CI PASS; NOT INTEGRATED | Run `48779425028` passed the chunker suite: deterministic core source ranges, separate overlap context, UTF-16 surrogate-pair boundary protection, and exact reconstruction. This utility is **not integrated into AI orchestration**; it does not yet provide chunk-by-chunk analysis or semantic reconciliation. |
+| Lossless story chunking foundation | CI PASS; NOT INTEGRATED | Run `48780446444` passed the chunker suite: deterministic core source ranges, separate overlap context, UTF-16 surrogate-pair boundary protection, and exact reconstruction. This utility is **not integrated into AI orchestration**; it does not yet provide chunk-by-chunk analysis or semantic reconciliation. |
 | Firestore security rules | CI PASS | Emulator tests exercise owner read/create and denial cases, including cross-user and unverified access, locked character identity protections, and server-managed user quota/storage counters. This does **not** prove the live Firebase project has the latest rules deployed. |
 | Free-tier eligibility messaging | HONESTLY UNVERIFIED | The model allowlist is not proof of project entitlement. Gemini access can fail with provider permission/quota errors. |
 | Chrome-only shell | SOURCE CHANGED | PWA/install workflow was removed from the source. Actual signed-in Chrome testing on desktop and mobile remains outstanding. |
@@ -22,13 +22,13 @@ Delivery target: **Chrome browser only** on desktop/laptop and mobile. No PWA in
 | MP4 / audio production | MANUAL WORKFLOW ONLY | Manual upload/download and prompt preparation exist. Automated video, image, Urdu TTS, and lip-sync providers are not verified as connected. |
 | Individual asset file writes | CI TESTED; PAIR NOT TRANSACTIONAL | Binary and metadata files are individually published through flushed same-directory temp files and atomic no-overwrite links; a metadata failure rolls back the newly written binary. A crash between the two files can still leave an orphan; local disk remains non-durable across ephemeral redeploys. |
 | Jobs, usage and media persistence | LOCAL-DISK SAFEGUARDS IMPROVED; NOT PRODUCTION-DURABLE | Jobs/usage JSON now fail closed on malformed data, use unique temp files + fsync + atomic rename, and startup reconciles orphaned quota reservations against persisted jobs. Processing jobs with already-committed quota are not auto-replayed after restart, preventing a second provider request. Uploaded assets and JSON files remain local disk; cross-process transactions, multi-instance coordination, and redeploy durability are not established. |
-| Quota accounting | IMPROVED FOR CURRENT SINGLE-CALL JOB FLOW; NOT PRODUCTION-SAFE | Each provider-attempt execution now commits its own reservation immediately before the provider call; every automatic transient retry receives a fresh reservation and consumes another daily slot. Provider configuration is preflighted before commit. A timeout/provider error after invocation begins is conservatively charged because the provider may have received it. The current generation functions issue one structured provider request per execution. A general per-call ledger for multi-call chunk pipelines is still not implemented. Jobs and quota remain separate local JSON files without cross-file transactions or multi-instance guarantees. |
+| Quota accounting | IMPROVED FOR CURRENT SINGLE-CALL JOB FLOW; NOT PRODUCTION-SAFE | Each provider-attempt execution now commits its own reservation immediately before the provider call; every automatic transient retry receives a fresh reservation and consumes another daily slot. Provider configuration is preflighted before commit. A timeout/provider error after invocation begins is conservatively charged because the provider may have received it. The current generation functions issue one structured provider request per execution. A general per-call ledger for multi-call chunk pipelines is still not implemented. Jobs and quota remain separate local JSON files without cross-file transactions or multi-instance guarantees. Retry policy tests now separately cover transient classification, unique retry reservation IDs, and quota-exhaustion stopping behavior. |
 
 ## Latest CI evidence
 
 Latest successful branch verification:
-- PR run ID: `48779425028`; push run ID: `48779416528`
-- Tested commit: `58653bbbb92ecdede8ee6952b6c467b167299997`
+- PR run ID: `48780446444`; push run ID: `48780439152`
+- Tested commit: `6d3eb3d9c3c40ff36232b64ad19b057e99f5a2ac`
 - Result: `success`
 - Completed: dependency installation, TypeScript, story-length safety, lossless chunking, quota reservation/recovery, atomic JSON persistence, story save limits, Free Mode model allowlist, upload/base64/MIME validation, atomic asset writes, Firestore Emulator security tests, and Vite production build.
 

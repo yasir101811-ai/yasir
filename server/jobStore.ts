@@ -425,6 +425,7 @@ export async function resumePendingJobs(): Promise<void> {
             bodyBuild: character.bodyBuild,
             identifyingTraits: character.identifyingTraits,
             wardrobeContinuity: character.wardrobeContinuity,
+            speakingStyle: character.speakingStyle,
             voiceProfileName: character.voiceProfileName,
             voiceDeliveryStyle: character.voiceDeliveryStyle,
             voiceTone: character.voiceTone,

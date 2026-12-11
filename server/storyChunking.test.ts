@@ -27,6 +27,25 @@ for (const chunk of emojiChunks) {
     chunk.sourceText.charCodeAt(chunk.sourceText.length - 1) <= 0xdbff));
 }
 assert.throws(() => reconstructStoryFromChunks(chunks.slice(1)), /missing, overlapping/);
+
+const skippedIndex = chunks.map((chunk) => ({ ...chunk }));
+skippedIndex[1].index += 1;
+assert.throws(() => reconstructStoryFromChunks(skippedIndex), /missing, overlapping/);
+
+const invalidContext = chunks.map((chunk) => ({ ...chunk }));
+invalidContext[0].contextText = 'tampered context';
+assert.throws(() => reconstructStoryFromChunks(invalidContext), /context does not contain/);
+
+const emptyCore = chunks.map((chunk) => ({ ...chunk }));
+emptyCore[0].sourceEnd = emptyCore[0].sourceStart;
+emptyCore[0].sourceText = '';
+assert.throws(() => reconstructStoryFromChunks(emptyCore), /missing, overlapping/);
+
+const splitSurrogate = [
+  { index: 0, sourceStart: 0, sourceEnd: 1, contextStart: 0, contextEnd: 1, sourceText: '\\uD83D', contextText: '\\uD83D' },
+  { index: 1, sourceStart: 1, sourceEnd: 2, contextStart: 1, contextEnd: 2, sourceText: '\\uDE00', contextText: '\\uDE00' },
+];
+assert.throws(() => reconstructStoryFromChunks(splitSurrogate), /surrogate pair/);
 assert.throws(() => splitStoryIntoChunks('abc', { maxChunkChars: 1 }), /at least 2/);
 assert.deepEqual(splitStoryIntoChunks(''), []);
 console.log('Lossless story chunking tests passed.');

@@ -5,6 +5,7 @@ import {
   createStoryAnalysisExecution,
   recoverStoryAnalysisExecution,
   settleStoryChunk,
+  validateStoryAnalysisExecution,
 } from './storyAnalysisExecution.ts';
 
 const source = 'کہانی کا آغاز۔\n\n' + 'Story detail. '.repeat(2400) + '\n\nاختتام۔';
@@ -41,6 +42,12 @@ assert.throws(
 );
 
 const initial = createStoryAnalysisExecution(plan);
+validateStoryAnalysisExecution(initial);
+const restoredExecution = JSON.parse(JSON.stringify(initial));
+validateStoryAnalysisExecution(restoredExecution);
+const invalidRestoredExecution = structuredClone(initial);
+invalidRestoredExecution.attempts[0].reservationId = 'job:tampered:story-chunk:001';
+assert.throws(() => validateStoryAnalysisExecution(invalidRestoredExecution), /ledger is invalid/);
 assert.equal(initial.status, 'ready');
 assert.ok(initial.attempts.every((item) => item.state === 'reserved'));
 

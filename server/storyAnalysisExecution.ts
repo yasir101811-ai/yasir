@@ -232,9 +232,10 @@ export function recoverStoryAnalysisExecution(
     }
     return attempt;
   });
-  const status = uncertain ? 'interrupted'
-    : attempts.some((attempt) => attempt.state === 'failed') ? 'failed'
-      : attempts.every((attempt) => attempt.state === 'succeeded') ? 'completed'
-        : parentIsActive ? 'ready' : 'abandoned';
+  const status = execution.status === 'abandoned' ? 'abandoned'
+    : uncertain ? 'interrupted'
+      : attempts.some((attempt) => attempt.state === 'failed') ? 'failed'
+        : attempts.every((attempt) => attempt.state === 'succeeded') ? 'completed'
+          : parentIsActive ? 'ready' : 'abandoned';
   return { ...execution, attempts, status };
 }

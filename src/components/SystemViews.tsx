@@ -175,7 +175,7 @@ export const SystemViews: React.FC<Props> = ({
               <div>Policy Allowlist (not proof of access): <span className="font-mono">gemini-4-hydrogen, gemini-3.5-flash-lite, local-llm</span></div>
               <div>Actual model access must be verified for this project in Live Diagnostics. A listed model is not a promise of free availability.</div>
               <div>Paid Models: Hard-blocked with &ldquo;This feature is unavailable in Free Mode.&rdquo;</div>
-              <div>Quota: {capabilities ? `${capabilities.dailyUsed}/${capabilities.dailyLimit} used today` : 'Tracked daily'}</div>
+              <div>Quota: {capabilities ? `${capabilities.dailyUsed}/${capabilities.dailyLimit} used/reserved today` : 'Tracked daily'}</div>
             </div>
           </div>
         </section>

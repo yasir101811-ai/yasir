@@ -421,7 +421,7 @@ async function startServer() {
       assertUploadSize(mimeType, buffer.length);
       assertUploadMimeMatches(mimeType, buffer);
       const safeFileName = path.basename(fileName).trim();
-      if (!safeFileName || safeFileName === '.' || safeFileName === '..' || /[\\x00-\\x1f\\x7f]/.test(safeFileName)) {
+      if (!safeFileName || safeFileName === '.' || safeFileName === '..' || /[\x00-\x1f\x7f]/.test(safeFileName)) {
         throw new Error('Invalid asset file name.');
       }
       const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
@@ -449,7 +449,7 @@ async function startServer() {
 
       res.status(201).json({
         assetId,
-        fileName: path.basename(fileName).slice(0, 200),
+        fileName: safeFileName.slice(0, 200),
         mimeType,
         byteSize: buffer.length,
         sha256,

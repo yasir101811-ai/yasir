@@ -416,12 +416,14 @@ async function startServer() {
       }
 
       const buffer = decodeStrictBase64(base64Data);
-      assertUploadMimeMatches(mimeType, buffer);
+      if (mimeType.startsWith('image/') && buffer.length > 10 * 1024 * 1024) {
+        res.status(400).json({ error: 'Character reference images must not exceed 10 MB.' });
+        return;
+      }
       if (buffer.length === 0 || buffer.length > 35 * 1024 * 1024) {
         res.status(400).json({ error: 'File must be between 1 byte and 35 MB.' });
         return;
       }
-
       const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
       const projectDir = resolveConfinedPath(ASSETS_BASE_DIR, req.uid!, projectId);
       fs.mkdirSync(projectDir, { recursive: true });

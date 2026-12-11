@@ -9,10 +9,10 @@ Delivery target: **Chrome browser only** on desktop/laptop and mobile. No PWA in
 
 | Area | Current status | Evidence / limitation |
 |---|---|---|
-| TypeScript | PASS | Latest successful CI runs `48778096159` (PR) and `48778086481` (push) on commit `0346a09101c823c2805fa947faa1295ef997031b` checked the application types. |
-| Production web build | PASS | Latest successful CI runs `48778096159` (PR) and `48778086481` (push) on commit `0346a09101c823c2805fa947faa1295ef997031b` completed the Vite production build. |
+| TypeScript | PASS | Latest successful CI runs `48778406611` (PR) and `48778399660` (push) on commit `c01674095ab3118100014fabb6e33738e21b7b55` checked the application types. |
+| Production web build | PASS | Latest successful CI runs `48778406611` (PR) and `48778399660` (push) on commit `c01674095ab3118100014fabb6e33738e21b7b55` completed the Vite production build. |
 | Automatic story length guard | PASS | Tests cover 100,000-character boundaries and combined Story Bible + selected story for episode planning. Oversized automatic requests are rejected; they are **not chunked**. |
-| Lossless story chunking foundation | CI PASS; NOT INTEGRATED | Run `48778096159` passed the chunker suite: deterministic core source ranges, separate overlap context, UTF-16 surrogate-pair boundary protection, and exact reconstruction. This utility is **not integrated into AI orchestration**; it does not yet provide chunk-by-chunk analysis or semantic reconciliation. |
+| Lossless story chunking foundation | CI PASS; NOT INTEGRATED | Run `48778406611` passed the chunker suite: deterministic core source ranges, separate overlap context, UTF-16 surrogate-pair boundary protection, and exact reconstruction. This utility is **not integrated into AI orchestration**; it does not yet provide chunk-by-chunk analysis or semantic reconciliation. |
 | Firestore security rules | CI PASS | Emulator tests exercise owner read/create and denial cases, including cross-user and unverified access, locked character identity protections, and server-managed user quota/storage counters. This does **not** prove the live Firebase project has the latest rules deployed. |
 | Free-tier eligibility messaging | HONESTLY UNVERIFIED | The model allowlist is not proof of project entitlement. Gemini access can fail with provider permission/quota errors. |
 | Chrome-only shell | SOURCE CHANGED | PWA/install workflow was removed from the source. Actual signed-in Chrome testing on desktop and mobile remains outstanding. |
@@ -27,8 +27,8 @@ Delivery target: **Chrome browser only** on desktop/laptop and mobile. No PWA in
 ## Latest CI evidence
 
 Latest successful branch verification:
-- PR run ID: `48778096159`; push run ID: `48778086481`
-- Tested commit: `0346a09101c823c2805fa947faa1295ef997031b`
+- PR run ID: `48778406611`; push run ID: `48778399660`
+- Tested commit: `c01674095ab3118100014fabb6e33738e21b7b55`
 - Result: `success`
 - Completed: dependency installation, TypeScript, story-length safety, lossless chunking, quota reservation/recovery, atomic JSON persistence, story save limits, Free Mode model allowlist, upload/base64/MIME validation, atomic asset writes, Firestore Emulator security tests, and Vite production build.
 

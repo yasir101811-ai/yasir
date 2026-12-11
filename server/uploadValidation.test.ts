@@ -35,5 +35,5 @@ assert.equal(sanitizeUploadFileName('  episode.mp4  '), 'episode.mp4');
 assert.equal(sanitizeUploadFileName('a'.repeat(250) + '.mp4').length, 200);
 assert.throws(() => sanitizeUploadFileName(''), /Invalid upload file name/);
 assert.throws(() => sanitizeUploadFileName('   '), /Invalid upload file name/);
-assert.throws(() => sanitizeUploadFileName('story\\nname.txt'), /Invalid upload file name/);
+assert.throws(() => sanitizeUploadFileName('story\nname.txt'), /Invalid upload file name/);
 assert.throws(() => sanitizeUploadFileName('.'), /Invalid upload file name/);

@@ -146,6 +146,8 @@ export async function extractStoryFromBuffer(
       }
     }
 
+    await pdfDoc.cleanup();
+
     const fullText = pageTexts.join('\n\n').trim();
     if (!fullText) {
       throw new Error(

@@ -181,10 +181,26 @@ export const DashboardAndDramasView: React.FC<Props> = ({
         project?: DramaProject;
         characters?: CharacterProfile[];
         episodes?: Episode[];
+        assets?: ProjectAsset[];
+        mediaIncluded?: boolean;
       };
+      const isProjectDataExport = parsed.format === 'dastaan-studio-project-data';
       if (
-        (parsed.format !== undefined && parsed.format !== 'dastaan-studio-backup') ||
+        (parsed.format !== undefined &&
+          parsed.format !== 'dastaan-studio-backup' &&
+          parsed.format !== 'dastaan-studio-project-data') ||
         (parsed.version !== undefined && parsed.version !== 1) ||
+        (isProjectDataExport && (parsed.mediaIncluded !== false || !Array.isArray(parsed.assets))) ||
+        (parsed.assets !== undefined && !Array.isArray(parsed.assets)) ||
+        (parsed.assets?.length ?? 0) > 200 ||
+        (parsed.assets || []).some((asset) =>
+          !asset || typeof asset !== 'object' ||
+          typeof asset.id !== 'string' || !asset.id.trim() ||
+          typeof asset.fileName !== 'string' ||
+          typeof asset.mimeType !== 'string' ||
+          (asset.sha256 !== undefined && !/^[a-f0-9]{64}$/i.test(asset.sha256)) ||
+          (asset.byteSize !== undefined && (!Number.isSafeInteger(asset.byteSize) || asset.byteSize < 0))
+        ) ||
         !parsed.project ||
         typeof parsed.project.title !== 'string' ||
         !parsed.project.title.trim() ||
@@ -234,9 +250,11 @@ export const DashboardAndDramasView: React.FC<Props> = ({
       await onReloadProjects();
       onSelectProject(restored.id);
       setStatusMsg(
-        charactersWithReferenceImages > 0
-          ? `Restored drama "${restored.title}". ${charactersWithReferenceImages} character(s) had reference images in the backup; media files are not transferred by JSON restore, so re-upload those images to re-establish visual references.`
-          : `Restored drama "${restored.title}" from backup JSON. Media files are not included.`
+        isProjectDataExport
+          ? `Restored drama "${restored.title}" from metadata-only project JSON. ${parsed.assets?.length ?? 0} media record(s) were described in the file, but media binaries are not included; re-upload required media and character reference images.`
+          : charactersWithReferenceImages > 0
+            ? `Restored drama "${restored.title}". ${charactersWithReferenceImages} character(s) had reference images in the backup; media files are not transferred by JSON restore, so re-upload those images to re-establish visual references.`
+            : `Restored drama "${restored.title}" from backup JSON. Media files are not included.`
       );
     } catch (err) {
       setStatusMsg(err instanceof Error ? err.message : 'Could not restore JSON backup.');

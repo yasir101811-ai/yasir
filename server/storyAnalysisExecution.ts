@@ -15,7 +15,7 @@ export interface StoryAnalysisExecution {
   jobId: string;
   sourceSha256: string;
   attempts: StoryChunkAttempt[];
-  status: 'ready' | 'running' | 'completed' | 'failed' | 'interrupted';
+  status: 'ready' | 'running' | 'completed' | 'failed' | 'interrupted' | 'abandoned';
 }
 
 /**
@@ -66,7 +66,7 @@ export function createStoryAnalysisExecution(plan: StoryAnalysisPlan): StoryAnal
 }
 
 function assertExecution(execution: StoryAnalysisExecution): void {
-  const validStatuses = ['ready', 'running', 'completed', 'failed', 'interrupted'];
+  const validStatuses = ['ready', 'running', 'completed', 'failed', 'interrupted', 'abandoned'];
   const validStates = ['reserved', 'committed', 'succeeded', 'failed', 'released'];
   if (!execution || execution.version !== 1
     || typeof execution.jobId !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(execution.jobId)
@@ -145,6 +145,11 @@ function assertExecution(execution: StoryAnalysisExecution): void {
   if (execution.status === 'failed' && (failedCount !== 1 || committedCount > 0)) {
     throw new Error('A failed story analysis must contain exactly one failed chunk and no committed call.');
   }
+  if (execution.status === 'abandoned'
+    && (failedCount > 0 || committedCount > 0 || releasedCount === 0
+      || execution.attempts.some((attempt) => attempt.state === 'reserved'))) {
+    throw new Error('An abandoned story analysis must contain only settled successes and released unstarted chunks.');
+  }
   if (execution.status === 'interrupted'
     && (failedCount !== 1 || committedCount > 0
       || !execution.attempts.some((attempt) => attempt.state === 'failed' && attempt.error?.includes('uncertain')))) {
@@ -157,7 +162,8 @@ export function commitNextStoryChunk(
   index: number,
 ): StoryAnalysisExecution {
   assertExecution(execution);
-  if (execution.status === 'failed' || execution.status === 'completed' || execution.status === 'interrupted') {
+  if (execution.status === 'failed' || execution.status === 'completed'
+    || execution.status === 'interrupted' || execution.status === 'abandoned') {
     throw new Error('Story analysis execution is not accepting another provider call.');
   }
   const attempt = execution.attempts[index];
@@ -229,6 +235,6 @@ export function recoverStoryAnalysisExecution(
   const status = uncertain ? 'interrupted'
     : attempts.some((attempt) => attempt.state === 'failed') ? 'failed'
       : attempts.every((attempt) => attempt.state === 'succeeded') ? 'completed'
-        : parentIsActive ? 'ready' : 'failed';
+        : parentIsActive ? 'ready' : 'abandoned';
   return { ...execution, attempts, status };
 }

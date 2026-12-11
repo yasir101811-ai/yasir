@@ -183,7 +183,7 @@ async function startServer() {
             assetId,
             projectId,
             ownerId: req.uid,
-            fileName: path.basename(fileName).slice(0, 200),
+            fileName: safeFileName.slice(0, 200),
             mimeType: resolvedMime,
             byteSize: buffer.length,
             sha256,
@@ -419,6 +419,11 @@ async function startServer() {
 
       const buffer = decodeStrictBase64(base64Data);
       assertUploadSize(mimeType, buffer.length);
+      assertUploadMimeMatches(mimeType, buffer);
+      const safeFileName = path.basename(fileName).trim();
+      if (!safeFileName || safeFileName === '.' || safeFileName === '..' || /[\\x00-\\x1f\\x7f]/.test(safeFileName)) {
+        throw new Error('Invalid asset file name.');
+      }
       const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
       const projectDir = resolveConfinedPath(ASSETS_BASE_DIR, req.uid!, projectId);
       fs.mkdirSync(projectDir, { recursive: true });
@@ -431,7 +436,7 @@ async function startServer() {
           assetId,
           projectId,
           ownerId: req.uid,
-          fileName: path.basename(fileName).slice(0, 200),
+          fileName: safeFileName.slice(0, 200),
           mimeType,
           byteSize: buffer.length,
           sha256,

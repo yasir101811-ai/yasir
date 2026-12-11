@@ -6,7 +6,7 @@ import fs from 'node:fs';
  */
 export function readRegularAssetFile(filePath: string): Buffer {
   const pathStat = fs.lstatSync(filePath);
-  if (pathStat.isSymbolicLink()) {
+  if (!pathStat.isFile()) {
     throw new Error('Stored asset path must be a regular file, not a symlink or special file.');
   }
   const noFollow = fs.constants.O_NOFOLLOW ?? 0;

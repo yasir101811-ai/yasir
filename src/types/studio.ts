@@ -75,6 +75,15 @@ export interface SceneShot {
   timeOfDay: string;
   charactersPresent: string[];
   characterCodes: string[];
+  characterReferenceBindings?: Array<{
+    permanentCharacterCode: string;
+    characterName: string;
+    referenceAssetId?: string;
+    referenceAssetHash?: string;
+    additionalRefAssetIds: string[];
+    identityLocked: boolean;
+  }>;
+  continuityWarnings?: string[];
   characterActions?: string;
   facialExpressions?: string;
   speakerId?: string;

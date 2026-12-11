@@ -152,6 +152,9 @@ export async function extractStoryFromBuffer(
         `This PDF (${totalPages} page${totalPages === 1 ? '' : 's'}) appears to be scanned or image-only with no extractable text layer. OCR is not connected in Free Mode.`
       );
     }
+    warnings.push(
+      'PDF text is reconstructed from page layout; spacing and reading order may differ from the original document.'
+    );
     if (emptyPages.length > 0) {
       warnings.push(
         `Pages with no extractable text (possibly scanned images): ${emptyPages.join(', ')}. OCR is not connected in Free Mode.`

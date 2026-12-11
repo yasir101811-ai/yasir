@@ -158,7 +158,7 @@ async function run() {
       updatedAt: serverTimestamp(),
     }));
     await assertFails(updateDoc(doc(owner, 'users/owner_1'), {
-      dailyFreeAiCalls: 0,
+      dailyFreeAiCalls: 1,
       updatedAt: serverTimestamp(),
     }));
     await assertFails(updateDoc(doc(owner, 'users/owner_1'), {
@@ -166,7 +166,7 @@ async function run() {
       updatedAt: serverTimestamp(),
     }));
     await assertFails(updateDoc(doc(owner, 'users/owner_1'), {
-      storageBytesUsed: 0,
+      storageBytesUsed: 1,
       updatedAt: serverTimestamp(),
     }));
 

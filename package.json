@@ -15,6 +15,7 @@
     "test:quota-ledger": "tsx server/quotaLedger.test.ts",
     "test:atomic-json": "tsx server/atomicJsonFile.test.ts",
     "test:story-input-limits": "tsx src/lib/storyInputLimits.test.ts",
+    "test:free-tier-models": "tsx server/freeTierPolicy.test.ts",
     "test:rules": "firebase emulators:exec --only firestore --project demo-dastaan-studio \"tsx firestore.rules.test.ts\""
   },
   "dependencies": {

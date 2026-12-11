@@ -87,5 +87,7 @@ jobs:
         run: npm run test:story-extractor
       - name: Test configurable hosting port
         run: npm run test:listen-port
+      - name: Test configurable persistent storage directory
+        run: npm run test:storage-paths
       - name: Build browser application
         run: npm run build

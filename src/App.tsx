@@ -66,7 +66,7 @@ import { EpisodeStudioTab } from './components/EpisodeStudioTab';
 import { JobsAndFilesView } from './components/JobsAndFilesView';
 import { SystemViews } from './components/SystemViews';
 import { FreeModeConfirmModal } from './components/FreeModeConfirmModal';
-import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
+import { OfflineIndicator } from './components/PWAInstallButton';
 
 export type StudioSection =
   | 'dashboard'
@@ -632,7 +632,6 @@ export default function App() {
                 >
                   Sign in with Google (Free)
                 </button>
-                <PWAInstallButton />
               </div>
             </div>
 
@@ -719,8 +718,6 @@ export default function App() {
                   <Globe className="w-3.5 h-3.5" />
                   {lang === 'en' ? 'اردو' : 'English'}
                 </button>
-
-                <PWAInstallButton />
 
                 <span className="hidden sm:inline text-xs text-slate-600 dark:text-slate-400 truncate max-w-[160px]">
                   {user.email}

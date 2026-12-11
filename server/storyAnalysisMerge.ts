@@ -87,6 +87,9 @@ function validateCharacter(character: StoryAnalysisCharacter, field: string): vo
   }
   for (const key of ['permanentCharacterCode', 'name', 'role', 'voiceProfileName'] as const) {
     assertString(character[key], `${field}.${key}`);
+    if (!character[key].trim()) {
+      throw new Error(`Story analysis field "${field}.${key}" must not be empty.`);
+    }
   }
   for (const key of [
     'ageRange', 'facialFeatures', 'hairstyle', 'hairColour', 'bodyBuild',
@@ -174,6 +177,14 @@ export function mergeStoryAnalysisChunks(
     validateChunkResult(chunk, index);
   });
   lockedCharacters.forEach((character, index) => validateCharacter(character, `lockedCharacters[${index}]`));
+  const lockedCodes = new Set<string>();
+  for (const character of lockedCharacters) {
+    const code = normalizedKey(character.permanentCharacterCode);
+    if (lockedCodes.has(code)) {
+      throw new Error(`Locked character registry contains duplicate permanent character code "${character.permanentCharacterCode}".`);
+    }
+    lockedCodes.add(code);
+  }
 
   const events = ordered.flatMap((chunk) =>
     [...chunk.storyAnalysis.events]

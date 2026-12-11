@@ -111,3 +111,6 @@ The earlier sections above contain historical snapshots. The following is the cu
 - Empty/whitespace-only TXT uploads continue to be rejected, while meaningful whitespace around story content is retained.
 - Added a regression test covering Urdu Unicode, leading/trailing spaces, blank lines, CRLF normalization, character/word counts, byte-size reporting, and whitespace-only rejection. The test is included in CI.
 - This change is awaiting Push and PR CI. It does not claim DOCX/PDF extraction is lossless for every document feature; scanned PDF OCR remains unavailable in Free Mode.
+
+- DOCX extraction now processes Word text runs and explicit tab/line-break elements in document order, and retains whitespace inside paragraphs rather than trimming it away. Added a generated DOCX fixture covering Urdu text, XML entities, tabs, line breaks, paragraph boundaries, and leading/trailing spaces.
+- The extractor regression suite currently covers TXT and DOCX. PDF extraction still needs dedicated fixtures for reading order, page boundaries, empty/scanned pages, and Urdu text; OCR remains unavailable.

@@ -30,6 +30,7 @@ import { assertUploadMimeMatches, assertUploadSize, decodeStrictBase64, sanitize
 import { writeNewFileAtomic } from './server/atomicAssetFile.ts';
 import { readRegularAssetFile } from './server/assetFilesystem.ts';
 import { getProviderMatrix, probeGeminiTextAccess } from './server/providers/providerRegistry.ts';
+import { resolveAppPort } from './server/listenPort.ts';
 
 const firebaseConfigPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
 const firebaseConfig = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf-8')) as {
@@ -879,7 +880,7 @@ async function startServer() {
   // If persisted state is corrupt, fail startup visibly instead of serving an empty/reset view.
   await resumePendingJobs();
 
-  const PORT = 3000;
+  const PORT = resolveAppPort(process.env.PORT);
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Dastaan Studio server running on http://0.0.0.0:${PORT} (Free Mode active)`);
   });

@@ -103,6 +103,17 @@ function validateCharacter(character: StoryAnalysisCharacter, field: string): vo
   ] as const) {
     if (character[key] !== undefined) assertString(character[key], `${field}.${key}`);
   }
+  if (character.referenceAssetId !== undefined && !character.referenceAssetId.trim()) {
+    throw new Error(`Story analysis field "${field}.referenceAssetId" must not be empty.`);
+  }
+  if (character.referenceAssetHash !== undefined) {
+    if (!/^[a-f0-9]{64}$/i.test(character.referenceAssetHash)) {
+      throw new Error(`Story analysis field "${field}.referenceAssetHash" must be a valid SHA-256 hash.`);
+    }
+    if (!character.referenceAssetId?.trim()) {
+      throw new Error(`Story analysis field "${field}.referenceAssetHash" requires a registered referenceAssetId.`);
+    }
+  }
   if (character.additionalRefAssetIds !== undefined) {
     assertStringArray(character.additionalRefAssetIds, `${field}.additionalRefAssetIds`);
     if (character.additionalRefAssetIds.some((assetId) => !assetId.trim())) {

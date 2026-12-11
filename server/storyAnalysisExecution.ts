@@ -105,15 +105,17 @@ function assertExecution(execution: StoryAnalysisExecution): void {
     throw new Error('A completed story analysis must have every chunk succeeded.');
   }
   if (execution.status === 'ready'
-    && (committedCount > 0 || failedCount > 0 || releasedCount > 0)) {
-    throw new Error('A ready story analysis cannot contain committed, failed, or released chunks.');
+    && (committedCount > 0 || failedCount > 0 || releasedCount > 0
+      || execution.attempts.every((attempt) => attempt.state === 'succeeded'))) {
+    throw new Error('A ready story analysis must have pending reserved chunks and no committed, failed, or released chunks.');
   }
   if (execution.status === 'failed' && (failedCount + releasedCount === 0 || committedCount > 0)) {
     throw new Error('A failed story analysis must contain a failed or released chunk and no committed call.');
   }
   if (execution.status === 'interrupted'
-    && (failedCount === 0 || !execution.attempts.some((attempt) => attempt.error?.includes('uncertain')))) {
-    throw new Error('An interrupted story analysis must preserve an uncertain provider outcome.');
+    && (failedCount === 0 || committedCount > 0
+      || !execution.attempts.some((attempt) => attempt.error?.includes('uncertain')))) {
+    throw new Error('An interrupted story analysis must preserve one settled uncertain provider outcome and no committed call.');
   }
 }
 

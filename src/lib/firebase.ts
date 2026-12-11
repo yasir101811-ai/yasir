@@ -78,7 +78,7 @@ export async function testConnection(): Promise<{ ok: boolean; error?: string }>
     const message = typeof candidate?.message === 'string' ? candidate.message : String(error);
 
     // A server-side permission denial proves that Firestore was reached; it is expected for this probe path.
-    if (code === 'permission-den-denied' || code === 'permission-denied' || code === 'unauthenticated') {
+    if (code === 'permission-denied' || code === 'unauthenticated') {
       return { ok: true };
     }
 

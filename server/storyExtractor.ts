@@ -32,8 +32,8 @@ export async function extractStoryFromBuffer(
 
   // 1. Plain Text (.txt)
   if (lower.endsWith('.txt') || mimeType === 'text/plain') {
-    const text = buffer.toString('utf-8').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').trim();
-    if (!text) {
+    const text = buffer.toString('utf-8').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+    if (!text.trim()) {
       throw new Error('The uploaded TXT file is empty.');
     }
     const words = text.split(/\s+/).filter(Boolean).length;

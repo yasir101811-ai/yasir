@@ -29,7 +29,7 @@ export function getProviderMatrix(): ProviderStatus[] {
       configured: hasGeminiKey,
       connected: false,
       freeTierEligible: true,
-      modelOrEndpoint: 'gemini-4-hydrogen / gemini-3.5-flash-lite',
+      modelOrEndpoint: 'gemini-4-hydrogen',
       statusMessage: hasGeminiKey
         ? 'API key is configured, but this synchronous status does not verify model access. Run Diagnostics for a live Gemini test.'
         : 'GEMINI_API_KEY not set on server. Manual Story Bible, planning & exports remain active.',

@@ -33,7 +33,7 @@ A quota slot is committed just before entering the provider call. If the process
 
 ## Tests
 
-Run `npm run test:quota-ledger`. Tests cover duplicate reserve/commit/release, daily limit enforcement, retry IDs, legacy usage migration, reservations crossing UTC midnight, and startup reconciliation states. The job worker also allocates a fresh reservation for every automatic transient retry. This suite is included in GitHub Actions.
+Run `npm run test:quota-ledger` and `npm run test:job-retry-policy`. The quota ledger tests cover duplicate reserve/commit/release, daily limit enforcement, retry IDs, legacy usage migration, reservations crossing UTC midnight, and startup reconciliation states. The retry-policy tests cover transient-error classification, a distinct reservation ID for each automatic retry, and stopping retries when the daily quota reservation fails. The worker uses the same tested helper to allocate each retry reservation. Both suites are included in GitHub Actions.
 
 ## Known limits — not yet production-safe
 

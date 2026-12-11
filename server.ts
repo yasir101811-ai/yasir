@@ -153,6 +153,11 @@ async function startServer() {
         return;
       }
 
+      const safeFileName = path.basename(fileName).trim();
+      if (!safeFileName || safeFileName === '.' || safeFileName === '..' || /[\x00-\x1f\x7f]/.test(safeFileName)) {
+        throw new Error('Invalid story file name.');
+      }
+
       const buffer = decodeStrictBase64(base64Data);
       if (buffer.length === 0 || buffer.length > 25 * 1024 * 1024) {
         res.status(400).json({ error: 'Story file must be between 1 byte and 25 MB.' });

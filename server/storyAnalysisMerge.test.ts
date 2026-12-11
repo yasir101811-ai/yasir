@@ -44,6 +44,10 @@ const locked = {
   name: 'Ayesha',
   role: 'Lead',
   voiceProfileName: 'Locked Urdu voice',
+  voiceTone: 'Warm and calm',
+  referenceAssetId: 'asset-primary-01',
+  referenceAssetHash: 'sha256-primary-01',
+  additionalRefAssetIds: ['asset-front-01', 'asset-side-01'],
   facialFeatures: 'Exact locked oval face',
   hairstyle: 'Long black hair',
   continuityLocked: true,
@@ -62,6 +66,10 @@ assert.equal(merged.extractedCharacters.length, 1);
 assert.equal(merged.extractedCharacters[0].facialFeatures, 'Exact locked oval face');
 assert.equal(merged.extractedCharacters[0].hairstyle, 'Long black hair');
 assert.equal(merged.extractedCharacters[0].voiceProfileName, 'Locked Urdu voice');
+assert.equal(merged.extractedCharacters[0].voiceTone, 'Warm and calm');
+assert.equal(merged.extractedCharacters[0].referenceAssetId, 'asset-primary-01');
+assert.equal(merged.extractedCharacters[0].referenceAssetHash, 'sha256-primary-01');
+assert.deepEqual(merged.extractedCharacters[0].additionalRefAssetIds, ['asset-front-01', 'asset-side-01']);
 
 const hostileLockedOverride = chunk(0, {
   extractedCharacters: [{
@@ -83,6 +91,9 @@ assert.equal(protectedIdentity.permanentCharacterCode, 'CHAR-LOCKED');
 assert.equal(protectedIdentity.facialFeatures, 'Exact locked oval face');
 assert.equal(protectedIdentity.hairstyle, 'Long black hair');
 assert.equal(protectedIdentity.voiceProfileName, 'Locked Urdu voice');
+assert.equal(protectedIdentity.referenceAssetId, 'asset-primary-01');
+assert.equal(protectedIdentity.referenceAssetHash, 'sha256-primary-01');
+assert.deepEqual(protectedIdentity.additionalRefAssetIds, ['asset-front-01', 'asset-side-01']);
 assert.equal(protectedIdentity.ageRange, undefined);
 assert.equal(protectedIdentity.hairColour, undefined);
 assert.equal(protectedIdentity.bodyBuild, undefined);
@@ -136,6 +147,13 @@ assert.throws(
   () => mergeStoryAnalysisChunks([malformedLocation]),
   /associatedCharacters.*array of strings/,
 );
+const malformedReferenceAssets = chunk(0);
+(malformedReferenceAssets.extractedCharacters[0] as unknown as { additionalRefAssetIds: unknown }).additionalRefAssetIds = ['valid', 7];
+assert.throws(
+  () => mergeStoryAnalysisChunks([malformedReferenceAssets]),
+  /additionalRefAssetIds.*array of strings/,
+);
+
 const malformedCharacter = chunk(0);
 (malformedCharacter.extractedCharacters[0] as unknown as { continuityLocked: unknown }).continuityLocked = 'yes';
 assert.throws(

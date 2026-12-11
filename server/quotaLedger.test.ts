@@ -118,3 +118,19 @@ assert.equal(getQuotaSnapshot(recovery, date, 5).remaining, 3);
 assert.equal(recovery?.days?.[date]?.reservations['recovery-failed'], 'released');
 assert.equal(recovery?.days?.[date]?.reservations['recovery-orphan'], 'released');
 console.log('Quota restart reconciliation tests passed (active holds retained, completed committed, failed/orphaned released).');
+
+// Crash point: the durable job intent says "committed", but the separate quota
+// file still says "reserved". Startup reconciliation must conservatively charge
+// that uncertain call and release every later unstarted chunk.
+let intentBeforeQuotaCommit: UserUsageLedger | undefined;
+intentBeforeQuotaCommit = reserveQuotaBatch(intentBeforeQuotaCommit, date, ['chunk-intent-1', 'chunk-intent-2'], 5);
+intentBeforeQuotaCommit = reconcileQuotaReservations(intentBeforeQuotaCommit, {
+  'chunk-intent-1': 'completed',
+  'chunk-intent-2': 'failed',
+});
+assert.deepEqual(getQuotaSnapshot(intentBeforeQuotaCommit, date, 5), {
+  date, used: 1, committed: 1, reserved: 0, limit: 5, remaining: 4,
+});
+assert.equal(intentBeforeQuotaCommit?.days?.[date]?.reservations['chunk-intent-1'], 'committed');
+assert.equal(intentBeforeQuotaCommit?.days?.[date]?.reservations['chunk-intent-2'], 'released');
+console.log('Crash-point quota intent reconciliation passed (uncertain intent charged; future chunk released).');

@@ -65,3 +65,8 @@ assert.throws(
 );
 
 console.log('Export asset integrity tests passed.');
+
+assert.throws(
+  () => verifyExportAsset({ ...request, fileName: 'renamed.mp4' }, 'project_1', 'user_1', metadata, bytes, new Set()),
+  /different project or owner/,
+);

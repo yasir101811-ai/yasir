@@ -81,6 +81,8 @@ try {
   const completed = await waitForTerminalJob(jobs.getUserJob, firstOwner, first.job.id);
   assert.equal(completed.status, 'completed');
   assert.equal(completed.attempts, 2);
+  assert.deepEqual(completed.providerCalls?.map((call: { state: string }) => call.state), ['failed', 'succeeded']);
+  assert.equal(completed.providerCalls?.length, 2);
   assert.equal(firstScenarioCalls, 2);
   assert.equal(quota.getUserUsage(firstOwner).used, 2);
   assert.equal(quota.getUserUsage(firstOwner).committed, 2);
@@ -116,6 +118,7 @@ try {
   const failed = await waitForTerminalJob(jobs.getUserJob, secondOwner, second.job.id);
   assert.equal(failed.status, 'failed');
   assert.equal(failed.attempts, 1);
+  assert.deepEqual(failed.providerCalls?.map((call: { state: string }) => call.state), ['failed']);
   assert.match(failed.errorMessage || '', /automatic retry stopped: Daily Free Mode limit reached/i);
   assert.equal(secondScenarioCalls, 1);
   assert.equal(quota.getUserUsage(secondOwner).used, limit);

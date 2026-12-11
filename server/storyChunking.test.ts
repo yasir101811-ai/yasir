@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import { reconstructStoryFromChunks, splitStoryIntoChunks } from './storyChunking.ts';
+
+const source = ('پہلا منظر۔ کردار گھر میں داخل ہوتا ہے۔\n\n' +
+  'دوسرا منظر: وہ اپنی پرانی بات یاد کرتا ہے۔\n' +
+  'تیسرا منظر!\n\n').repeat(900);
+const chunks = splitStoryIntoChunks(source, { maxChunkChars: 700, contextChars: 80 });
+
+assert.ok(chunks.length > 1);
+assert.equal(reconstructStoryFromChunks(chunks), source);
+assert.equal(chunks[0].sourceStart, 0);
+assert.equal(chunks.at(-1)?.sourceEnd, source.length);
+for (const chunk of chunks) {
+  assert.ok(chunk.sourceText.length <= 700);
+  assert.equal(chunk.sourceText, source.slice(chunk.sourceStart, chunk.sourceEnd));
+  assert.equal(chunk.contextText, source.slice(chunk.contextStart, chunk.contextEnd));
+}
+assert.ok(chunks.some((chunk) => chunk.contextStart < chunk.sourceStart));
+assert.ok(chunks.some((chunk) => chunk.contextEnd > chunk.sourceEnd));
+
+const emojiStory = 'A'.repeat(9) + '😀' + 'B'.repeat(20);
+const emojiChunks = splitStoryIntoChunks(emojiStory, { maxChunkChars: 10, contextChars: 2 });
+assert.equal(reconstructStoryFromChunks(emojiChunks), emojiStory);
+for (const chunk of emojiChunks) {
+  assert.ok(!(chunk.sourceText.charCodeAt(0) >= 0xdc00 && chunk.sourceText.charCodeAt(0) <= 0xdfff));
+  assert.ok(!(chunk.sourceText.charCodeAt(chunk.sourceText.length - 1) >= 0xd800 &&
+    chunk.sourceText.charCodeAt(chunk.sourceText.length - 1) <= 0xdbff));
+}
+assert.throws(() => reconstructStoryFromChunks(chunks.slice(1)), /missing, overlapping/);
+assert.throws(() => splitStoryIntoChunks('abc', { maxChunkChars: 1 }), /at least 2/);
+assert.deepEqual(splitStoryIntoChunks(''), []);
+console.log('Lossless story chunking tests passed.');

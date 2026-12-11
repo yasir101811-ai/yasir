@@ -88,7 +88,11 @@ async function failureReleasesAllLaterReservations(): Promise<void> {
     async persistExecution(next) { saved = next; },
     async commitQuota() {},
     async settleQuota(id, outcome) { settled.push(`${id}:${outcome}`); },
-    async releaseQuota(id) { released.push(id); },
+    async releaseQuota(id) {
+      assert.equal(saved.status, 'failed', 'failure must be persisted before quota release');
+      assert.equal(saved.attempts[1].state, 'released', 'future chunk release must be durable first');
+      released.push(id);
+    },
     async analyzeChunk(chunk) {
       if (chunk.index === 0) throw new Error('Provider rejected first chunk');
       return result(chunk.index);

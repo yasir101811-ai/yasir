@@ -124,7 +124,50 @@ try {
   assert.equal(quota.getUserUsage(secondOwner).used, limit);
   assert.equal(quota.getUserUsage(secondOwner).reserved, 0);
 
-  console.log('Job retry integration tests passed (real worker retry consumes a second slot; exhausted quota stops retry).');
+  // Cancelling while the provider request is in flight must preserve the
+  // cancelled job state while still settling the already-charged provider call.
+  const cancelOwner = 'retry-integration-cancel-in-flight';
+  let signalStarted!: () => void;
+  let releaseProvider!: () => void;
+  const providerStarted = new Promise<void>((resolve) => { signalStarted = resolve; });
+  const providerGate = new Promise<void>((resolve) => { releaseProvider = resolve; });
+  globalThis.fetch = (async () => {
+    signalStarted();
+    await providerGate;
+    return new Response(JSON.stringify({
+      choices: [{ message: { content: JSON.stringify(analysis) } }],
+    }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }) as typeof fetch;
+
+  const cancelPending = await jobs.enqueueJob({
+    ownerId: cancelOwner,
+    projectId: 'project-cancel',
+    jobType: 'full_story_analysis',
+    model: 'local-llm',
+    idempotencyKey: 'cancel-in-flight',
+    payload,
+  });
+  await providerStarted;
+  const cancelled = await jobs.cancelUserJob(cancelOwner, cancelPending.job.id);
+  assert.equal(cancelled.status, 'cancelled');
+  releaseProvider();
+
+  let settledCancelled: any;
+  for (let attempt = 0; attempt < 120; attempt += 1) {
+    settledCancelled = await jobs.getUserJob(cancelOwner, cancelPending.job.id);
+    if (settledCancelled?.providerCalls?.[0]?.state === 'succeeded') break;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  assert.equal(settledCancelled.status, 'cancelled');
+  assert.deepEqual(settledCancelled.providerCalls?.map((call: { state: string }) => call.state), ['succeeded']);
+  assert.equal(quota.getUserUsage(cancelOwner).used, 1);
+  assert.equal(quota.getUserUsage(cancelOwner).committed, 1);
+  assert.equal(quota.getUserUsage(cancelOwner).reserved, 0);
+
+  console.log('Job retry integration tests passed (retry quota, exhausted quota, and cancellation settlement).');
 } finally {
   globalThis.fetch = originalFetch;
   if (originalLocalUrl === undefined) delete process.env.LOCAL_LLM_BASE_URL;

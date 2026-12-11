@@ -25,6 +25,7 @@ import {
 } from './server/jobStore.ts';
 import { extractStoryFromBuffer } from './server/storyExtractor.ts';
 import { assertUploadMimeMatches, decodeStrictBase64 } from './server/uploadValidation.ts';
+import { writeNewFileAtomic } from './server/atomicAssetFile.ts';
 import { getProviderMatrix, probeGeminiTextAccess } from './server/providers/providerRegistry.ts';
 
 const firebaseConfigPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
@@ -171,20 +172,24 @@ async function startServer() {
         assetId = `story_${crypto.randomBytes(6).toString('hex')}`;
         const projectDir = resolveConfinedPath(ASSETS_BASE_DIR, req.uid!, projectId);
         fs.mkdirSync(projectDir, { recursive: true });
-        fs.writeFileSync(resolveConfinedPath(projectDir, `${assetId}.bin`), buffer);
-        fs.writeFileSync(
-          resolveConfinedPath(projectDir, `${assetId}.meta.json`),
-          JSON.stringify({
+        const assetPath = resolveConfinedPath(projectDir, `${assetId}.bin`);
+        const metaPath = resolveConfinedPath(projectDir, `${assetId}.meta.json`);
+        writeNewFileAtomic(assetPath, buffer);
+        try {
+          writeNewFileAtomic(metaPath, Buffer.from(JSON.stringify({
             assetId,
             projectId,
             ownerId: req.uid,
             fileName: path.basename(fileName).slice(0, 200),
-            mimeType: mimeType || 'application/octet-stream',
+            mimeType: resolvedMime,
             byteSize: buffer.length,
             sha256,
             createdAt: new Date().toISOString(),
-          })
-        );
+          })));
+        } catch (error) {
+          try { fs.unlinkSync(assetPath); } catch { /* keep original metadata error */ }
+          throw error;
+        }
       }
 
       res.json({
@@ -422,10 +427,9 @@ async function startServer() {
       const filePath = resolveConfinedPath(projectDir, `${assetId}.bin`);
       const metaPath = resolveConfinedPath(projectDir, `${assetId}.meta.json`);
 
-      fs.writeFileSync(filePath, buffer);
-      fs.writeFileSync(
-        metaPath,
-        JSON.stringify({
+      writeNewFileAtomic(filePath, buffer);
+      try {
+        writeNewFileAtomic(metaPath, Buffer.from(JSON.stringify({
           assetId,
           projectId,
           ownerId: req.uid,
@@ -434,8 +438,11 @@ async function startServer() {
           byteSize: buffer.length,
           sha256,
           createdAt: new Date().toISOString(),
-        })
-      );
+        })));
+      } catch (error) {
+        try { fs.unlinkSync(filePath); } catch { /* keep original metadata error */ }
+        throw error;
+      }
 
       res.status(201).json({
         assetId,

@@ -15,11 +15,14 @@ Users simply open Google Chrome and visit the deployed website. Keep the app usa
 
 ## 3. Deployment
 
-The web app and Express backend run together on port `3000`:
+The web app and Express backend run together on port `3000` by default. Hosting platforms can provide their assigned port through the validated `PORT` environment variable:
 
 ```bash
 npm run build
-NODE_ENV=production npm start
+NODE_ENV=production PORT=3000 npm start
 ```
+
+
+The server rejects invalid `PORT` values and accepts only integers from 1 through 65535. If `PORT` is omitted, it uses 3000.
 
 The production host must support HTTPS, the Express API routes, authentication callback origins, and persistent storage appropriate for the selected deployment. A successful build alone does not prove the deployed app works; verify login, story upload, project persistence, generation jobs, and downloads in Chrome on both mobile and desktop.

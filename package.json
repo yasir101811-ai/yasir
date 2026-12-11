@@ -17,6 +17,7 @@
     "test:story-input-limits": "tsx src/lib/storyInputLimits.test.ts",
     "test:free-tier-models": "tsx server/freeTierPolicy.test.ts",
     "test:upload-validation": "tsx server/uploadValidation.test.ts",
+    "test:atomic-assets": "tsx server/atomicAssetFile.test.ts",
     "test:rules": "firebase emulators:exec --only firestore --project demo-dastaan-studio \"tsx firestore.rules.test.ts\""
   },
   "dependencies": {

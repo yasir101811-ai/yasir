@@ -26,3 +26,20 @@ NODE_ENV=production PORT=3000 npm start
 The server rejects invalid `PORT` values and accepts only integers from 1 through 65535. If `PORT` is omitted, it uses 3000. Set `DASTAAN_DATA_DIR` to an absolute path on a persistent mounted volume to keep local jobs, quota records, and uploaded media together across restarts.
 
 The production host must support HTTPS, the Express API routes, authentication callback origins, and persistent storage appropriate for the selected deployment. A successful build alone does not prove the deployed app works; verify login, story upload, project persistence, generation jobs, and downloads in Chrome on both mobile and desktop.
+
+## 4. Container deployment package
+
+A Dockerfile is included so a compatible host can build the browser app and Express API together:
+
+```bash
+docker build -t dastaan-studio .
+docker run --rm -p 3000:3000 \
+  -e PORT=3000 \
+  -e DASTAAN_DATA_DIR=/app/data \
+  -v dastaan-data:/app/data \
+  dastaan-studio
+```
+
+The named volume keeps the app's local job, quota, and media files when the container is replaced. Keep this service to a single running instance while JSON-file storage is in use. On hosts outside Google Cloud, provide Firebase Admin credentials through the host's secret manager and mount them read-only; never copy service-account JSON files or .env secrets into the image or repository. Configure the Firebase Authentication authorized domain for the final HTTPS hostname.
+
+The Dockerfile is a deployment package, not a deployed website. Select a host only if its free allowance, persistent-volume availability, HTTPS, and Firebase authentication requirements are confirmed without enabling billing or paid services. Some free hosts do not provide persistent disks; do not use them for real user data.

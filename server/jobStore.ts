@@ -419,10 +419,16 @@ async function processSingleJob(jobId: string): Promise<void> {
   });
   if (!job || job.status === 'cancelled') return;
 
+  let attemptQuotaCommitted = false;
   try {
     const verifiedModel = assertFreeTierModel(job.model);
+    // Commit immediately before entering the provider call. A crash after this point
+    // is treated as an attempted call and startup recovery blocks automatic replay.
+    if (job.quotaReservationId) {
+      commitUserQuota(job.ownerId, job.quotaReservationId);
+      attemptQuotaCommitted = true;
+    }
     const result = await executeFreeTierGeneration(verifiedModel, job.jobType, job.payload);
-    if (job.quotaReservationId) commitUserQuota(job.ownerId, job.quotaReservationId);
     await updateJobRecord(jobId, (j) => {
       if (j.status === 'cancelled') return;
       j.status = 'completed';
@@ -436,18 +442,34 @@ async function processSingleJob(jobId: string): Promise<void> {
       ? `This feature is unavailable in Free Mode for the current Gemini project key (${rawMsg}). All manual Story Bible, Scene Breakdown, Urdu Script, Asset Upload, and Download tools remain fully functional at $0.00 cost.`
       : rawMsg;
     const isTransient = /429|RESOURCE_EXHAUSTED|503|UNAVAILABLE|timeout|ECONNRESET/i.test(rawMsg);
+    let nextAttemptReservationId: string | undefined;
+    let retryQuotaError: string | undefined;
+
+    if (isTransient && job.attempts < job.maxAttempts && attemptQuotaCommitted) {
+      nextAttemptReservationId = `job:${job.id}:attempt:${job.attempts + 1}:${crypto.randomBytes(6).toString('hex')}`;
+      try {
+        reserveUserQuota(job.ownerId, nextAttemptReservationId);
+      } catch (quotaError) {
+        retryQuotaError = quotaError instanceof Error ? quotaError.message : String(quotaError);
+        nextAttemptReservationId = undefined;
+      }
+    }
 
     const updated = await updateJobRecord(jobId, (j) => {
       if (j.status === 'cancelled') return;
-      j.errorMessage = msg.slice(0, 950);
-      if (isTransient && j.attempts < j.maxAttempts) {
+      j.errorMessage = (retryQuotaError ? `${msg}; automatic retry stopped: ${retryQuotaError}` : msg).slice(0, 950);
+      if (isTransient && j.attempts < j.maxAttempts && nextAttemptReservationId) {
+        j.quotaReservationId = nextAttemptReservationId;
         j.status = 'queued';
       } else {
         j.status = 'failed';
       }
     });
 
-    if (updated && updated.status !== 'queued' && job.quotaReservationId) {
+    if (nextAttemptReservationId && (!updated || updated.status !== 'queued')) {
+      releaseUserQuota(job.ownerId, nextAttemptReservationId);
+    }
+    if (updated && updated.status === 'failed' && !attemptQuotaCommitted && job.quotaReservationId) {
       releaseUserQuota(job.ownerId, job.quotaReservationId);
     }
 

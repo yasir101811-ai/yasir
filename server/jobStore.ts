@@ -85,6 +85,21 @@ export interface PersistedJob {
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const JOBS_FILE = path.join(DATA_DIR, 'jobs.json');
 
+const MAX_AUTOMATED_STORY_CHARS = 100000;
+
+function assertStoryFitsAutomaticAnalysis(
+  jobType: JobType,
+  payload: PersistedJob['payload']
+): void {
+  if (jobType !== 'full_story_analysis' && jobType !== 'episode_plan') return;
+  const storyText = payload.originalStory || payload.storyBible || payload.logline || '';
+  if (storyText.length > MAX_AUTOMATED_STORY_CHARS) {
+    throw new Error(
+      `Automatic story analysis currently supports at most ${MAX_AUTOMATED_STORY_CHARS.toLocaleString()} characters. This request was not queued. The app will not silently analyze only part of your story; complete long-story chunk processing is not implemented yet. Use the manual workflow until this limit is removed.`
+    );
+  }
+}
+
 function ensureDir(): void {
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -170,6 +185,7 @@ export async function enqueueJob(input: {
   payload: PersistedJob['payload'];
 }): Promise<{ job: PersistedJob; deduplicated: boolean }> {
   const verifiedModel = assertFreeTierModel(input.model);
+  assertStoryFitsAutomaticAnalysis(input.jobType, input.payload);
 
   return withStoreLock(() => {
     const jobs = readJobsFromDisk();
@@ -225,6 +241,7 @@ export async function retryUserJob(ownerId: string, jobId: string): Promise<Pers
     }
     const job = jobs[idx];
     assertFreeTierModel(job.model);
+    assertStoryFitsAutomaticAnalysis(job.jobType, job.payload);
     if (job.status === 'completed') {
       return job;
     }
@@ -317,6 +334,17 @@ async function updateJobRecord(
 async function processSingleJob(jobId: string): Promise<void> {
   const current = readJobsFromDisk().find((j) => j.id === jobId);
   if (!current || current.status === 'cancelled' || current.status === 'completed') {
+    return;
+  }
+
+  try {
+    assertStoryFitsAutomaticAnalysis(current.jobType, current.payload);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Story exceeds the current automatic analysis limit.';
+    await updateJobRecord(jobId, (j) => {
+      j.status = 'failed';
+      j.errorMessage = message.slice(0, 950);
+    });
     return;
   }
 
@@ -437,7 +465,7 @@ async function executeFreeTierGeneration(
       : 'No characters registered yet.';
 
   if (jobType === 'full_story_analysis') {
-    const storyText = (payload.originalStory || payload.storyBible || payload.logline).slice(0, 100000);
+    const storyText = (payload.originalStory || payload.storyBible || payload.logline);
     const parsed = await generateStructuredJson(
       model,
       'You are an archival drama script analyst. Analyze the submitted original story FAITHFULLY. Never invent facts, characters, events, or dialogue not supported by the story. Mark any unspecified physical trait or age as "[UNKNOWN - NEEDS REVIEW]". Preserve original chronology.',
@@ -544,7 +572,7 @@ ${storyText}`,
     const epCount = Math.max(1, Math.min(20, payload.preferredEpisodeCount || 3));
     const epMinutes = Math.max(1, Math.min(60, payload.desiredEpisodeMinutes || 5));
     const clipSec = Math.max(2, Math.min(30, payload.supportedClipSeconds || 5));
-    const storyText = (payload.originalStory || payload.storyBible || payload.logline).slice(0, 100000);
+    const storyText = (payload.originalStory || payload.storyBible || payload.logline);
 
     const parsed = await generateStructuredJson(
       model,

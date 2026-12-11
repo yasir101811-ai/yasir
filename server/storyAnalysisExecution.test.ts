@@ -54,7 +54,11 @@ assert.equal(abandoned.status, 'failed');
 assert.ok(abandoned.attempts.every((item) => item.state === 'released'));
 
 assert.throws(
-  () => settleStoryChunk(initial, 0, { state: 'succeeded', result: [] as unknown as Record<string, unknown> }),
+  () => settleStoryChunk(
+    commitNextStoryChunk(initial, 0),
+    0,
+    { state: 'succeeded', result: [] as unknown as Record<string, unknown> },
+  ),
   /structured chunk result/,
 );
 

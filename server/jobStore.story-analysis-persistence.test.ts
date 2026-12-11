@@ -64,4 +64,12 @@ const missingQuotaLedger = structuredClone(restored);
 delete missingQuotaLedger[0].providerCalls;
 assert.equal(isValidPersistedJobArray(missingQuotaLedger), false, 'planned chunks require a matching quota ledger');
 
+
+const extraQuotaLedgerEntry = structuredClone(restored);
+extraQuotaLedgerEntry[0].providerCalls.push({
+  reservationId: 'job:foreign:story-chunk:999',
+  state: 'reserved',
+});
+assert.equal(isValidPersistedJobArray(extraQuotaLedgerEntry), false, 'extra quota reservations outside the saved plan are rejected');
+
 console.log('Persisted job validation tests passed (JSON restore, source binding, job identity, and chunk ledger shape).');

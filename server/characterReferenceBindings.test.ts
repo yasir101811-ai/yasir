@@ -68,6 +68,13 @@ assert.deepEqual(scene.characterReferenceBindings[0].additionalRefAssetIds, snap
 assert.equal(scene.characterReferenceBindings[0].additionalRefAssetHashes?.ref_yasir_side, snapshotExtraHash,
   'persisted scene additional reference hashes must be copied into the scene snapshot');
 
+// Restore the shared roster fixture after the snapshot-mutation assertions.
+Object.assign(roster[0], {
+  referenceAssetHash: 'a'.repeat(64),
+  additionalRefAssetIds: ['ref_yasir_side'],
+  additionalRefAssetHashes: { ref_yasir_side: 'c'.repeat(64) },
+});
+
 const missing = bindSceneCharacterReferences(
   { sceneNumber: 2, characterCodes: ['CHAR-001', 'UNKNOWN'] },
   [{ ...roster[0], referenceAssetId: undefined, referenceAssetHash: undefined, additionalRefAssetIds: [], additionalRefAssetHashes: {} }],

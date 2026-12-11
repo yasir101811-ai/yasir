@@ -60,6 +60,7 @@ export interface JobCharacterContext {
   referenceAssetId?: string;
   referenceAssetHash?: string;
   additionalRefAssetIds?: string[];
+  additionalRefAssetHashes?: Record<string, string>;
   continuityLocked: boolean;
 }
 
@@ -464,7 +465,7 @@ export async function resumePendingJobs(): Promise<void> {
             referenceAssetId: character.referenceAssetId,
             referenceAssetHash: character.referenceAssetHash,
             additionalRefAssetIds: character.additionalRefAssetIds,
-        additionalRefAssetHashes: character.additionalRefAssetHashes,
+            additionalRefAssetHashes: character.additionalRefAssetHashes,
             continuityLocked: true,
           }));
           const merged = mergeStoryAnalysisChunks(chunkResults, lockedCharacters);
@@ -623,6 +624,7 @@ async function processSingleJob(jobId: string): Promise<void> {
           referenceAssetId: character.referenceAssetId,
           referenceAssetHash: character.referenceAssetHash,
           additionalRefAssetIds: character.additionalRefAssetIds,
+          additionalRefAssetHashes: character.additionalRefAssetHashes,
           continuityLocked: true,
         }));
       const completed = await executeStoryAnalysisChunks(

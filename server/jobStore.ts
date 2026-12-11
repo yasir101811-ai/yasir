@@ -715,7 +715,7 @@ Creator Notes: ${payload.userNotes || 'Follow strict chronological story order.'
   if (jobType === 'story_outline') {
     const parsed = await generateStructuredJson(
       model,
-      'You are an experienced television drama showrunner. Never alter permanent character codes or locked voice profiles. Write crisp production-ready drama outlines.',
+      'You are an experienced television drama showrunner. Never alter permanent character codes, locked face/age/hair/build/identifying traits, wardrobe profile, reference IDs, or locked voice profiles. Reuse every locked character identity exactly in all episode outlines; do not invent alternate versions. Write crisp production-ready drama outlines.',
       `Project: ${payload.projectTitle} (${payload.genre}, ${payload.language})
 Logline: ${payload.logline}
 Existing Story Bible:
@@ -747,7 +747,7 @@ Creator Notes: ${payload.userNotes || 'Develop dramatic arc and episode premise.
     const clipSec = Math.max(2, Math.min(30, payload.supportedClipSeconds || 5));
     const parsed = await generateStructuredJson(
       model,
-      'You are a drama director and continuity supervisor. Every scene must reference exact permanentCharacterCode values from the roster, calculate clipCount = ceil(durationSeconds / supportedClipSeconds), and keep backgroundMusicEnabled = false.',
+      'You are a drama director and continuity supervisor. Every scene must reference exact permanentCharacterCode values from the roster and repeat the locked character visual identity exactly in every visualPrompt and videoPrompt: same age appearance, face, hairstyle, hair colour, body build, identifying traits, and reference IDs. Never redesign or create alternate versions. Calculate clipCount = ceil(durationSeconds / supportedClipSeconds), and keep backgroundMusicEnabled = false.',
       `Project: ${payload.projectTitle} (${payload.genre}, ${payload.language})
 Episode #${payload.episodeNumber ?? 1}: ${payload.episodeTitle ?? 'Untitled Episode'}
 Synopsis: ${payload.episodeSynopsis || payload.logline}
@@ -838,7 +838,7 @@ Additional Direction: ${payload.userNotes || 'Create 4 to 6 cinematic drama scen
   if (jobType === 'urdu_dialogue') {
     const parsed = await generateStructuredJson(
       model,
-      'You are an acclaimed Urdu drama scriptwriter. Write natural, culturally authentic Urdu dialogue in Urdu Unicode script paired with exact speaker codes, emotion tags, and pronunciation/voice-acting direction.',
+      'You are an acclaimed Urdu drama scriptwriter. Write natural, culturally authentic Urdu dialogue in Urdu Unicode script paired with exact speaker codes, emotion tags, and pronunciation/voice-acting direction. Never rename speakers or change a locked character voice profile, voice identity, speaking style, or delivery baseline; emotional variation must not change the character identity.',
       `Project: ${payload.projectTitle} (${payload.genre})
 Episode #${payload.episodeNumber ?? 1}: ${payload.episodeTitle ?? 'Untitled'}
 Synopsis: ${payload.episodeSynopsis || payload.logline}
@@ -870,7 +870,7 @@ Notes: ${payload.userNotes || 'Extract and prepare Urdu screenplay dialogue with
   // continuity_audit
   const parsed = await generateStructuredJson(
     model,
-    'You are a meticulous script & character continuity supervisor. Identify any missing character codes, unreferenced wardrobe continuity, facial/hair mismatches, or voice profile inconsistencies.',
+    'You are a meticulous script & character continuity supervisor. Treat locked registry records as immutable canon. Identify any missing character codes, unreferenced wardrobe continuity, age/face/hairstyle/hair-colour/body-build/identifying-trait mismatches, reference-ID changes, or voice profile inconsistencies. Do not normalize mismatches by changing the canonical character.',
     `Audit continuity for Episode #${payload.episodeNumber ?? 1} (${payload.episodeTitle ?? 'Untitled'}).
 Characters:
 ${characterSheet}

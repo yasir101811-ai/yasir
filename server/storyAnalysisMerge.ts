@@ -105,6 +105,9 @@ function validateCharacter(character: StoryAnalysisCharacter, field: string): vo
   }
   if (character.additionalRefAssetIds !== undefined) {
     assertStringArray(character.additionalRefAssetIds, `${field}.additionalRefAssetIds`);
+    if (new Set(character.additionalRefAssetIds).size !== character.additionalRefAssetIds.length) {
+      throw new Error(`Story analysis field "${field}.additionalRefAssetIds" must not contain duplicate asset IDs.`);
+    }
   }
   if (character.additionalRefAssetHashes !== undefined) {
     if (!character.additionalRefAssetHashes || typeof character.additionalRefAssetHashes !== 'object' || Array.isArray(character.additionalRefAssetHashes)) {

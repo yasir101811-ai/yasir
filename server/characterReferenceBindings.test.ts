@@ -129,4 +129,16 @@ assert.equal(unverifiedReferences.continuityWarnings.length, 2);
 assert.match(unverifiedReferences.continuityWarnings[0], /primary reference photo without a saved SHA-256/i);
 assert.match(unverifiedReferences.continuityWarnings[1], /additional reference photo.*without a saved SHA-256/i);
 
+
+assert.throws(
+  () => bindSceneCharacterReferences(
+    { characterCodes: ['CHAR-001', 'CHAR-002'] },
+    [
+      roster[0],
+      { ...roster[1], additionalRefAssetIds: ['ref_yasir'] },
+    ],
+  ),
+  /assigned to more than one character/i,
+);
+
 console.log('Character reference binding tests passed.');

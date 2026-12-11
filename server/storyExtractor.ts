@@ -131,7 +131,7 @@ export async function extractStoryFromBuffer(
         let lastY: number | null = null;
         let line = '';
         const lines: string[] = [];
-  
+
         for (const item of content.items) {
           if (!('str' in item)) continue;
           const y = Array.isArray(item.transform) ? item.transform[5] : null;
@@ -144,7 +144,7 @@ export async function extractStoryFromBuffer(
           lastY = y;
         }
         if (line.trim()) lines.push(line.trim());
-  
+
         const pageText = lines.join('\n').trim();
         if (!pageText) {
           emptyPages.push(pageNum);
@@ -152,8 +152,7 @@ export async function extractStoryFromBuffer(
           pageTexts.push(pageText);
         }
       }
-  
-  
+
     } finally {
       await pdfDoc.cleanup();
     }

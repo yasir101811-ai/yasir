@@ -96,6 +96,15 @@ export const EpisodeStudioTab: React.FC<Props> = ({
     characterReferenceObjectUrls.current.clear();
   }, []);
 
+  // Asset IDs are scoped to a project. Never reuse image URLs or load errors
+  // after switching projects, even if two projects happen to reuse an ID.
+  useEffect(() => {
+    characterReferenceObjectUrls.current.forEach((url) => URL.revokeObjectURL(url));
+    characterReferenceObjectUrls.current.clear();
+    setCharacterReferencePreviews({});
+    setCharacterReferenceErrors({});
+  }, [project.id]);
+
   useEffect(() => {
     setPrefEpCount(project.preferredEpisodeCount || 3);
     setDesiredMinutes(project.desiredEpisodeMinutes || 5);

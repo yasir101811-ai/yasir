@@ -9,6 +9,7 @@ import {
   releaseUserQuota,
   reserveUserQuota,
   reconcileQuotaForPersistedJobs,
+  getUserQuotaReservationState,
   type FreeTierModel,
 } from './freeTierPolicy.ts';
 import { getAutomaticStoryLimitError } from './storyLimits.ts';
@@ -299,6 +300,19 @@ export async function resumePendingJobs(): Promise<void> {
     reconcileQuotaForPersistedJobs(jobs);
     let changed = false;
     for (const job of jobs) {
+      if (job.status === 'processing' || job.status === 'running') {
+        const reservationState = job.quotaReservationId
+          ? getUserQuotaReservationState(job.ownerId, job.quotaReservationId)
+          : undefined;
+        if (reservationState === 'committed') {
+          job.status = 'failed';
+          job.errorMessage =
+            'Generation may have completed just before the server stopped. Automatic replay was blocked to avoid a duplicate provider request. Review the project, then use Retry if needed.';
+          job.updatedAt = new Date().toISOString();
+          changed = true;
+          continue;
+        }
+      }
       if (job.status === 'running' || job.status === 'processing' || job.status === 'queued' || job.status === 'pending') {
         job.status = 'queued';
         job.updatedAt = new Date().toISOString();

@@ -19,11 +19,11 @@ Delivery target: **Chrome browser only** on desktop/laptop and mobile. No PWA in
 | Character continuity | IMPLEMENTED IN DATA/PROMPT DESIGN, NOT GENERATION-VERIFIED | Persistent character codes and continuity fields are supplied to text planning. There is no verified image/video generation provider to prove visual identity across episodes. |
 | MP4 / audio production | MANUAL WORKFLOW ONLY | Manual upload/download and prompt preparation exist. Automated video, image, Urdu TTS, and lip-sync providers are not verified as connected. |
 | Jobs, usage and media persistence | NOT PRODUCTION-DURABLE | Jobs, usage and uploaded assets use local disk JSON/files. Restart/redeploy persistence and multi-instance coordination are not established. Diagnostics now report this as a warning. |
-| Quota accounting | RELEASE BLOCKER | Quota is charged when a job is enqueued, before provider eligibility is known. A provider rejection can still consume an app quota unit. Safe reservation/refund semantics are not implemented. |
+| Quota accounting | PARTIALLY IMPROVED; NOT PRODUCTION-SAFE | Jobs now reserve an idempotent quota slot, commit it only after successful generation, and release it on terminal failure or queued cancellation. Duplicate retries cannot double-reserve; committed units cannot be refunded twice. Pure ledger tests cover limits, retries, legacy migration, and UTC midnight. The ledger is still local JSON, separate from the job file, and has no cross-process transaction or crash-reconciliation guarantee; multi-instance deployment remains blocked. |
 
 ## Latest CI evidence
 
-Latest successful workflow run:
+Latest successful workflow run before quota-ledger changes:
 - Run ID: `48763989273`
 - Tested commit: `345d1f3b1b7af307a2124546bad6ee6138a0fe6d`
 - Result: `success`
@@ -33,7 +33,7 @@ This is CI verification of source/build/test steps only; it does not establish d
 
 ## Release blockers still open
 
-1. **Quota correctness:** implement idempotent quota reservation/commit/release that cannot double-refund or lose accounting on retries, crashes, or duplicate workers.
+1. **Quota durability/atomicity:** move the idempotent reservation ledger into a transactional store shared with job state, or otherwise implement tested crash recovery and single-instance deployment guarantees. Current JSON-file ledger is not safe across multiple server instances and can leave an orphaned reservation if the process stops between file writes.
 2. **Durable storage:** move job records, quota ledger, and media assets from local disk to a supported durable store, or explicitly restrict deployment to a single persistent server instance with tested backups. Do not enable paid cloud services.
 3. **Long-story processing:** implement tested, source-preserving chunking/reconciliation for the editor's supported length (currently up to 180,000 characters), or clearly keep the lower automatic limit. Never silently truncate.
 4. **Provider access:** verify the exact free-tier provider/model using the user's actual eligible project credentials without enabling billing. Do not call an allowlisted model “verified” until it succeeds.

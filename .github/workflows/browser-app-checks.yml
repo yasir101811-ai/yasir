@@ -91,6 +91,8 @@ jobs:
         run: npm run test:storage-paths
       - name: Test single-instance JSON storage lock
         run: npm run test:single-instance-lock
+      - name: Test durable-storage capability probe
+        run: npm run test:storage-diagnostics
       - name: Build browser application
         run: npm run build
       - name: Build deployment container image

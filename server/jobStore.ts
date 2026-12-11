@@ -112,15 +112,42 @@ function ensureDir(): void {
 }
 
 function isPersistedJobArray(value: unknown): value is PersistedJob[] {
-  return Array.isArray(value) && value.every((item) =>
-    Boolean(item) &&
-    typeof item === 'object' &&
-    typeof (item as PersistedJob).id === 'string' &&
-    typeof (item as PersistedJob).ownerId === 'string' &&
-    typeof (item as PersistedJob).projectId === 'string' &&
-    typeof (item as PersistedJob).status === 'string' &&
-    typeof (item as PersistedJob).createdAt === 'string'
-  );
+  const validStatuses = ['pending', 'queued', 'processing', 'running', 'completed', 'failed', 'cancelled'];
+  const validJobTypes = [
+    'full_story_analysis', 'episode_plan', 'story_outline', 'scene_breakdown',
+    'urdu_dialogue', 'continuity_audit', 'prompt_synthesis',
+  ];
+  return Array.isArray(value) && value.every((item) => {
+    if (!item || typeof item !== 'object') return false;
+    const job = item as Partial<PersistedJob>;
+    const payload = job.payload as PersistedJob['payload'] | undefined;
+    return typeof job.id === 'string'
+      && typeof job.ownerId === 'string'
+      && typeof job.projectId === 'string'
+      && typeof job.jobType === 'string' && validJobTypes.includes(job.jobType)
+      && typeof job.model === 'string'
+      && typeof job.idempotencyKey === 'string'
+      && typeof job.status === 'string' && validStatuses.includes(job.status)
+      && typeof job.attempts === 'number' && Number.isFinite(job.attempts) && job.attempts >= 0
+      && typeof job.maxAttempts === 'number' && Number.isFinite(job.maxAttempts) && job.maxAttempts >= 1
+      && typeof job.createdAt === 'string'
+      && typeof job.updatedAt === 'string'
+      && Boolean(payload) && typeof payload === 'object'
+      && typeof payload.projectTitle === 'string'
+      && typeof payload.genre === 'string'
+      && typeof payload.language === 'string'
+      && typeof payload.logline === 'string'
+      && typeof payload.storyBible === 'string'
+      && Array.isArray(payload.characters)
+      && payload.characters.every((character) =>
+        Boolean(character)
+        && typeof character.permanentCharacterCode === 'string'
+        && typeof character.name === 'string'
+        && typeof character.role === 'string'
+        && typeof character.voiceProfileName === 'string'
+        && typeof character.continuityLocked === 'boolean'
+      );
+  });
 }
 
 function readJobsFromDisk(): PersistedJob[] {

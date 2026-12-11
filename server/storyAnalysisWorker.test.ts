@@ -91,6 +91,7 @@ async function failureReleasesAllLaterReservations(): Promise<void> {
     async releaseQuota(id) {
       assert.equal(saved.status, 'failed', 'failure must be persisted before quota release');
       assert.equal(saved.attempts[1].state, 'released', 'future chunk release must be durable first');
+      assert.deepEqual(settled, [`${plan.reservationIds[0]}:failed`], 'failed provider quota must settle before future reservations release');
       released.push(id);
     },
     async analyzeChunk(chunk) {

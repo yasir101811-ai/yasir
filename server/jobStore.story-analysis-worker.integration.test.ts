@@ -80,6 +80,26 @@ try {
   assert.equal(quota.getUserUsage(successOwner).used, 2);
   assert.equal(quota.getUserUsage(successOwner).reserved, 0);
 
+  // Simulate a process stopping after every chunk result is durably saved but
+  // before the parent job's merged result is written. Startup must merge from
+  // the persisted execution ledger without calling the provider again.
+  const jobsFile = path.join(tempDir, 'data', 'jobs.json');
+  const persistedJobs = JSON.parse(fs.readFileSync(jobsFile, 'utf8'));
+  const persistedSuccess = persistedJobs.find((item: { id: string }) => item.id === success.job.id);
+  assert.ok(persistedSuccess);
+  persistedSuccess.status = 'processing';
+  delete persistedSuccess.result;
+  delete persistedSuccess.resultSummary;
+  fs.writeFileSync(jobsFile, JSON.stringify(persistedJobs), 'utf8');
+  await jobs.resumePendingJobs();
+  const recoveredCompleted = await jobs.getUserJob(successOwner, success.job.id);
+  assert.equal(recoveredCompleted?.status, 'completed');
+  assert.equal(successCalls, 2, 'startup merge recovery must not repeat completed provider calls');
+  assert.deepEqual(
+    (recoveredCompleted?.result?.storyAnalysis as { events: Array<{ title: string; order: number }> }).events.map((event) => [event.order, event.title]),
+    [[1, 'Event 1'], [2, 'Event 2']],
+  );
+
   // Failure on chunk two must stop the worker and release every later chunk.
   let failureCalls = 0;
   globalThis.fetch = (async () => {

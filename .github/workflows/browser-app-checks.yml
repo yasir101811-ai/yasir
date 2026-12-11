@@ -91,3 +91,5 @@ jobs:
         run: npm run test:storage-paths
       - name: Build browser application
         run: npm run build
+      - name: Build deployment container image
+        run: docker build --tag dastaan-studio:ci .

@@ -15,9 +15,9 @@ import {
 import { getAutomaticStoryLimitError } from './storyLimits.ts';
 import { isTransientProviderError, reserveRetryAttemptQuota } from './jobRetryPolicy.ts';
 import { commitProviderCall, createProviderCallLedger, isValidProviderCallLedger, releaseProviderCall, settleProviderCall, type ProviderCallLedger } from './providerCallLedger.ts';
-import { mergeStoryAnalysisChunks, type StoryAnalysisCharacter, type StoryAnalysisChunkResult } from './storyAnalysisMerge.ts';
+import { mergeStoryAnalysisChunks, validateStoryAnalysisChunkResult, type StoryAnalysisCharacter, type StoryAnalysisChunkResult } from './storyAnalysisMerge.ts';
 import { validateStoryAnalysisPlan, type StoryAnalysisPlan } from './storyAnalysisPlan.ts';
-import { validateStoryAnalysisExecution, type StoryAnalysisExecution } from './storyAnalysisExecution.ts';
+import { recoverStoryAnalysisExecution, validateStoryAnalysisExecution, type StoryAnalysisExecution } from './storyAnalysisExecution.ts';
 
 export type JobType =
   | 'full_story_analysis'
@@ -388,6 +388,77 @@ export async function resumePendingJobs(): Promise<void> {
     reconcileQuotaForPersistedJobs(jobs);
     let changed = false;
     for (const job of jobs) {
+      // Chunked story jobs recover from their complete execution ledger, not
+      // only quotaReservationId (which is merely the first planned reservation).
+      if (job.storyAnalysisPlan && job.storyAnalysisExecution
+        && ['processing', 'running', 'queued', 'pending'].includes(job.status)) {
+        const recovered = recoverStoryAnalysisExecution(job.storyAnalysisExecution, true);
+        job.storyAnalysisExecution = recovered;
+        job.providerCalls = recovered.attempts.map((attempt) => ({
+          reservationId: attempt.reservationId,
+          state: attempt.state,
+        }));
+        if (recovered.status === 'interrupted' || recovered.status === 'failed'
+          || recovered.status === 'abandoned') {
+          job.status = 'failed';
+          job.errorMessage = recovered.status === 'interrupted'
+            ? 'A story chunk was interrupted after provider commit. Its outcome is uncertain; automatic replay was blocked and all unstarted chunks were released.'
+            : 'Story analysis cannot resume because its saved chunk execution is terminal.';
+          job.updatedAt = new Date().toISOString();
+          changed = true;
+          continue;
+        }
+        if (recovered.status === 'completed') {
+          const chunkResults = recovered.attempts.map((attempt, index) => {
+            const saved = attempt.result as unknown as StoryAnalysisChunkResult;
+            validateStoryAnalysisChunkResult(saved, index);
+            return saved;
+          });
+          const lockedCharacters: StoryAnalysisCharacter[] = job.payload.characters.map((character) => ({
+            permanentCharacterCode: character.permanentCharacterCode,
+            name: character.name,
+            role: character.role,
+            ageRange: character.ageRange,
+            facialFeatures: character.facialFeatures || character.appearanceNotes,
+            hairstyle: character.hairstyle,
+            hairColour: character.hairColour,
+            bodyBuild: character.bodyBuild,
+            identifyingTraits: character.identifyingTraits,
+            wardrobeContinuity: character.wardrobeContinuity,
+            voiceProfileName: character.voiceProfileName,
+            voiceDeliveryStyle: character.voiceDeliveryStyle,
+            voiceTone: character.voiceTone,
+            referenceAssetId: character.referenceAssetId,
+            referenceAssetHash: character.referenceAssetHash,
+            additionalRefAssetIds: character.additionalRefAssetIds,
+            continuityLocked: true,
+          }));
+          const merged = mergeStoryAnalysisChunks(chunkResults, lockedCharacters);
+          job.status = 'completed';
+          job.result = {
+            storyBibleAddition: merged.storyBible,
+            storyAnalysis: {
+              ...merged.storyAnalysis,
+              analyzedAt: new Date().toISOString(),
+              analyzedByModel: job.model,
+              reviewedByUser: false,
+            },
+            locations: merged.locations,
+            extractedCharacters: merged.extractedCharacters,
+          };
+          job.resultSummary = `Recovered completed story analysis: ${merged.extractedCharacters.length} characters, ${merged.locations.length} locations merged from saved chunks.`;
+          job.completedAt = new Date().toISOString();
+          job.updatedAt = job.completedAt;
+          changed = true;
+          continue;
+        }
+        // No provider call was committed: safely queue the remaining reserved chunks.
+        job.status = 'queued';
+        job.updatedAt = new Date().toISOString();
+        changed = true;
+        if (!activeQueue.includes(job.id)) activeQueue.push(job.id);
+        continue;
+      }
       if (job.status === 'processing' || job.status === 'running') {
         const reservationState = job.quotaReservationId
           ? getUserQuotaReservationState(job.ownerId, job.quotaReservationId)

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { assertUploadMimeMatches, decodeStrictBase64 } from './uploadValidation.ts';
+import { assertUploadMimeMatches, assertUploadSize, decodeStrictBase64 } from './uploadValidation.ts';
 
 assert.deepEqual(decodeStrictBase64(Buffer.from('hello').toString('base64')), Buffer.from('hello'));
 assert.deepEqual(
@@ -22,4 +22,9 @@ assert.throws(
   () => assertUploadMimeMatches('audio/unknown', Buffer.from('anything')),
   /Unsupported file MIME/,
 );
+assertUploadSize('image/png', 10 * 1024 * 1024);
+assert.throws(() => assertUploadSize('image/jpeg', 10 * 1024 * 1024 + 1), /must not exceed 10 MB/);
+assertUploadSize('video/mp4', 35 * 1024 * 1024);
+assert.throws(() => assertUploadSize('video/mp4', 35 * 1024 * 1024 + 1), /must not exceed 35 MB/);
+assert.throws(() => assertUploadSize('image/png', 0), /at least 1 byte/);
 console.log('Upload validation tests passed.');

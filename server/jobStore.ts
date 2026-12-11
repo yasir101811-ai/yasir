@@ -174,10 +174,23 @@ function validatePersistedStoryAnalysisState(
     const execution = job.storyAnalysisExecution;
     if (!plan || !execution || plan.jobId !== job.id || execution.jobId !== job.id
       || execution.sourceSha256 !== plan.sourceSha256
-      || execution.attempts.length !== plan.chunks.length) return false;
+      || execution.attempts.length !== plan.chunks.length
+      || !job.providerCalls) return false;
     validateStoryAnalysisPlan(job.id!, source, plan);
     validateStoryAnalysisExecution(execution);
-    return true;
+    // The job-level provider ledger is the quota-recovery authority. Its state
+    // for every planned chunk must agree with the durable chunk execution state.
+    const callsById = new Map(job.providerCalls.map((call) => [call.reservationId, call.state]));
+    const expectedStates = {
+      reserved: 'reserved',
+      committed: 'committed',
+      succeeded: 'succeeded',
+      failed: 'failed',
+      released: 'released',
+    } as const;
+    return execution.attempts.every((attempt) =>
+      callsById.get(attempt.reservationId) === expectedStates[attempt.state]
+    );
   } catch {
     return false;
   }

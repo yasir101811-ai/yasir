@@ -67,7 +67,7 @@ whitespaceDocx.file('word/document.xml', [
 ].join(''));
 const whitespaceBytes = await whitespaceDocx.generateAsync({ type: 'nodebuffer' });
 const whitespaceResult = await extractStoryFromBuffer(whitespaceBytes, 'whitespace.docx');
-assert.equal(whitespaceResult.extractedText, 'A\\tB\\nC\\rD');
+assert.equal(whitespaceResult.extractedText, 'A\tB\nC\rD');
 
 const invalidXmlDocx = new JSZip();
 invalidXmlDocx.file('word/document.xml', [

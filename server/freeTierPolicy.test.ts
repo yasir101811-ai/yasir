@@ -40,7 +40,32 @@ try {
   assert.equal(policy.getUserQuotaReservationState(uid, 'overflow-a'), undefined);
   assert.equal(policy.getUserQuotaReservationState(uid, 'overflow-b'), undefined);
 
-  console.log('Free Mode model allowlist and persisted atomic quota batch tests passed.');
+
+  // Persisted multi-call batches reconcile after a simulated process restart.
+  const recoveryUid = 'quota-batch-recovery-user';
+  policy.reserveUserQuotaBatch(recoveryUid, [
+    'recover-active', 'recover-completed', 'recover-failed',
+    'recover-orphan', 'recover-already-committed',
+  ]);
+  policy.commitUserQuota(recoveryUid, 'recover-already-committed');
+  policy.reconcileQuotaForPersistedJobs([
+    { ownerId: recoveryUid, quotaReservationId: 'recover-active', status: 'queued' },
+    { ownerId: recoveryUid, quotaReservationId: 'recover-completed', status: 'completed' },
+    { ownerId: recoveryUid, quotaReservationId: 'recover-failed', status: 'failed' },
+    // recover-orphan is intentionally absent: its job record was never persisted.
+    { ownerId: recoveryUid, quotaReservationId: 'recover-already-committed', status: 'failed' },
+  ]);
+  assert.equal(policy.getUserQuotaReservationState(recoveryUid, 'recover-active'), 'reserved');
+  assert.equal(policy.getUserQuotaReservationState(recoveryUid, 'recover-completed'), 'committed');
+  assert.equal(policy.getUserQuotaReservationState(recoveryUid, 'recover-failed'), 'released');
+  assert.equal(policy.getUserQuotaReservationState(recoveryUid, 'recover-orphan'), 'released');
+  assert.equal(policy.getUserQuotaReservationState(recoveryUid, 'recover-already-committed'), 'committed');
+  const recovered = policy.getUserUsage(recoveryUid);
+  assert.equal(recovered.committed, 2);
+  assert.equal(recovered.reserved, 1);
+  assert.equal(recovered.used, 3);
+
+  console.log('Free Mode model allowlist, persisted atomic quota batch, and restart reconciliation tests passed.');
 } finally {
   process.chdir(originalCwd);
   fs.rmSync(tempDir, { recursive: true, force: true });

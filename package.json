@@ -38,7 +38,8 @@
     "test:listen-port": "tsx server/listenPort.test.ts",
     "test:storage-paths": "tsx server/storagePaths.test.ts",
     "test:single-instance-lock": "tsx server/singleInstanceLock.test.ts",
-    "test:storage-diagnostics": "tsx server/storageDiagnostics.test.ts"
+    "test:storage-diagnostics": "tsx server/storageDiagnostics.test.ts",
+    "test:project-pack-integrity": "tsx server/projectPackIntegrity.test.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

@@ -58,6 +58,10 @@ assert.throws(() => commitNextStoryChunk(running, 0), /reserved/);
 running = settleStoryChunk(running, 0, { state: 'succeeded', result: { events: [] } });
 assert.equal(running.status, 'ready');
 assert.deepEqual(running.attempts[0].result, { events: [] });
+const restoredPartial = JSON.parse(JSON.stringify(running));
+validateStoryAnalysisExecution(restoredPartial);
+assert.deepEqual(restoredPartial.attempts[0].result, { events: [] }, 'completed chunk result survives JSON persistence');
+assert.equal(restoredPartial.attempts[1].state, 'reserved', 'only the next ordered chunk remains reserved');
 
 const failed = settleStoryChunk(
   commitNextStoryChunk(running, 1),

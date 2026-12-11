@@ -139,7 +139,24 @@ function todayKey(): string {
 }
 
 function isUsageRecord(value: unknown): value is UsageRecord {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  return Object.values(value as Record<string, unknown>).every((entry) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return false;
+    const record = entry as Record<string, unknown>;
+    if (record.date !== undefined && typeof record.date !== 'string') return false;
+    if (record.count !== undefined && (typeof record.count !== 'number' || !Number.isFinite(record.count) || record.count < 0)) return false;
+    if (record.days === undefined) return true;
+    if (!record.days || typeof record.days !== 'object' || Array.isArray(record.days)) return false;
+    return Object.values(record.days as Record<string, unknown>).every((day) => {
+      if (!day || typeof day !== 'object' || Array.isArray(day)) return false;
+      const value = day as Record<string, unknown>;
+      if (typeof value.used !== 'number' || !Number.isFinite(value.used) || value.used < 0) return false;
+      if (!value.reservations || typeof value.reservations !== 'object' || Array.isArray(value.reservations)) return false;
+      return Object.values(value.reservations as Record<string, unknown>).every(
+        (state) => state === 'reserved' || state === 'committed' || state === 'released'
+      );
+    });
+  });
 }
 
 function readUsage(): UsageRecord {

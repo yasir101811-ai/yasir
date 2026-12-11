@@ -14,7 +14,7 @@ import {
 } from './freeTierPolicy.ts';
 import { getAutomaticStoryLimitError } from './storyLimits.ts';
 import { isTransientProviderError, reserveRetryAttemptQuota } from './jobRetryPolicy.ts';
-import { commitProviderCall, createProviderCallLedger, releaseProviderCall, settleProviderCall, type ProviderCallLedger } from './providerCallLedger.ts';
+import { commitProviderCall, createProviderCallLedger, isValidProviderCallLedger, releaseProviderCall, settleProviderCall, type ProviderCallLedger } from './providerCallLedger.ts';
 
 export type JobType =
   | 'full_story_analysis'
@@ -133,10 +133,7 @@ function isPersistedJobArray(value: unknown): value is PersistedJob[] {
       && typeof job.status === 'string' && validStatuses.includes(job.status)
       && typeof job.attempts === 'number' && Number.isFinite(job.attempts) && job.attempts >= 0
       && typeof job.maxAttempts === 'number' && Number.isFinite(job.maxAttempts) && job.maxAttempts >= 1
-      && (job.providerCalls === undefined || (Array.isArray(job.providerCalls) && job.providerCalls.every((call) =>
-        Boolean(call) && typeof call.reservationId === 'string' && call.reservationId.trim().length > 0
-        && ['reserved', 'committed', 'succeeded', 'failed', 'released'].includes(call.state)
-      )))
+      && (job.providerCalls === undefined || isValidProviderCallLedger(job.providerCalls))
       && typeof job.createdAt === 'string'
       && typeof job.updatedAt === 'string'
       && Boolean(payload) && typeof payload === 'object'

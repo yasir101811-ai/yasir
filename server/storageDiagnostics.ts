@@ -10,8 +10,8 @@ export interface StorageProbeResult {
 
 /**
  * Proves the configured data directory supports exclusive file creation,
- * fsync, rename, read-back and cleanup. It intentionally does NOT claim that
- * the underlying disk survives host replacement or redeployment.
+ * fsync, rename, read-back and removal of probe files. It intentionally does
+ * NOT claim that the underlying disk survives host replacement or redeployment.
  */
 export function probeStorageDirectory(directory: string): StorageProbeResult {
   const id = crypto.randomBytes(12).toString('hex');
@@ -20,6 +20,10 @@ export function probeStorageDirectory(directory: string): StorageProbeResult {
   const payload = `dastaan-storage-probe:${id}`;
   let fd: number | undefined;
   let renamed = false;
+  let ok = false;
+  let detail = 'Storage write probe failed.';
+  let cleanupError: string | undefined;
+
   try {
     fs.mkdirSync(directory, { recursive: true });
     fd = fs.openSync(source, 'wx', 0o600);
@@ -31,29 +35,47 @@ export function probeStorageDirectory(directory: string): StorageProbeResult {
     renamed = true;
     const readBack = fs.readFileSync(target, 'utf-8');
     if (readBack !== payload) {
-      return { ok: false, atomicRename: true, detail: 'Storage probe read-back did not match the written bytes.' };
+      detail = 'Storage probe read-back did not match the written bytes.';
+    } else {
+      ok = true;
+      detail = 'Exclusive create, fsync, same-directory rename and read-back succeeded.';
     }
-    return {
-      ok: true,
-      atomicRename: true,
-      detail: 'Exclusive create, fsync, same-directory rename, read-back, and cleanup succeeded. Persistence across host replacement/redeploy is not proven by this test.',
-    };
   } catch (error) {
-    return {
-      ok: false,
-      atomicRename: renamed,
-      detail: error instanceof Error ? error.message.slice(0, 300) : 'Storage write probe failed.',
-    };
+    detail = error instanceof Error ? error.message.slice(0, 300) : 'Storage write probe failed.';
   } finally {
     if (fd !== undefined) {
-      try { fs.closeSync(fd); } catch { /* cleanup best effort */ }
+      try { fs.closeSync(fd); } catch (error) {
+        cleanupError ??= error instanceof Error ? error.message.slice(0, 200) : 'Could not close probe file.';
+      }
     }
     for (const file of [source, target]) {
-      try { fs.unlinkSync(file); } catch (error) {
+      try {
+        fs.unlinkSync(file);
+      } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-          // Do not hide the primary probe result; the random probe file is non-user data.
+          cleanupError ??= error instanceof Error ? error.message.slice(0, 200) : 'Could not remove probe file.';
         }
+      }
+      try {
+        if (fs.existsSync(file)) cleanupError ??= 'A temporary storage probe file remains after cleanup.';
+      } catch (error) {
+        cleanupError ??= error instanceof Error ? error.message.slice(0, 200) : 'Could not verify probe cleanup.';
       }
     }
   }
+
+  if (cleanupError) {
+    return {
+      ok: false,
+      atomicRename: renamed,
+      detail: `${detail} Cleanup verification failed: ${cleanupError}`,
+    };
+  }
+  return {
+    ok,
+    atomicRename: renamed,
+    detail: ok
+      ? 'Exclusive create, fsync, same-directory rename, read-back and verified cleanup succeeded. Persistence across host replacement/redeploy is not proven by this test.'
+      : detail,
+  };
 }

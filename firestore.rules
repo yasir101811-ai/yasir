@@ -257,6 +257,8 @@ service cloud.firestore {
         && isValidId(userId)
         && request.auth.uid == userId
         && isValidUserProfile(incoming(), userId)
+        && incoming().dailyFreeAiCalls == 0
+        && incoming().storageBytesUsed == 0
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isVerified()

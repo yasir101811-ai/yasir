@@ -10,7 +10,9 @@ export function readRegularAssetFile(filePath: string): Buffer {
     throw new Error('Stored asset path must be a regular file, not a symlink or special file.');
   }
   const noFollow = fs.constants.O_NOFOLLOW ?? 0;
-  const fd = fs.openSync(filePath, fs.constants.O_RDONLY | noFollow);
+  // O_NONBLOCK prevents a path swapped to a FIFO between lstat and open from hanging the worker.
+  const nonBlock = fs.constants.O_NONBLOCK ?? 0;
+  const fd = fs.openSync(filePath, fs.constants.O_RDONLY | noFollow | nonBlock);
   try {
     const stat = fs.fstatSync(fd);
     if (!stat.isFile()) {

@@ -5,6 +5,10 @@ import fs from 'node:fs';
  * then validate the opened descriptor itself to avoid a lstat/read path race.
  */
 export function readRegularAssetFile(filePath: string): Buffer {
+  const pathStat = fs.lstatSync(filePath);
+  if (pathStat.isSymbolicLink()) {
+    throw new Error('Stored asset path must be a regular file, not a symlink or special file.');
+  }
   const noFollow = fs.constants.O_NOFOLLOW ?? 0;
   const fd = fs.openSync(filePath, fs.constants.O_RDONLY | noFollow);
   try {

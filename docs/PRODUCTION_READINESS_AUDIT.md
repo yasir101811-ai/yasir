@@ -1,0 +1,73 @@
+# Dastaan Studio — Production Readiness Audit
+
+Audit date: 2026-12-11  
+Repository: `yasir101811-ai/yasir`  
+Base commit reviewed: `c70b70a60c65791cb19f6f471a9346d2ed15cf69`  
+Scope: static source inspection of the existing default-branch implementation. This is not a live browser or deployment test.
+
+## Confirmed findings
+
+### P0 — Long stories are silently truncated before AI analysis
+
+**Evidence:** `server/jobStore.ts`, in `executeFreeTierGeneration`:
+- `full_story_analysis` builds `storyText` using `(payload.originalStory || payload.storyBible || payload.logline).slice(0, 100000)`.
+- `episode_plan` applies the same 100,000-character slice.
+- The story editor and Firestore project update allow up to 180,000 characters.
+
+**Impact:** A user can save a story longer than 100,000 characters, submit it, and receive an apparently successful analysis/episode plan that omitted the end of the story. This violates the requirement to analyze the complete original story.
+
+**Required remediation:** Replace silent truncation with a tested chunked-analysis pipeline. Preserve paragraph/scene boundaries, maintain chronological chunk indices, extract chunk-level facts, reconcile entities/character IDs across chunks, and perform a final synthesis over all chunk results. If a complete chunked workflow cannot be completed, reject over-limit AI jobs with a clear error before consuming quota; never silently analyze a prefix.
+
+### P0 — AI quota is consumed before provider eligibility is known
+
+**Evidence:** `server/jobStore.ts`, `enqueueJob` calls `consumeUserQuota(input.ownerId)` before the queued worker invokes `executeFreeTierGeneration`. The worker later calls Gemini and can fail with a 403 Free Tier not available error.
+
+**Impact:** A project with a configured but ineligible Gemini key can spend the app's daily request allowance on jobs that cannot run. The estimate endpoint also reports `eligibleOnFreeTier: true` based on the model allowlist, not the project's actual provider entitlement.
+
+**Required remediation:** Separate model allowlisting from project/provider eligibility. Run a safe provider readiness check before charging the app's quota, cache readiness briefly to avoid repeated probe calls, and make estimates say eligibility is unverified until confirmed. A blocked provider must not consume the user's application quota.
+
+### P1 — Provider "connected" status can mean only "URL/key configured"
+
+**Evidence:** `server/providers/providerRegistry.ts` sets Gemini connected from presence of `GEMINI_API_KEY`, and local media providers connected from presence of their endpoint environment variable. Diagnostics treats non-text connected providers as `pass` without an actual request/health check.
+
+**Impact:** A malformed, unreachable or incompatible local endpoint can appear healthy merely because its environment variable is set. A Gemini key can appear connected while its project is not eligible for the selected free model.
+
+**Required remediation:** Distinguish `configured`, `reachable`, and `generation-tested` states. Only label a provider VERIFIED/connected after a real bounded health or test request. Do not send paid requests or auto-enable billing during checks.
+
+### P1 — Persistent jobs and media are stored on the application server's local disk
+
+**Evidence:** `server/jobStore.ts` persists jobs to `data/jobs.json`; `server.ts` stores uploaded assets under `data/assets`.
+
+**Impact:** This is disk-backed persistence, not automatically durable cloud storage. On a hosting environment with ephemeral filesystems, redeploys/restarts or instance replacement can lose jobs and media. The current diagnostics checks local write/read, not survival across redeploys.
+
+**Required remediation:** Document the hosting persistence assumption. For deployment, use a genuinely available persistent volume or an authorized free-tier storage backend, with ownership checks and tested restore. Do not claim durable cloud media storage based only on local disk writes.
+
+### P1 — Gemini model availability is not established for every allowlisted model
+
+**Evidence:** `server/providers/providerRegistry.ts` probes only `gemini-4-hydrogen`; `server/freeTierPolicy.ts` and the story UI also allow `gemini-3.5-flash-lite`.
+
+**Impact:** The second model is selectable and allowlisted without evidence in this repository that this exact model was successfully called for this project.
+
+**Required remediation:** Test each exact model ID against the actual project without billing. Remove unverified models from the selectable allowlist until verified. Keep local-LLM selection conditional on a reachable, compatible configured endpoint.
+
+## Positive findings observed in source
+
+- The application is an existing React/Vite/Express/Firebase project; no need to create a second app.
+- Story editor and file upload are separate methods feeding the same story text state.
+- TXT/DOCX/readable-PDF extraction is implemented; scanned PDFs are not falsely treated as OCR'd.
+- Individual asset downloads and optional flat ZIP export are implemented in the UI/server.
+- Paid-only model blocking and authenticated server endpoints are present.
+- Video/image/TTS/lip-sync are not faked as generated media when no provider is available.
+
+## Verification boundary
+
+The repository's `PROJECT_STATUS.md` reports previous build and test passes, but this audit did not rerun those commands in a checked-out runtime. GitHub source inspection alone cannot verify the currently deployed browser application, Firebase permissions, secrets, provider reachability, or real media output.
+
+## Recommended implementation order
+
+1. Eliminate silent story truncation and add complete-story chunk tests.
+2. Prevent quota consumption for providers/models that fail readiness checks.
+3. Make provider diagnostics distinguish configured from actually tested.
+4. Verify/remove untested Gemini model IDs.
+5. Make deployment storage durability explicit and test persistence across restart/redeploy.
+6. Re-run build, rules, extraction, job, auth, download, and live provider tests; update `PROJECT_STATUS.md` only with observed results.

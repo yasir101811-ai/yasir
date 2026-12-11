@@ -15,6 +15,8 @@ export interface ExportAssetRequest {
   folder?: unknown;
 }
 
+export const MAX_EXPORT_ASSET_BYTES = 35 * 1024 * 1024;
+
 export interface VerifiedExportAsset {
   zipPath: string;
   bytes: Buffer;
@@ -54,6 +56,10 @@ export function verifyExportAsset(
     metadata.ownerId !== ownerId
   ) {
     throw new Error('Export blocked: media asset belongs to a different project or owner.');
+  }
+
+  if (!Buffer.isBuffer(bytes) || bytes.length < 1 || bytes.length > MAX_EXPORT_ASSET_BYTES) {
+    throw new Error('Export blocked: media asset is empty or exceeds the 35 MB per-file limit.');
   }
 
   const actualHash = createHash('sha256').update(bytes).digest('hex');

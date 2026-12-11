@@ -1066,7 +1066,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                                   {character?.name || binding?.characterName || 'Unknown character'}
                                 </div>
                                 <div className="font-mono text-slate-500 dark:text-slate-400">
-                                  {code} · {character?.continuityLocked || binding?.identityLocked ? 'Identity locked' : 'Not locked'}
+                                  {code} · {(binding ? binding.identityLocked : character?.continuityLocked) ? 'Identity locked' : 'Not locked'}
                                 </div>
                                 {referenceAssetId && referencePreview && (
                                   <img
@@ -1102,7 +1102,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                                 )}
                                 {character?.referenceImageName || character?.referenceAssetId || binding?.referenceAssetId ? (
                                   <div className="mt-1 text-emerald-700 dark:text-emerald-400">
-                                    Reference: {character?.referenceImageName || character?.referenceAssetId || binding?.referenceAssetId}
+                                    Reference: {binding?.referenceAssetId || character?.referenceImageName || character?.referenceAssetId}
                                   </div>
                                 ) : (
                                   <div className="mt-1 text-amber-700 dark:text-amber-400">

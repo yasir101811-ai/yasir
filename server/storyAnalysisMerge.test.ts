@@ -71,7 +71,7 @@ assert.throws(() => mergeStoryAnalysisChunks([chunk(0), chunk(2)]), /contiguous 
 assert.throws(() => mergeStoryAnalysisChunks([]), /At least one/);
 assert.throws(() => mergeStoryAnalysisChunks([chunk(0, {
   storyAnalysis: null as never,
-})]), /invalid structure/);
+})]), /invalid story analysis/);
 
 const malformedEvent = chunk(0);
 (malformedEvent.storyAnalysis.events[0] as unknown as { title: unknown }).title = 42;

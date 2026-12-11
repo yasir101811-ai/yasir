@@ -319,9 +319,26 @@ service cloud.firestore {
             !existing().continuityLocked
             || (
               incoming().permanentCharacterCode == existing().permanentCharacterCode
+              && incoming().name == existing().name
+              && incoming().role == existing().role
               && incoming().voiceProfileName == existing().voiceProfileName
+              && (!('ageRange' in existing()) || incoming().ageRange == existing().ageRange)
+              && (!('appearanceNotes' in existing()) || incoming().appearanceNotes == existing().appearanceNotes)
+              && (!('facialFeatures' in existing()) || incoming().facialFeatures == existing().facialFeatures)
+              && (!('hairstyle' in existing()) || incoming().hairstyle == existing().hairstyle)
+              && (!('hairColour' in existing()) || incoming().hairColour == existing().hairColour)
+              && (!('bodyBuild' in existing()) || incoming().bodyBuild == existing().bodyBuild)
+              && (!('identifyingTraits' in existing()) || incoming().identifyingTraits == existing().identifyingTraits)
+              && (!('wardrobeContinuity' in existing()) || incoming().wardrobeContinuity == existing().wardrobeContinuity)
+              && (!('speakingStyle' in existing()) || incoming().speakingStyle == existing().speakingStyle)
+              && (!('voiceTone' in existing()) || incoming().voiceTone == existing().voiceTone)
+              && (!('voiceDeliveryStyle' in existing()) || incoming().voiceDeliveryStyle == existing().voiceDeliveryStyle)
               && (!('voiceProviderRef' in existing()) || incoming().voiceProviderRef == existing().voiceProviderRef)
+              && (!('voiceConsentVerified' in existing()) || incoming().voiceConsentVerified == existing().voiceConsentVerified)
+              && (!('referenceAssetId' in existing()) || incoming().referenceAssetId == existing().referenceAssetId)
               && (!('referenceAssetHash' in existing()) || incoming().referenceAssetHash == existing().referenceAssetHash)
+              && (!('referenceImageName' in existing()) || incoming().referenceImageName == existing().referenceImageName)
+              && (!('additionalRefAssetIds' in existing()) || incoming().additionalRefAssetIds == existing().additionalRefAssetIds)
             )
           )
           && incoming().diff(existing()).affectedKeys().hasOnly([

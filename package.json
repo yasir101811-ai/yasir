@@ -20,7 +20,8 @@
     "test:upload-validation": "tsx server/uploadValidation.test.ts",
     "test:atomic-assets": "tsx server/atomicAssetFile.test.ts",
     "test:rules": "firebase emulators:exec --only firestore --project demo-dastaan-studio \"tsx firestore.rules.test.ts\"",
-    "test:job-retry-policy": "tsx server/jobRetryPolicy.test.ts"
+    "test:job-retry-policy": "tsx server/jobRetryPolicy.test.ts",
+    "test:job-retry-integration": "tsx server/jobRetryPolicy.integration.test.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

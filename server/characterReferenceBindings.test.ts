@@ -37,6 +37,14 @@ assert.deepEqual(scene.characterReferenceBindings[0], {
 });
 assert.deepEqual(scene.continuityWarnings, []);
 
+const laterEpisodeScene = bindSceneCharacterReferences(
+  { sceneNumber: 1, characterCodes: ['CHAR-001'] },
+  roster,
+);
+assert.equal(laterEpisodeScene.characterReferenceBindings[0].referenceAssetId, 'ref_yasir');
+assert.equal(laterEpisodeScene.characterReferenceBindings[0].characterName, 'Yasir');
+assert.equal(laterEpisodeScene.characterReferenceBindings[0].identityLocked, true,
+  'the same permanent character identity must bind consistently in a later episode');
 const snapshotHash = scene.characterReferenceBindings[0].referenceAssetHash;
 const snapshotExtraIds = [...scene.characterReferenceBindings[0].additionalRefAssetIds];
 const snapshotExtraHash = scene.characterReferenceBindings[0].additionalRefAssetHashes?.ref_yasir_side;

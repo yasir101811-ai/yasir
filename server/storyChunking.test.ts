@@ -42,8 +42,8 @@ emptyCore[0].sourceText = '';
 assert.throws(() => reconstructStoryFromChunks(emptyCore), /missing, overlapping/);
 
 const splitSurrogate = [
-  { index: 0, sourceStart: 0, sourceEnd: 1, contextStart: 0, contextEnd: 1, sourceText: '\\uD83D', contextText: '\\uD83D' },
-  { index: 1, sourceStart: 1, sourceEnd: 2, contextStart: 1, contextEnd: 2, sourceText: '\\uDE00', contextText: '\\uDE00' },
+  { index: 0, sourceStart: 0, sourceEnd: 1, contextStart: 0, contextEnd: 1, sourceText: '\uD83D', contextText: '\\uD83D' },
+  { index: 1, sourceStart: 1, sourceEnd: 2, contextStart: 1, contextEnd: 2, sourceText: '\uDE00', contextText: '\\uDE00' },
 ];
 assert.throws(() => reconstructStoryFromChunks(splitSurrogate), /surrogate pair/);
 assert.throws(() => splitStoryIntoChunks('abc', { maxChunkChars: 1 }), /at least 2/);

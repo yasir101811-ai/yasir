@@ -150,10 +150,15 @@ function assertExecution(execution: StoryAnalysisExecution): void {
       || execution.attempts.some((attempt) => attempt.state === 'reserved'))) {
     throw new Error('An abandoned story analysis must contain only settled successes and released unstarted chunks.');
   }
-  if (execution.status === 'interrupted'
-    && (failedCount !== 1 || committedCount > 0
-      || !execution.attempts.some((attempt) => attempt.state === 'failed' && attempt.error?.includes('uncertain')))) {
-    throw new Error('An interrupted story analysis must preserve exactly one settled uncertain provider outcome and no committed call.');
+  if (execution.status === 'interrupted') {
+    const uncertainIndex = execution.attempts.findIndex(
+      (attempt) => attempt.state === 'failed' && attempt.error?.includes('uncertain'),
+    );
+    if (failedCount !== 1 || committedCount > 0
+      || uncertainIndex !== succeededPrefixLength
+      || execution.attempts.slice(uncertainIndex + 1).some((attempt) => attempt.state !== 'released')) {
+      throw new Error('An interrupted story analysis must preserve one uncertain outcome after the succeeded prefix and release every later chunk.');
+    }
   }
 }
 

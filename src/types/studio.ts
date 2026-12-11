@@ -81,6 +81,7 @@ export interface SceneShot {
     referenceAssetId?: string;
     referenceAssetHash?: string;
     additionalRefAssetIds: string[];
+    additionalRefAssetHashes?: Record<string, string>;
     identityLocked: boolean;
   }>;
   continuityWarnings?: string[];

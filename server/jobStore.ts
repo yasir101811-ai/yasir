@@ -21,6 +21,7 @@ import { createStoryAnalysisPlan, validateStoryAnalysisPlan, type StoryAnalysisP
 import { createStoryAnalysisExecution } from './storyAnalysisExecution.ts';
 import { executeStoryAnalysisChunks } from './storyAnalysisWorker.ts';
 import { recoverStoryAnalysisExecution, validateStoryAnalysisExecution, type StoryAnalysisExecution } from './storyAnalysisExecution.ts';
+import { bindSceneCharacterReferences } from './characterReferenceBindings.ts';
 
 export type JobType =
   | 'full_story_analysis'
@@ -1088,6 +1089,7 @@ Creator Notes: ${payload.userNotes || 'Follow strict chronological story order.'
         sc.dramaOrder = globalDramaOrder++;
         sc.clipCount = Math.max(1, Math.ceil(dur / clipSec));
         sc.backgroundMusicEnabled = false;
+        Object.assign(sc, bindSceneCharacterReferences(sc, payload.characters));
         sc.mediaFileName = `Episode_${epPad}_Scene_${scPad}_Clip_001.mp4`;
         sc.clipStatus = 'pending';
       }
@@ -1212,6 +1214,7 @@ Additional Direction: ${payload.userNotes || 'Create 4 to 6 cinematic drama scen
         dramaOrder: (epNum - 1) * 100 + scNum,
         clipCount: Math.max(1, Math.ceil(dur / clipSec)),
         backgroundMusicEnabled: false,
+        ...bindSceneCharacterReferences(sc, payload.characters),
         mediaFileName: `Episode_${epPad}_Scene_${scPad}_Clip_001.mp4`,
         clipStatus: 'pending',
       };

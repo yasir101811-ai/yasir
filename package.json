@@ -37,7 +37,8 @@
     "test:story-extractor": "tsx server/storyExtractor.test.ts",
     "test:listen-port": "tsx server/listenPort.test.ts",
     "test:storage-paths": "tsx server/storagePaths.test.ts",
-    "test:single-instance-lock": "tsx server/singleInstanceLock.test.ts"
+    "test:single-instance-lock": "tsx server/singleInstanceLock.test.ts",
+    "test:storage-diagnostics": "tsx server/storageDiagnostics.test.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

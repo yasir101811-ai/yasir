@@ -703,6 +703,10 @@ ${storyText}`,
         speakingStyle: character.speakingStyle,
         voiceProfileName: character.voiceProfileName,
         voiceDeliveryStyle: character.voiceDeliveryStyle,
+        voiceTone: character.voiceTone,
+        referenceAssetId: character.referenceAssetId,
+        referenceAssetHash: character.referenceAssetHash,
+        additionalRefAssetIds: character.additionalRefAssetIds,
         continuityLocked: true,
       }));
     // Apply the canonical registry after model output. Prompt instructions alone

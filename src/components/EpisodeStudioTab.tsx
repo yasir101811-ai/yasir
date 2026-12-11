@@ -285,11 +285,15 @@ export const EpisodeStudioTab: React.FC<Props> = ({
     setTimeout(() => setCopiedSceneIdx(null), 1500);
   };
 
-  // Validate character continuity references in scenes
-  const registeredCodeSet = new Set(characters.map((c) => c.permanentCharacterCode));
+  // Resolve scenes only through permanent character codes, never display names.
+  const characterByCode = new Map(
+    characters.map((character) => [character.permanentCharacterCode.trim().toUpperCase(), character])
+  );
   const sceneWarnings = scenes.map((sc) => {
-    const missing = (sc.characterCodes || []).filter((code) => !registeredCodeSet.has(code));
-    return missing.length > 0 ? `Unregistered code(s): ${missing.join(', ')}` : null;
+    const missing = (sc.characterCodes || []).filter(
+      (code) => !characterByCode.has(code.trim().toUpperCase())
+    );
+    return missing.length > 0 ? `Unregistered character code(s): ${missing.join(', ')}` : null;
   });
 
   // Episode Selector Strip shared across episode tabs
@@ -955,6 +959,46 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                       <div className="p-2 rounded bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
                         <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                         <span>Continuity Warning: {warn}</span>
+                      </div>
+                    )}
+
+                    {(scene.characterCodes || []).length > 0 && (
+                      <div className="rounded-lg border border-slate-200 dark:border-slate-700 p-3 space-y-2">
+                        <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                          Character identity references
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {scene.characterCodes.map((code) => {
+                            const character = characterByCode.get(code.trim().toUpperCase());
+                            const binding = scene.characterReferenceBindings?.find(
+                              (item) => item.permanentCharacterCode.trim().toUpperCase() === code.trim().toUpperCase()
+                            );
+                            return (
+                              <div key={code} className="min-w-[180px] rounded-md bg-slate-50 dark:bg-slate-950/60 px-3 py-2 text-[11px]">
+                                <div className="font-semibold text-slate-800 dark:text-slate-200">
+                                  {character?.name || binding?.characterName || 'Unknown character'}
+                                </div>
+                                <div className="font-mono text-slate-500 dark:text-slate-400">
+                                  {code} · {character?.continuityLocked || binding?.identityLocked ? 'Identity locked' : 'Not locked'}
+                                </div>
+                                {character?.referenceImageName || character?.referenceAssetId || binding?.referenceAssetId ? (
+                                  <div className="mt-1 text-emerald-700 dark:text-emerald-400">
+                                    Reference: {character.referenceImageName || character.referenceAssetId || binding?.referenceAssetId}
+                                  </div>
+                                ) : (
+                                  <div className="mt-1 text-amber-700 dark:text-amber-400">
+                                    Reference photo missing — add one in Character Bible
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                        {(scene.continuityWarnings || []).map((warning, warningIndex) => (
+                          <div key={warningIndex} className="text-[11px] text-amber-700 dark:text-amber-400">
+                            <AlertTriangle className="w-3 h-3 inline mr-1" />{warning}
+                          </div>
+                        ))}
                       </div>
                     )}
 

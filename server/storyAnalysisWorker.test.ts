@@ -126,6 +126,12 @@ async function resumesSavedChunkWithoutRepeatingProviderCall(): Promise<void> {
     state: 'succeeded',
     result: result(0) as unknown as Record<string, unknown>,
   });
+  // Simulate a real restart: serialize to disk and restore before recovery.
+  execution = JSON.parse(JSON.stringify(execution)) as typeof execution;
+  execution = recoverStoryAnalysisExecution(execution, true);
+  assert.equal(execution.status, 'ready');
+  assert.equal(execution.attempts[0].state, 'succeeded');
+  assert.equal(execution.attempts[1].state, 'reserved');
   const committed: string[] = [];
   const called: number[] = [];
   const output = await executeStoryAnalysisChunks(plan, source, execution, [], {

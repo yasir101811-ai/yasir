@@ -55,7 +55,16 @@ assert.equal(getQuotaSnapshot(legacy, date, 40).used, 7);
 const migrated = reserveQuota(legacy, date, 'new-job', 40);
 assert.equal(getQuotaSnapshot(migrated, date, 40).used, 8);
 
-// Reservations are scoped by UTC day; yesterday's pending state does not block today.
+// Reservations are scoped by UTC day; yesterday's pending state does not block today's new jobs.
 assert.equal(getQuotaSnapshot(migrated, '2026-12-12', 40).used, 0);
+
+// The same reservation ID remains idempotent across midnight and settles against its original day.
+let overnight = reserveQuota(undefined, date, 'overnight-job', 2);
+const nextDate = '2026-12-12';
+assert.equal(reserveQuota(overnight, nextDate, 'overnight-job', 2), overnight);
+overnight = commitQuota(overnight, date, 'overnight-job');
+overnight = commitQuota(overnight, date, 'overnight-job');
+assert.equal(getQuotaSnapshot(overnight, date, 2).committed, 1);
+assert.equal(getQuotaSnapshot(overnight, nextDate, 2).used, 0);
 
 console.log('Quota ledger tests passed (idempotent reserve/commit/release, limits, retries, legacy migration).');

@@ -133,29 +133,38 @@ export const EpisodeStudioTab: React.FC<Props> = ({
       }
       for (const character of characters) {
         if (!usedCodes.has(character.permanentCharacterCode.trim().toUpperCase())) continue;
-        const assetId = character.referenceAssetId;
-        // A persisted scene binding wins over mutable roster fields for this episode snapshot.
-        if (!assetId || boundReferences.has(assetId) || characterReferencePreviews[assetId] || characterReferenceErrors[assetId] || requestedAssetIds.has(assetId)) continue;
-        requestedAssetIds.add(assetId);
-        try {
-          const url = await fetchAssetBlobUrl(project.id, assetId, character.referenceAssetHash);
-          if (!cancelled) {
-            characterReferenceObjectUrls.current.add(url);
-            setCharacterReferencePreviews((previous) => ({ ...previous, [assetId]: url }));
-            setCharacterReferenceErrors((previous) => {
-              const next = { ...previous };
-              delete next[assetId];
-              return next;
-            });
-          } else {
-            URL.revokeObjectURL(url);
-          }
-        } catch (error) {
-          if (!cancelled) {
-            setCharacterReferenceErrors((previous) => ({
-              ...previous,
-              [assetId]: error instanceof Error ? error.message : 'Reference image could not be verified or loaded.',
-            }));
+        const profileReferences = [
+          ...(character.referenceAssetId ? [{ assetId: character.referenceAssetId, hash: character.referenceAssetHash }] : []),
+          ...(character.additionalRefAssetIds || []).map((assetId) => ({
+            assetId,
+            hash: character.additionalRefAssetHashes?.[assetId],
+          })),
+        ];
+        for (const reference of profileReferences) {
+          const { assetId, hash } = reference;
+          // A persisted scene binding wins over mutable roster fields for this episode snapshot.
+          if (boundReferences.has(assetId) || characterReferencePreviews[assetId] || characterReferenceErrors[assetId] || requestedAssetIds.has(assetId)) continue;
+          requestedAssetIds.add(assetId);
+          try {
+            const url = await fetchAssetBlobUrl(project.id, assetId, hash);
+            if (!cancelled) {
+              characterReferenceObjectUrls.current.add(url);
+              setCharacterReferencePreviews((previous) => ({ ...previous, [assetId]: url }));
+              setCharacterReferenceErrors((previous) => {
+                const next = { ...previous };
+                delete next[assetId];
+                return next;
+              });
+            } else {
+              URL.revokeObjectURL(url);
+            }
+          } catch (error) {
+            if (!cancelled) {
+              setCharacterReferenceErrors((previous) => ({
+                ...previous,
+                [assetId]: error instanceof Error ? error.message : 'Reference image could not be verified or loaded.',
+              }));
+            }
           }
         }
       }
@@ -1081,6 +1090,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                               (item) => item.permanentCharacterCode.trim().toUpperCase() === code.trim().toUpperCase()
                             );
                             const referenceAssetId = binding ? binding.referenceAssetId : character?.referenceAssetId;
+                            const additionalReferenceIds = binding ? binding.additionalRefAssetIds : character?.additionalRefAssetIds || [];
                             const referenceError = referenceAssetId ? characterReferenceErrors[referenceAssetId] : undefined;
                             const referencePreview = referenceAssetId ? characterReferencePreviews[referenceAssetId] : undefined;
                             return (
@@ -1103,9 +1113,9 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                                     Image verification failed: {referenceError}
                                   </div>
                                 )}
-                                {(binding?.additionalRefAssetIds || []).length > 0 && (
+                                {additionalReferenceIds.length > 0 && (
                                   <div className="mt-2 flex flex-wrap gap-2">
-                                    {binding?.additionalRefAssetIds.map((assetId, angleIndex) => (
+                                    {additionalReferenceIds.map((assetId, angleIndex) => (
                                       <div key={assetId} className="flex flex-col gap-1">
                                         {characterReferencePreviews[assetId] ? (
                                           <img

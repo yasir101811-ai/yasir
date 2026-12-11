@@ -1087,7 +1087,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                                         {characterReferencePreviews[assetId] ? (
                                           <img
                                             src={characterReferencePreviews[assetId]}
-                                            alt={`Approved angle ${angleIndex + 1} for ${binding.characterName}`}
+                                            alt={`Approved angle ${angleIndex + 1} for ${binding?.characterName || code}`}
                                             className="h-16 w-16 rounded-md border border-slate-200 dark:border-slate-700 object-cover"
                                           />
                                         ) : (

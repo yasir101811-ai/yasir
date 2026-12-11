@@ -492,7 +492,6 @@ async function startServer() {
         return;
       }
       const fileBytes = readRegularAssetFile(filePath);
-      const metadataBytes = readRegularAssetFile(metaPath);
       try {
         assertUploadSize(meta.mimeType, fileBytes.length);
       } catch {

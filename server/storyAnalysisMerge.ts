@@ -71,6 +71,83 @@ function uniqueStrings(values: string[]): string[] {
   });
 }
 
+function assertString(value: unknown, field: string): asserts value is string {
+  if (typeof value !== 'string') throw new Error(`Story analysis field "${field}" must be a string.`);
+}
+
+function assertStringArray(value: unknown, field: string): asserts value is string[] {
+  if (!Array.isArray(value) || value.some((item) => typeof item !== 'string')) {
+    throw new Error(`Story analysis field "${field}" must be an array of strings.`);
+  }
+}
+
+function validateCharacter(character: StoryAnalysisCharacter, field: string): void {
+  if (!character || typeof character !== 'object' || Array.isArray(character)) {
+    throw new Error(`Story analysis character "${field}" is invalid.`);
+  }
+  for (const key of ['permanentCharacterCode', 'name', 'role', 'voiceProfileName'] as const) {
+    assertString(character[key], `${field}.${key}`);
+  }
+  for (const key of [
+    'ageRange', 'facialFeatures', 'hairstyle', 'hairColour', 'bodyBuild',
+    'identifyingTraits', 'wardrobeContinuity', 'speakingStyle', 'relationships',
+    'characterDevelopment', 'voiceDeliveryStyle',
+  ] as const) {
+    if (character[key] !== undefined) assertString(character[key], `${field}.${key}`);
+  }
+  if (character.continuityLocked !== undefined && typeof character.continuityLocked !== 'boolean') {
+    throw new Error(`Story analysis field "${field}.continuityLocked" must be a boolean.`);
+  }
+}
+
+function validateChunkResult(chunk: StoryAnalysisChunkResult, index: number): void {
+  if (!chunk || typeof chunk !== 'object' || Array.isArray(chunk)) {
+    throw new Error(`Analyzed story chunk ${index} has an invalid structure.`);
+  }
+  assertString(chunk.storyBible, `chunk[${index}].storyBible`);
+  const analysis = chunk.storyAnalysis;
+  if (!analysis || typeof analysis !== 'object' || Array.isArray(analysis)) {
+    throw new Error(`Analyzed story chunk ${index} has an invalid story analysis.`);
+  }
+  assertString(analysis.mainPlot, `chunk[${index}].storyAnalysis.mainPlot`);
+  assertString(analysis.timeline, `chunk[${index}].storyAnalysis.timeline`);
+  assertStringArray(analysis.subplots, `chunk[${index}].storyAnalysis.subplots`);
+  assertStringArray(analysis.unresolvedStorylines, `chunk[${index}].storyAnalysis.unresolvedStorylines`);
+  if (!Array.isArray(analysis.events)) {
+    throw new Error(`Analyzed story chunk ${index} has invalid events.`);
+  }
+  analysis.events.forEach((event, eventIndex) => {
+    const field = `chunk[${index}].events[${eventIndex}]`;
+    if (!event || typeof event !== 'object' || Array.isArray(event)
+      || !Number.isFinite(event.order)) {
+      throw new Error(`Story analysis event "${field}" is invalid.`);
+    }
+    for (const key of ['title', 'summary', 'locationName', 'timeMarker'] as const) {
+      assertString(event[key], `${field}.${key}`);
+    }
+    assertStringArray(event.charactersInvolved, `${field}.charactersInvolved`);
+  });
+  if (!Array.isArray(chunk.locations)) {
+    throw new Error(`Analyzed story chunk ${index} has invalid locations.`);
+  }
+  chunk.locations.forEach((location, locationIndex) => {
+    const field = `chunk[${index}].locations[${locationIndex}]`;
+    if (!location || typeof location !== 'object' || Array.isArray(location)) {
+      throw new Error(`Story analysis location "${field}" is invalid.`);
+    }
+    for (const key of ['locationId', 'name', 'interiorExterior', 'environment', 'timeOfDay', 'continuityRequirements'] as const) {
+      assertString(location[key], `${field}.${key}`);
+    }
+    assertStringArray(location.associatedCharacters, `${field}.associatedCharacters`);
+  });
+  if (!Array.isArray(chunk.extractedCharacters)) {
+    throw new Error(`Analyzed story chunk ${index} has invalid characters.`);
+  }
+  chunk.extractedCharacters.forEach((character, characterIndex) =>
+    validateCharacter(character, `chunk[${index}].characters[${characterIndex}]`)
+  );
+}
+
 /**
  * Deterministically combines independently analyzed, non-overlapping source
  * chunks. It preserves chunk order and locked registry records; this is a
@@ -81,16 +158,23 @@ export function mergeStoryAnalysisChunks(
   lockedCharacters: StoryAnalysisCharacter[] = [],
 ): MergedStoryAnalysis {
   if (chunks.length === 0) throw new Error('At least one analyzed story chunk is required.');
-  const ordered = [...chunks].sort((a, b) => a.chunkIndex - b.chunkIndex);
+  if (!Array.isArray(chunks) || chunks.length === 0) {
+    throw new Error('At least one analyzed story chunk is required.');
+  }
+  if (!Array.isArray(lockedCharacters)) {
+    throw new Error('Locked character registry must be an array.');
+  }
+  const ordered = [...chunks].sort((a, b) =>
+    (a && Number.isFinite(a.chunkIndex) ? a.chunkIndex : Number.POSITIVE_INFINITY)
+      - (b && Number.isFinite(b.chunkIndex) ? b.chunkIndex : Number.POSITIVE_INFINITY)
+  );
   ordered.forEach((chunk, index) => {
-    if (!Number.isInteger(chunk.chunkIndex) || chunk.chunkIndex !== index) {
+    if (!Number.isInteger(chunk?.chunkIndex) || chunk.chunkIndex !== index) {
       throw new Error('Analyzed story chunks must have unique, contiguous indices starting at zero.');
     }
-    if (!chunk.storyAnalysis || !Array.isArray(chunk.storyAnalysis.events)
-      || !Array.isArray(chunk.locations) || !Array.isArray(chunk.extractedCharacters)) {
-      throw new Error(`Analyzed story chunk ${index} has an invalid structure.`);
-    }
+    validateChunkResult(chunk, index);
   });
+  lockedCharacters.forEach((character, index) => validateCharacter(character, `lockedCharacters[${index}]`));
 
   const events = ordered.flatMap((chunk) =>
     [...chunk.storyAnalysis.events]

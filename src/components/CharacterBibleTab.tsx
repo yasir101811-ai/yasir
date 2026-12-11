@@ -215,6 +215,16 @@ export const CharacterBibleTab: React.FC<Props> = ({
       setCharError('Confirm authorized rights before saving character identity.');
       return;
     }
+    if (refFile) {
+      if (!['image/png', 'image/jpeg', 'image/webp'].includes(refFile.type)) {
+        setCharError('Use a PNG, JPEG, or WebP character reference image.');
+        return;
+      }
+      if (refFile.size <= 0 || refFile.size > 10 * 1024 * 1024) {
+        setCharError('Character reference images must be between 1 byte and 10 MB.');
+        return;
+      }
+    }
 
     setCreatingChar(true);
     try {
@@ -229,10 +239,13 @@ export const CharacterBibleTab: React.FC<Props> = ({
           projectId: project.id,
           assetId,
           fileName: refFile.name,
-          mimeType: refFile.type || 'image/png',
+          mimeType: refFile.type,
           base64Data,
           rightsAuthorized: true,
         });
+        if (!uploaded.sha256 || !/^[a-f0-9]{64}$/i.test(uploaded.sha256)) {
+          throw new Error('The uploaded image did not return a valid SHA-256 checksum. It was not assigned to the character.');
+        }
         await registerProjectAsset(project.id, {
           id: uploaded.assetId,
           kind: 'character_ref',

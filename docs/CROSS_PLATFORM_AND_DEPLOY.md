@@ -40,6 +40,6 @@ docker run --rm -p 3000:3000 \
   dastaan-studio
 ```
 
-The named volume keeps the app's local job, quota, and media files when the container is replaced. Keep this service to a single running instance while JSON-file storage is in use. On hosts outside Google Cloud, provide Firebase Admin credentials through the host's secret manager and mount them read-only; never copy service-account JSON files or .env secrets into the image or repository. Configure the Firebase Authentication authorized domain for the final HTTPS hostname.
+The named volume keeps the app's local job, quota, and media files when the container is replaced. Keep this service to a single running instance while JSON-file storage is in use. The current backend uses Firebase Admin only for ID-token verification and explicitly supplies the Firebase project ID; do not create or mount a long-lived service-account private key solely for this verification path. If privileged Admin APIs are added later, configure their credentials through the host's secret manager and never copy service-account JSON files or `.env` secrets into the image or repository. Configure the Firebase Authentication authorized domain for the final HTTPS hostname.
 
 The Dockerfile is a deployment package, not a deployed website. Select a host only if its free allowance, persistent-volume availability, HTTPS, and Firebase authentication requirements are confirmed without enabling billing or paid services. Some free hosts do not provide persistent disks; do not use them for real user data.

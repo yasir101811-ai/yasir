@@ -175,7 +175,8 @@ function validatePersistedStoryAnalysisState(
     if (!plan || !execution || plan.jobId !== job.id || execution.jobId !== job.id
       || execution.sourceSha256 !== plan.sourceSha256
       || execution.attempts.length !== plan.chunks.length
-      || !job.providerCalls) return false;
+      || !job.providerCalls
+      || job.providerCalls.length !== plan.reservationIds.length) return false;
     validateStoryAnalysisPlan(job.id!, source, plan);
     validateStoryAnalysisExecution(execution);
     // The job-level provider ledger is the quota-recovery authority. Its state

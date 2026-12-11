@@ -73,4 +73,32 @@ assert.throws(() => mergeStoryAnalysisChunks([chunk(0, {
   storyAnalysis: null as never,
 })]), /invalid structure/);
 
+const malformedEvent = chunk(0);
+(malformedEvent.storyAnalysis.events[0] as unknown as { title: unknown }).title = 42;
+assert.throws(
+  () => mergeStoryAnalysisChunks([malformedEvent]),
+  /events\[0\]\.title.*string/,
+);
+const malformedLocation = chunk(0);
+(malformedLocation.locations[0] as unknown as { associatedCharacters: unknown }).associatedCharacters = ['A', 7];
+assert.throws(
+  () => mergeStoryAnalysisChunks([malformedLocation]),
+  /associatedCharacters.*array of strings/,
+);
+const malformedCharacter = chunk(0);
+(malformedCharacter.extractedCharacters[0] as unknown as { continuityLocked: unknown }).continuityLocked = 'yes';
+assert.throws(
+  () => mergeStoryAnalysisChunks([malformedCharacter]),
+  /continuityLocked.*boolean/,
+);
+const malformedLockedRegistry = mergeStoryAnalysisChunks;
+assert.throws(
+  () => malformedLockedRegistry([chunk(0)], null as never),
+  /Locked character registry must be an array/,
+);
+assert.throws(
+  () => malformedLockedRegistry(null as never),
+  /At least one analyzed story chunk/,
+);
+
 console.log('Story analysis merge tests passed (ordering, de-duplication, locked identity precedence, and validation).');

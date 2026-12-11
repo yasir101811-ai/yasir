@@ -526,6 +526,77 @@ async function startServer() {
         return;
       }
 
+      // Refuse to package character identity assets whose saved checksum is
+      // absent, malformed, or no longer matches the bytes on disk.
+      const projectDir = resolveConfinedPath(ASSETS_BASE_DIR, req.uid!, project.id);
+      const verifyCharacterReference = (assetId: unknown, expectedHash: unknown, label: string) => {
+        if (assetId === undefined || assetId === null || assetId === '') return;
+        if (typeof assetId !== 'string' || !isValidSafeId(assetId)) {
+          throw new Error(`Export blocked: ${label} has an invalid reference asset ID.`);
+        }
+        if (typeof expectedHash !== 'string' || !/^[a-f0-9]{64}$/i.test(expectedHash)) {
+          throw new Error(`Export blocked: ${label} has no valid SHA-256 identity checksum. Re-upload the approved reference image.`);
+        }
+        const filePath = resolveConfinedPath(projectDir, `${assetId}.bin`);
+        const metaPath = resolveConfinedPath(projectDir, `${assetId}.meta.json`);
+        if (!fs.existsSync(filePath) || !fs.existsSync(metaPath)) {
+          throw new Error(`Export blocked: ${label} reference image is missing from project storage.`);
+        }
+        const bytes = fs.readFileSync(filePath);
+        const actualHash = crypto.createHash('sha256').update(bytes).digest('hex');
+        const metadata = JSON.parse(fs.readFileSync(metaPath, 'utf-8')) as { sha256?: string; projectId?: string; ownerId?: string; assetId?: string };
+        if (
+          actualHash !== expectedHash.toLowerCase() ||
+          metadata.sha256 !== actualHash ||
+          metadata.projectId !== project.id ||
+          metadata.ownerId !== req.uid ||
+          metadata.assetId !== assetId
+        ) {
+          throw new Error(`Export blocked: ${label} reference image failed ownership or SHA-256 integrity verification.`);
+        }
+      };
+
+      for (const character of characters ?? []) {
+        const name = typeof character.name === 'string' ? character.name : 'Unnamed character';
+        verifyCharacterReference(character.referenceAssetId, character.referenceAssetHash, `${name} primary portrait`);
+        const extraIds = character.additionalRefAssetIds;
+        if (extraIds !== undefined && !Array.isArray(extraIds)) {
+          throw new Error(`Export blocked: ${name} has an invalid additional reference list.`);
+        }
+        for (const assetId of (extraIds ?? []) as unknown[]) {
+          const hashes = character.additionalRefAssetHashes;
+          const hash = hashes && typeof hashes === 'object' && !Array.isArray(hashes)
+            ? (hashes as Record<string, unknown>)[String(assetId)]
+            : undefined;
+          verifyCharacterReference(assetId, hash, `${name} additional portrait`);
+        }
+      }
+      for (const episode of episodes ?? []) {
+        for (const scene of episode.scenes ?? []) {
+          const bindings = scene.characterReferenceBindings;
+          if (bindings !== undefined && !Array.isArray(bindings)) {
+            throw new Error('Export blocked: a scene contains malformed character identity bindings.');
+          }
+          for (const binding of bindings ?? []) {
+            if (!binding || typeof binding !== 'object' || typeof binding.permanentCharacterCode !== 'string') {
+              throw new Error('Export blocked: a scene contains a malformed character identity binding.');
+            }
+            const label = `Episode ${episode.episodeNumber} scene ${scene.sceneNumber} character ${binding.permanentCharacterCode}`;
+            verifyCharacterReference(binding.referenceAssetId, binding.referenceAssetHash, `${label} primary portrait`);
+            if (!Array.isArray(binding.additionalRefAssetIds)) {
+              throw new Error(`Export blocked: ${label} has an invalid additional reference list.`);
+            }
+            for (const assetId of binding.additionalRefAssetIds) {
+              const hashes = binding.additionalRefAssetHashes;
+              const hash = hashes && typeof hashes === 'object' && !Array.isArray(hashes)
+                ? (hashes as Record<string, unknown>)[assetId]
+                : undefined;
+              verifyCharacterReference(assetId, hash, `${label} additional portrait`);
+            }
+          }
+        }
+      }
+
       const zip = new JSZip();
       const fileHashes: Record<string, { bytes: number; sha256: string }> = {};
 

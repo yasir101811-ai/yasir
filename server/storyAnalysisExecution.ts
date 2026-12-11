@@ -162,6 +162,11 @@ function assertExecution(execution: StoryAnalysisExecution): void {
   }
 }
 
+/** Validate a JSON-restored execution ledger before any recovery or provider work. */
+export function validateStoryAnalysisExecution(execution: StoryAnalysisExecution): void {
+  assertExecution(execution);
+}
+
 export function commitNextStoryChunk(
   execution: StoryAnalysisExecution,
   index: number,

@@ -118,3 +118,5 @@ The earlier sections above contain historical snapshots. The following is the cu
 - Added a generated two-page PDF regression fixture: one page with a text layer and one empty/scanned-like page. Tests assert page count, extracted text, explicit no-OCR warning, and rejection of image-only PDFs. These PDF tests are awaiting CI verification; they do not provide OCR.
 
 - PDF extraction now emits an explicit warning that reconstructed spacing and reading order may differ from the original page layout; the regression fixture asserts this warning alongside the empty/scanned-page warning.
+
+- PDF.js page resources are explicitly cleaned up after page text extraction to reduce retained document resources during repeated uploads.

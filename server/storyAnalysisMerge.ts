@@ -158,6 +158,18 @@ function validateChunkResult(chunk: StoryAnalysisChunkResult, index: number): vo
   );
 }
 
+/** Validate one provider/saved chunk result before it can advance the worker. */
+export function validateStoryAnalysisChunkResult(
+  chunk: StoryAnalysisChunkResult,
+  expectedIndex: number,
+): void {
+  if (!Number.isInteger(expectedIndex) || expectedIndex < 0
+    || !chunk || chunk.chunkIndex !== expectedIndex) {
+    throw new Error('Story analysis chunk result index does not match its planned position.');
+  }
+  validateChunkResult(chunk, expectedIndex);
+}
+
 /**
  * Deterministically combines independently analyzed, non-overlapping source
  * chunks. It preserves chunk order and locked registry records; this is a

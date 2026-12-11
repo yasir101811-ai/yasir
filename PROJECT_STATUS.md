@@ -23,12 +23,13 @@ Delivery target: **Chrome browser only** on desktop/laptop and mobile. No PWA in
 
 ## Latest CI evidence
 
-Latest known successful workflow run:
-- Run ID: `48763220840`
-- Tested commit: `5a8b1a6fb84df21691f080e45bfb9823b275afac`
+Latest successful workflow run:
+- Run ID: `48763989273`
+- Tested commit: `345d1f3b1b7af307a2124546bad6ee6138a0fe6d`
+- Result: `success`
 - Completed: dependency installation, TypeScript, story-limit tests, Firestore emulator tests, and Vite production build.
 
-A later diagnostics-only source change was committed after that run; it still needs a fresh CI run before it can be called verified.
+This is CI verification of source/build/test steps only; it does not establish deployed browser behavior, provider entitlement, or durable production storage.
 
 ## Release blockers still open
 

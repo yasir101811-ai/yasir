@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,6 +13,12 @@ try {
   fs.writeFileSync(target, 'target bytes');
   assert.equal(readRegularAssetFile(regular).toString('utf8'), 'asset bytes');
   assert.throws(() => readRegularAssetFile(dir), /regular file/);
+  // A FIFO can block an ordinary read-only open; it must be rejected by the lstat check.
+  if (process.platform === 'linux') {
+    const fifo = path.join(dir, 'asset.pipe');
+    execFileSync('mkfifo', [fifo]);
+    assert.throws(() => readRegularAssetFile(fifo), /regular file/);
+  }
   const link = path.join(dir, 'link.bin');
   try {
     fs.symlinkSync(target, link);

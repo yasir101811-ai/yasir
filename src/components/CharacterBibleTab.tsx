@@ -1129,6 +1129,9 @@ const IdentityDetailEditor: React.FC<{
               <div className="text-base font-bold text-slate-900 dark:text-slate-100">
                 {character.name} <span className="font-mono text-xs text-slate-500">[{character.permanentCharacterCode}]</span>
               </div>
+              {character.continuityLocked && (
+                <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1">Identity fields are locked. Unlock this character before editing face, hair, build, traits, wardrobe, or voice. Additional angle references can still be added.</div>
+              )}
               <div className="text-xs text-slate-500 dark:text-slate-400">
                 Additional angle references: {character.additionalRefAssetIds?.length || 0} / 6
               </div>
@@ -1153,6 +1156,7 @@ const IdentityDetailEditor: React.FC<{
               <input
                 type="text"
                 value={face}
+                disabled={character.continuityLocked}
                 onChange={(e) => setFace(e.target.value)}
                 className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-slate-900 dark:text-slate-100"
               />
@@ -1162,6 +1166,7 @@ const IdentityDetailEditor: React.FC<{
               <input
                 type="text"
                 value={hair}
+                disabled={character.continuityLocked}
                 onChange={(e) => setHair(e.target.value)}
                 className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-slate-900 dark:text-slate-100"
               />
@@ -1171,6 +1176,7 @@ const IdentityDetailEditor: React.FC<{
               <input
                 type="text"
                 value={hairColor}
+                disabled={character.continuityLocked}
                 onChange={(e) => setHairColor(e.target.value)}
                 className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-slate-900 dark:text-slate-100"
               />
@@ -1180,6 +1186,7 @@ const IdentityDetailEditor: React.FC<{
               <input
                 type="text"
                 value={build}
+                disabled={character.continuityLocked}
                 onChange={(e) => setBuild(e.target.value)}
                 className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-slate-900 dark:text-slate-100"
               />
@@ -1189,6 +1196,7 @@ const IdentityDetailEditor: React.FC<{
               <input
                 type="text"
                 value={traits}
+                disabled={character.continuityLocked}
                 onChange={(e) => setTraits(e.target.value)}
                 className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-slate-900 dark:text-slate-100"
               />
@@ -1198,6 +1206,7 @@ const IdentityDetailEditor: React.FC<{
               <input
                 type="text"
                 value={wardrobe}
+                disabled={character.continuityLocked}
                 onChange={(e) => setWardrobe(e.target.value)}
                 className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-slate-900 dark:text-slate-100"
               />
@@ -1207,7 +1216,7 @@ const IdentityDetailEditor: React.FC<{
           <div className="flex justify-end">
             <button
               type="button"
-              disabled={saving}
+              disabled={saving || character.continuityLocked}
               onClick={async () => {
                 setSaving(true);
                 try {
@@ -1286,6 +1295,7 @@ const VoiceRowEditor: React.FC<{
       <div className="lg:col-span-2">
         <select
           value={style}
+          disabled={character.continuityLocked}
           onChange={(e) => setStyle(e.target.value)}
           className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-slate-900 dark:text-slate-100"
         >
@@ -1300,6 +1310,7 @@ const VoiceRowEditor: React.FC<{
         <input
           type="text"
           value={tone}
+          disabled={character.continuityLocked}
           onChange={(e) => setTone(e.target.value)}
           placeholder="Accent, pitch, pace..."
           className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-slate-900 dark:text-slate-100"
@@ -1307,12 +1318,12 @@ const VoiceRowEditor: React.FC<{
       </div>
       <div className="lg:col-span-2 flex items-center justify-end gap-2">
         <label className="inline-flex items-center gap-1 cursor-pointer" title="Consent verified">
-          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+          <input type="checkbox" checked={consent} disabled={character.continuityLocked} onChange={(e) => setConsent(e.target.checked)} />
           <span>Consent</span>
         </label>
         <button
           type="button"
-          disabled={saving}
+          disabled={saving || character.continuityLocked}
           onClick={async () => {
             setSaving(true);
             try {

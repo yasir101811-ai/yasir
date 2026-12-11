@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import { mergeStoryAnalysisChunks, type StoryAnalysisChunkResult } from './storyAnalysisMerge.ts';
+
+function chunk(index: number, overrides: Partial<StoryAnalysisChunkResult> = {}): StoryAnalysisChunkResult {
+  return {
+    chunkIndex: index,
+    storyBible: `Bible ${index + 1}`,
+    storyAnalysis: {
+      mainPlot: `Plot ${index + 1}`,
+      subplots: ['Family conflict', index === 0 ? 'Inheritance' : 'Family conflict'],
+      timeline: `Part ${index + 1}`,
+      unresolvedStorylines: ['Secret', index === 0 ? 'Missing letter' : 'Secret'],
+      events: [{
+        order: 1,
+        title: `Event ${index + 1}`,
+        summary: `Summary ${index + 1}`,
+        locationName: 'House',
+        charactersInvolved: ['A', 'A'],
+        timeMarker: `Day ${index + 1}`,
+      }],
+    },
+    locations: [{
+      locationId: `location-${index + 1}`,
+      name: 'Main House',
+      interiorExterior: 'Interior',
+      environment: 'Family home',
+      timeOfDay: 'Evening',
+      associatedCharacters: [index === 0 ? 'A' : 'B'],
+      continuityRequirements: index === 0 ? 'Blue door' : 'Same blue door',
+    }],
+    extractedCharacters: [{
+      permanentCharacterCode: `CHAR-${index + 1}`,
+      name: index === 0 ? 'Ayesha' : 'Ayesha',
+      role: 'Lead',
+      voiceProfileName: 'Urdu female',
+      facialFeatures: index === 0 ? 'Oval face' : 'Round face',
+    }],
+    ...overrides,
+  };
+}
+
+const locked = {
+  permanentCharacterCode: 'CHAR-LOCKED',
+  name: 'Ayesha',
+  role: 'Lead',
+  voiceProfileName: 'Locked Urdu voice',
+  facialFeatures: 'Exact locked oval face',
+  hairstyle: 'Long black hair',
+  continuityLocked: true,
+};
+
+const merged = mergeStoryAnalysisChunks([chunk(1), chunk(0)], [locked]);
+assert.equal(merged.storyAnalysis.events.length, 2);
+assert.deepEqual(merged.storyAnalysis.events.map((event) => event.order), [1, 2]);
+assert.deepEqual(merged.storyAnalysis.events.map((event) => event.title), ['Event 1', 'Event 2']);
+assert.deepEqual(merged.storyAnalysis.events[0].charactersInvolved, ['A']);
+assert.equal(merged.locations.length, 1);
+assert.deepEqual(merged.locations[0].associatedCharacters, ['A', 'B']);
+assert.match(merged.locations[0].continuityRequirements, /Blue door/);
+assert.match(merged.locations[0].continuityRequirements, /Same blue door/);
+assert.equal(merged.extractedCharacters.length, 1);
+assert.equal(merged.extractedCharacters[0].facialFeatures, 'Exact locked oval face');
+assert.equal(merged.extractedCharacters[0].hairstyle, 'Long black hair');
+assert.equal(merged.extractedCharacters[0].voiceProfileName, 'Locked Urdu voice');
+assert.deepEqual(merged.storyAnalysis.subplots, ['Family conflict', 'Inheritance']);
+assert.deepEqual(merged.storyAnalysis.unresolvedStorylines, ['Secret', 'Missing letter']);
+assert.match(merged.storyBible, /Story section 1/);
+assert.match(merged.storyBible, /Story section 2/);
+
+assert.throws(() => mergeStoryAnalysisChunks([chunk(0), chunk(2)]), /contiguous indices/);
+assert.throws(() => mergeStoryAnalysisChunks([]), /At least one/);
+assert.throws(() => mergeStoryAnalysisChunks([chunk(0, {
+  storyAnalysis: null as never,
+})]), /invalid structure/);
+
+console.log('Story analysis merge tests passed (ordering, de-duplication, locked identity precedence, and validation).');

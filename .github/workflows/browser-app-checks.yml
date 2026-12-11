@@ -83,5 +83,7 @@ jobs:
         run: npm run test:export-asset-integrity
       - name: Test asset filesystem path safety
         run: npm run test:asset-filesystem
+      - name: Test lossless story text extraction
+        run: npm run test:story-extractor
       - name: Build browser application
         run: npm run build

@@ -59,6 +59,7 @@ export const DashboardAndDramasView: React.FC<Props> = ({
   const [deleteTypedTitle, setDeleteTypedTitle] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState('');
+  const [statusIsError, setStatusIsError] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
 
   const visibleProjects = projects.filter((p) => (showArchived ? true : p.status !== 'archived'));
@@ -67,6 +68,7 @@ export const DashboardAndDramasView: React.FC<Props> = ({
     if (!renameText.trim()) return;
     setBusyId(p.id);
     setStatusMsg('');
+    setStatusIsError(false);
     try {
       await updateDramaProject(p.id, { title: renameText.trim() });
       setRenamingId(null);
@@ -74,6 +76,7 @@ export const DashboardAndDramasView: React.FC<Props> = ({
       setStatusMsg(`Renamed drama project to "${renameText.trim()}".`);
     } catch (err) {
       setStatusMsg(err instanceof Error ? err.message : 'Rename failed.');
+      setStatusIsError(true);
     } finally {
       setBusyId(null);
     }
@@ -82,6 +85,7 @@ export const DashboardAndDramasView: React.FC<Props> = ({
   const handleDuplicate = async (p: DramaProject) => {
     setBusyId(p.id);
     setStatusMsg('');
+    setStatusIsError(false);
     try {
       const cloned = await duplicateDramaProject(p);
       await onReloadProjects();
@@ -89,6 +93,7 @@ export const DashboardAndDramasView: React.FC<Props> = ({
       setStatusMsg(`Duplicated "${p.title}" into "${cloned.title}".`);
     } catch (err) {
       setStatusMsg(err instanceof Error ? err.message : 'Duplication failed.');
+      setStatusIsError(true);
     } finally {
       setBusyId(null);
     }
@@ -97,6 +102,7 @@ export const DashboardAndDramasView: React.FC<Props> = ({
   const handleToggleArchive = async (p: DramaProject) => {
     setBusyId(p.id);
     setStatusMsg('');
+    setStatusIsError(false);
     try {
       const nextStatus = p.status === 'archived' ? 'active' : 'archived';
       await updateDramaProject(p.id, { status: nextStatus });
@@ -104,6 +110,7 @@ export const DashboardAndDramasView: React.FC<Props> = ({
       setStatusMsg(`Project "${p.title}" marked as ${nextStatus}.`);
     } catch (err) {
       setStatusMsg(err instanceof Error ? err.message : 'Archive update failed.');
+      setStatusIsError(true);
     } finally {
       setBusyId(null);
     }
@@ -120,6 +127,7 @@ export const DashboardAndDramasView: React.FC<Props> = ({
       setStatusMsg(`Deleted project "${confirmDeleteProj.title}".`);
     } catch (err) {
       setStatusMsg(err instanceof Error ? err.message : 'Delete failed.');
+      setStatusIsError(true);
     } finally {
       setBusyId(null);
     }
@@ -127,6 +135,7 @@ export const DashboardAndDramasView: React.FC<Props> = ({
 
   const handleRestoreJsonBackup = async (file: File) => {
     setStatusMsg('');
+    setStatusIsError(false);
     try {
       const text = await file.text();
       const parsed = JSON.parse(text) as {
@@ -147,6 +156,7 @@ export const DashboardAndDramasView: React.FC<Props> = ({
       setStatusMsg(`Restored drama "${restored.title}" from backup JSON.`);
     } catch (err) {
       setStatusMsg(err instanceof Error ? err.message : 'Could not restore JSON backup.');
+      setStatusIsError(true);
     }
   };
 
@@ -160,7 +170,7 @@ export const DashboardAndDramasView: React.FC<Props> = ({
   return (
     <div className="space-y-6">
       {statusMsg && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-900 dark:text-emerald-200">
+        <div className={`p-3.5 rounded-xl border text-xs ${statusIsError ? 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-red-900 dark:text-red-200' : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'}`}>
           {statusMsg}
         </div>
       )}

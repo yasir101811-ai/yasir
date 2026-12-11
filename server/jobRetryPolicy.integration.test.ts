@@ -167,6 +167,52 @@ try {
   assert.equal(quota.getUserUsage(cancelOwner).committed, 1);
   assert.equal(quota.getUserUsage(cancelOwner).reserved, 0);
 
+  // Cancelling a queued job before its provider call starts must release
+  // both the quota hold and the matching persisted provider-call ledger entry.
+  const queuedCancelOwner = 'retry-integration-cancel-queued';
+  let blockerStarted!: () => void;
+  let releaseBlocker!: () => void;
+  const blockerProviderStarted = new Promise<void>((resolve) => { blockerStarted = resolve; });
+  const blockerProviderGate = new Promise<void>((resolve) => { releaseBlocker = resolve; });
+  globalThis.fetch = (async () => {
+    blockerStarted();
+    await blockerProviderGate;
+    return new Response(JSON.stringify({
+      choices: [{ message: { content: JSON.stringify(analysis) } }],
+    }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }) as typeof fetch;
+
+  const blocker = await jobs.enqueueJob({
+    ownerId: queuedCancelOwner,
+    projectId: 'project-queued-cancel-blocker',
+    jobType: 'full_story_analysis',
+    model: 'local-llm',
+    idempotencyKey: 'queued-cancel-blocker',
+    payload,
+  });
+  await blockerProviderStarted;
+  const queued = await jobs.enqueueJob({
+    ownerId: queuedCancelOwner,
+    projectId: 'project-queued-cancel-target',
+    jobType: 'full_story_analysis',
+    model: 'local-llm',
+    idempotencyKey: 'queued-cancel-target',
+    payload,
+  });
+  assert.equal(queued.job.status, 'queued');
+  const cancelledQueued = await jobs.cancelUserJob(queuedCancelOwner, queued.job.id);
+  assert.equal(cancelledQueued.status, 'cancelled');
+  assert.deepEqual(cancelledQueued.providerCalls?.map((call: { state: string }) => call.state), ['released']);
+  assert.equal(quota.getUserUsage(queuedCancelOwner).reserved, 1);
+  releaseBlocker();
+  const blockerCompleted = await waitForTerminalJob(jobs.getUserJob, queuedCancelOwner, blocker.job.id);
+  assert.equal(blockerCompleted.status, 'completed');
+  assert.equal(quota.getUserUsage(queuedCancelOwner).reserved, 0);
+  assert.equal(quota.getUserUsage(queuedCancelOwner).used, 1);
+
   // Concurrent duplicate submissions with the same idempotency key must
   // return the original persisted job and must not reserve or call the provider twice.
   const duplicateOwner = 'retry-integration-idempotency';

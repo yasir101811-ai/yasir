@@ -238,7 +238,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
       const dirHandle = await picker();
       let written = 0;
       for (const a of targetAssets) {
-        const { blob } = await downloadAssetBlob(project.id, a.id, true);
+        const { blob } = await downloadAssetBlob(project.id, a.id, true, a.sha256);
         const fileHandle = await dirHandle.getFileHandle(a.fileName, { create: true });
         const writable = await fileHandle.createWritable();
         await writable.write(blob);

@@ -16,6 +16,8 @@ import { getAutomaticStoryLimitError } from './storyLimits.ts';
 import { isTransientProviderError, reserveRetryAttemptQuota } from './jobRetryPolicy.ts';
 import { commitProviderCall, createProviderCallLedger, isValidProviderCallLedger, releaseProviderCall, settleProviderCall, type ProviderCallLedger } from './providerCallLedger.ts';
 import { mergeStoryAnalysisChunks, type StoryAnalysisCharacter, type StoryAnalysisChunkResult } from './storyAnalysisMerge.ts';
+import { validateStoryAnalysisPlan, type StoryAnalysisPlan } from './storyAnalysisPlan.ts';
+import { validateStoryAnalysisExecution, type StoryAnalysisExecution } from './storyAnalysisExecution.ts';
 
 export type JobType =
   | 'full_story_analysis'
@@ -70,6 +72,8 @@ export interface PersistedJob {
   idempotencyKey: string;
   quotaReservationId?: string;
   providerCalls?: ProviderCallLedger;
+  storyAnalysisPlan?: StoryAnalysisPlan;
+  storyAnalysisExecution?: StoryAnalysisExecution;
   status: JobStatus;
   attempts: number;
   maxAttempts: number;
@@ -135,6 +139,11 @@ function isPersistedJobArray(value: unknown): value is PersistedJob[] {
       && typeof job.attempts === 'number' && Number.isFinite(job.attempts) && job.attempts >= 0
       && typeof job.maxAttempts === 'number' && Number.isFinite(job.maxAttempts) && job.maxAttempts >= 1
       && (job.providerCalls === undefined || isValidProviderCallLedger(job.providerCalls))
+      && ((job.storyAnalysisPlan === undefined && job.storyAnalysisExecution === undefined)
+        || (job.jobType === 'full_story_analysis'
+          && Boolean(job.storyAnalysisPlan) && Boolean(job.storyAnalysisExecution)
+          && typeof (payload.originalStory || payload.storyBible || payload.logline) === 'string'
+          && validatePersistedStoryAnalysisState(job, payload)))
       && typeof job.createdAt === 'string'
       && typeof job.updatedAt === 'string'
       && Boolean(payload) && typeof payload === 'object'
@@ -153,6 +162,25 @@ function isPersistedJobArray(value: unknown): value is PersistedJob[] {
         && typeof character.continuityLocked === 'boolean'
       );
   });
+}
+
+function validatePersistedStoryAnalysisState(
+  job: Partial<PersistedJob>,
+  payload: PersistedJob['payload'],
+): boolean {
+  try {
+    const source = payload.originalStory || payload.storyBible || payload.logline;
+    const plan = job.storyAnalysisPlan;
+    const execution = job.storyAnalysisExecution;
+    if (!plan || !execution || plan.jobId !== job.id || execution.jobId !== job.id
+      || execution.sourceSha256 !== plan.sourceSha256
+      || execution.attempts.length !== plan.chunks.length) return false;
+    validateStoryAnalysisPlan(job.id!, source, plan);
+    validateStoryAnalysisExecution(execution);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function readJobsFromDisk(): PersistedJob[] {

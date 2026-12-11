@@ -644,6 +644,25 @@ async function startServer() {
         );
       }
 
+      // Machine-readable snapshot makes the verified ZIP suitable for a future
+      // restore workflow; human-readable exports above remain available too.
+      addVerifiedFile(
+        'project-data.json',
+        JSON.stringify(
+          {
+            format: 'dastaan-studio-project-pack',
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            project,
+            characters: characters ?? [],
+            episodes: safeEpisodes,
+            mediaRestoreNote: 'Media binaries are stored as separate ZIP entries and verified by MANIFEST.sha256.json. Asset IDs must be remapped on restore.',
+          },
+          null,
+          2
+        )
+      );
+
       // Include only verified, owner-scoped media files (strictly NO nested ZIPs).
       if (includeAssets !== undefined && !Array.isArray(includeAssets)) {
         throw new Error('Export blocked: media asset list is malformed.');

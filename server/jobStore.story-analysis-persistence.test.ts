@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import { createStoryAnalysisPlan } from './storyAnalysisPlan.ts';
+import { createStoryAnalysisExecution } from './storyAnalysisExecution.ts';
+import { isValidPersistedJobArray } from './jobStore.ts';
+
+const jobId = 'job_persisted_story_01';
+const source = 'اصل کہانی کا مکمل متن۔\n\n' + 'A continuous story passage. '.repeat(120);
+const plan = createStoryAnalysisPlan(jobId, source, { maxChunkChars: 1200, contextChars: 100 });
+const execution = createStoryAnalysisExecution(plan);
+const job = {
+  id: jobId,
+  ownerId: 'owner_01',
+  projectId: 'project_01',
+  jobType: 'full_story_analysis',
+  provider: 'google-gemini-free',
+  model: 'gemini-4-hydrogen',
+  idempotencyKey: 'persisted-story-validation',
+  status: 'pending',
+  attempts: 0,
+  maxAttempts: 3,
+  estimatedCostUsd: 0,
+  payload: {
+    projectTitle: 'Test drama',
+    genre: 'Drama',
+    language: 'Urdu',
+    logline: '',
+    storyBible: '',
+    originalStory: source,
+    characters: [],
+  },
+  storyAnalysisPlan: plan,
+  storyAnalysisExecution: execution,
+  createdAt: new Date(0).toISOString(),
+  updatedAt: new Date(0).toISOString(),
+};
+
+assert.equal(isValidPersistedJobArray([job]), true, 'valid planned job is accepted');
+const restored = JSON.parse(JSON.stringify([job]));
+assert.equal(isValidPersistedJobArray(restored), true, 'JSON-restored job retains valid chunk state');
+
+const changedSource = structuredClone(restored);
+changedSource[0].payload.originalStory += 'tampered';
+assert.equal(isValidPersistedJobArray(changedSource), false, 'changed source invalidates the persisted plan');
+
+const foreignPlan = structuredClone(restored);
+foreignPlan[0].storyAnalysisPlan.jobId = 'job_another_story';
+assert.equal(isValidPersistedJobArray(foreignPlan), false, 'plan from another job is rejected');
+
+const mismatchedExecution = structuredClone(restored);
+mismatchedExecution[0].storyAnalysisExecution.attempts.pop();
+assert.equal(isValidPersistedJobArray(mismatchedExecution), false, 'execution with missing chunk entries is rejected');
+
+const incompletePair = structuredClone(restored);
+delete incompletePair[0].storyAnalysisExecution;
+assert.equal(isValidPersistedJobArray(incompletePair), false, 'plan and execution must be persisted together');
+
+console.log('Persisted job validation tests passed (JSON restore, source binding, job identity, and chunk ledger shape).');

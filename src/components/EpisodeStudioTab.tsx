@@ -863,7 +863,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() =>
-                  onRequestAiJob('continuity_audit', 'gemini-3.5-flash-lite', directionNotes, activeEpisode)
+                  onRequestAiJob('continuity_audit', 'gemini-4-hydrogen', directionNotes, activeEpisode)
                 }
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
               >

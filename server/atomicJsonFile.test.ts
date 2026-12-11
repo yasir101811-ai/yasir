@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { readJsonFile, writeJsonFileAtomic } from './atomicJsonFile.ts';
+import { readJsonFile, syncParentDirectory, writeJsonFileAtomic } from './atomicJsonFile.ts';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dastaan-json-store-'));
 const file = path.join(dir, 'nested', 'records.json');
@@ -11,6 +11,7 @@ try {
   assert.deepEqual(readJsonFile<string[]>(file, [], (value): value is string[] => Array.isArray(value) && value.every((item) => typeof item === 'string')), []);
 
   writeJsonFileAtomic(file, [{ id: 'safe-record' }]);
+  assert.doesNotThrow(() => syncParentDirectory(file));
   assert.deepEqual(readJsonFile(file, [], (value): value is Array<{ id: string }> =>
     Array.isArray(value) && value.every((item) => item && typeof item.id === 'string')
   ), [{ id: 'safe-record' }]);

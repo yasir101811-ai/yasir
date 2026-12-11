@@ -464,6 +464,7 @@ export async function resumePendingJobs(): Promise<void> {
             referenceAssetId: character.referenceAssetId,
             referenceAssetHash: character.referenceAssetHash,
             additionalRefAssetIds: character.additionalRefAssetIds,
+        additionalRefAssetHashes: character.additionalRefAssetHashes,
             continuityLocked: true,
           }));
           const merged = mergeStoryAnalysisChunks(chunkResults, lockedCharacters);

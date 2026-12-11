@@ -75,3 +75,16 @@ export function assertUploadMimeMatches(mime: string, bytes: Buffer): asserts mi
   }
   if (!valid) throw new Error(`File contents do not match the declared MIME type (${mime}).`);
 }
+
+
+export function assertUploadSize(mime: string, byteSize: number): void {
+  if (!Number.isSafeInteger(byteSize) || byteSize < 1) {
+    throw new Error('File must contain at least 1 byte.');
+  }
+  if (mime.startsWith('image/') && byteSize > 10 * 1024 * 1024) {
+    throw new Error('Character reference images must not exceed 10 MB.');
+  }
+  if (byteSize > 35 * 1024 * 1024) {
+    throw new Error('File must not exceed 35 MB.');
+  }
+}

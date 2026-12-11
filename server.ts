@@ -884,22 +884,29 @@ async function startServer() {
   const releaseStorageLock = acquireSingleInstanceLock(dataDirectory);
   process.once('exit', releaseStorageLock);
 
+  let httpServer: ReturnType<typeof app.listen> | undefined;
+  const shutdown = (exitCode: number) => () => {
+    if (!httpServer) {
+      releaseStorageLock();
+      process.exit(exitCode);
+      return;
+    }
+    httpServer.close(() => {
+      releaseStorageLock();
+      process.exit(exitCode);
+    });
+  };
+  process.once('SIGINT', shutdown(130));
+  process.once('SIGTERM', shutdown(143));
+
   // Recover queued jobs and reconcile quota reservations before accepting API traffic.
   // If persisted state is corrupt, fail startup visibly instead of serving an empty/reset view.
   await resumePendingJobs();
 
   const PORT = resolveAppPort(process.env.PORT);
-  const httpServer = app.listen(PORT, '0.0.0.0', () => {
+  httpServer = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Dastaan Studio server running on http://0.0.0.0:${PORT} (Free Mode active)`);
   });
-  const shutdown = () => {
-    httpServer.close(() => {
-      releaseStorageLock();
-      process.exit(0);
-    });
-  };
-  process.once('SIGINT', shutdown);
-  process.once('SIGTERM', shutdown);
 }
 
 void startServer().catch((error) => {

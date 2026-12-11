@@ -11,16 +11,8 @@ process.chdir(tempDir);
 process.env.LOCAL_LLM_BASE_URL = 'http://local-llm.test/v1';
 
 const analysis = {
-  storyBible: 'Verified story bible',
-  storyAnalysis: {
-    mainPlot: 'A short test plot',
-    subplots: [],
-    timeline: 'Chronological',
-    unresolvedStorylines: [],
-    events: [],
-  },
-  locations: [],
-  extractedCharacters: [],
+  storyBibleAddition: 'Verified story bible expansion',
+  synopsis: 'A short test plot',
 };
 
 async function waitForTerminalJob(
@@ -73,7 +65,7 @@ try {
   const first = await jobs.enqueueJob({
     ownerId: firstOwner,
     projectId: 'project-success',
-    jobType: 'full_story_analysis',
+    jobType: 'story_outline',
     model: 'local-llm',
     idempotencyKey: 'transient-retry-success',
     payload,
@@ -110,7 +102,7 @@ try {
   const second = await jobs.enqueueJob({
     ownerId: secondOwner,
     projectId: 'project-exhausted',
-    jobType: 'full_story_analysis',
+    jobType: 'story_outline',
     model: 'local-llm',
     idempotencyKey: 'transient-retry-quota-exhausted',
     payload,
@@ -145,7 +137,7 @@ try {
   const cancelPending = await jobs.enqueueJob({
     ownerId: cancelOwner,
     projectId: 'project-cancel',
-    jobType: 'full_story_analysis',
+    jobType: 'story_outline',
     model: 'local-llm',
     idempotencyKey: 'cancel-in-flight',
     payload,
@@ -188,7 +180,7 @@ try {
   const blocker = await jobs.enqueueJob({
     ownerId: queuedCancelOwner,
     projectId: 'project-queued-cancel-blocker',
-    jobType: 'full_story_analysis',
+    jobType: 'story_outline',
     model: 'local-llm',
     idempotencyKey: 'queued-cancel-blocker',
     payload,
@@ -197,7 +189,7 @@ try {
   const queued = await jobs.enqueueJob({
     ownerId: queuedCancelOwner,
     projectId: 'project-queued-cancel-target',
-    jobType: 'full_story_analysis',
+    jobType: 'story_outline',
     model: 'local-llm',
     idempotencyKey: 'queued-cancel-target',
     payload,
@@ -240,7 +232,7 @@ try {
   const duplicateInput = {
     ownerId: duplicateOwner,
     projectId: 'project-idempotency',
-    jobType: 'full_story_analysis' as const,
+    jobType: 'story_outline' as const,
     model: 'local-llm',
     idempotencyKey: 'same-request-key-123',
     payload,

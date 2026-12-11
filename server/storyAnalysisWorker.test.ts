@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createStoryAnalysisExecution } from './storyAnalysisExecution.ts';
+import { commitNextStoryChunk, createStoryAnalysisExecution, settleStoryChunk } from './storyAnalysisExecution.ts';
 import { createStoryAnalysisPlan } from './storyAnalysisPlan.ts';
 import { executeStoryAnalysisChunks } from './storyAnalysisWorker.ts';
 import type { StoryAnalysisChunkResult } from './storyAnalysisMerge.ts';
@@ -100,6 +100,32 @@ async function failureReleasesAllLaterReservations(): Promise<void> {
   assert.equal(saved.attempts[1].state, 'released');
   assert.deepEqual(settled, [`${plan.reservationIds[0]}:failed`]);
   assert.deepEqual(released, [plan.reservationIds[1]]);
+}
+
+
+async function resumesSavedChunkWithoutRepeatingProviderCall(): Promise<void> {
+  const source = 'First story passage.\\n\\nSecond story passage.';
+  const plan = createStoryAnalysisPlan('worker_resume', source, { maxChunkChars: 25, contextChars: 0 });
+  assert.equal(plan.chunks.length, 2);
+  let execution = createStoryAnalysisExecution(plan);
+  execution = commitNextStoryChunk(execution, 0);
+  execution = settleStoryChunk(execution, 0, {
+    state: 'succeeded',
+    result: result(0) as unknown as Record<string, unknown>,
+  });
+  const committed: string[] = [];
+  const called: number[] = [];
+  const output = await executeStoryAnalysisChunks(plan, execution, [], {
+    async persistExecution(next) { execution = next; },
+    async commitQuota(id) { committed.push(id); },
+    async settleQuota() {},
+    async releaseQuota() {},
+    async analyzeChunk(chunk) { called.push(chunk.index); return result(chunk.index); },
+  });
+  assert.deepEqual(committed, [plan.reservationIds[1]]);
+  assert.deepEqual(called, [1]);
+  assert.equal(output.execution.status, 'completed');
+  assert.deepEqual(output.result.storyAnalysis.events.map((event) => event.order), [1, 2]);
 }
 
 async function refusesToReplayCommittedChunk(): Promise<void> {

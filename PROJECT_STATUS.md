@@ -124,3 +124,5 @@ The earlier sections above contain historical snapshots. The following is the cu
 - Verified PDF text-layer, two-page/empty-page warning, and image-only rejection tests on commit `d62c1e7`: both Push and PR CI passed, including the browser production build. A follow-up cleanup removes a redundant second PDF cleanup call on the image-only error path.
 
 - Added DOCX negative-path regression tests for corrupted ZIP uploads and valid ZIP archives missing `word/document.xml`; these assert explicit, user-readable rejection paths. New test CI is pending.
+
+- TXT extraction now decodes UTF-8 in fatal mode and rejects malformed byte sequences with a clear message instead of silently inserting Unicode replacement characters. A regression test covers an invalid UTF-8 byte sequence; CI pending.

@@ -120,6 +120,9 @@ export function bindSceneCharacterReferences<T extends Record<string, unknown>>(
       additionalRefAssetHashes: { ...(character.additionalRefAssetHashes || {}) },
       identityLocked: character.continuityLocked,
     });
+    if (!character.continuityLocked) {
+      warnings.push(`Character "${character.name}" (${character.permanentCharacterCode}) is not continuity-locked; visual identity may drift between scenes.`);
+    }
     if (!character.referenceAssetId) {
       warnings.push(`Character "${character.name}" (${character.permanentCharacterCode}) has no primary reference photo registered.`);
     } else if (!character.referenceAssetHash) {

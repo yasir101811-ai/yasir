@@ -56,7 +56,6 @@ function assertExecution(execution: StoryAnalysisExecution): void {
   let committedCount = 0;
   let failedCount = 0;
   let releasedCount = 0;
-  let succeededPrefix = true;
   let sawNonSuccess = false;
   for (let index = 0; index < execution.attempts.length; index += 1) {
     const attempt = execution.attempts[index];
@@ -76,7 +75,6 @@ function assertExecution(execution: StoryAnalysisExecution): void {
     }
 
     sawNonSuccess = true;
-    succeededPrefix = false;
     if (attempt.state === 'committed') {
       committedCount += 1;
       if (committedCount > 1 || attempt.result !== undefined || attempt.error !== undefined) {

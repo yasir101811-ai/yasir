@@ -2,12 +2,12 @@
 
 ## Current lifecycle
 
-Each newly enqueued AI job receives one unique reservation ID and reserves one daily slot before it is written to the job queue.
+Each queued job starts with a unique reservation for its first provider attempt. The current generation functions make one structured provider request per job execution.
 
-- **Reserved:** counts against the daily limit while queued, processing, or waiting for an automatic transient retry.
-- **Committed:** after the job's generation function returns successfully, the reservation is committed as one used slot.
-- **Released:** terminal generation failure or cancellation while its reservation is still held releases the slot.
-- **Automatic retry:** transient retries keep the same reservation; they do not reserve again.
+- **Reserved:** counts against the daily limit while queued, before a provider attempt starts.
+- **Committed:** immediately before entering the provider call, after model allowlist and provider credential/configuration preflight. This is intentionally conservative: timeouts and provider errors after invocation begins still consume a slot because the provider may have received the request.
+- **Released:** a reservation is released only when the provider call was not entered (for example, local validation/configuration failure) or a queued job is cancelled before processing.
+- **Automatic retry:** each transient retry gets a fresh reservation ID and therefore consumes another daily slot. The previous attempt remains committed. If the daily limit has been reached, the automatic retry is stopped and the job becomes failed with an explicit quota error.
 - **Manual retry:** a failed job receives a new reservation ID.
 - **Idempotency:** repeating reserve or commit for the same reservation ID does not add another slot or committed use. A committed reservation is never refunded. A released ID cannot be reused.
 - **UTC day:** reservations are associated with the UTC day on which they were created, including jobs that finish after midnight.
@@ -25,13 +25,15 @@ On startup, the server reconciles quota reservations against the persisted job s
 
 ## Important metering limitation
 
-**One quota slot currently represents one AI job, not one underlying provider API invocation.** The current generation paths generally make one structured model request per job, and automatic transient retries reuse the same reservation. This is not a per-token or per-provider-call billing meter.
+**The current implementation charges one quota slot for each provider-attempt execution, including each automatic transient retry.** Current job types issue one structured provider request per execution, so this closes the previous retry-under-counting gap for today's single-call job flow.
 
-This distinction becomes critical before integrating long-story chunking: a chunked job may call the model several times (chunk extraction, reconciliation, chronology validation, etc.). Counting that entire pipeline as one slot could undercount actual provider requests and exceed the intended Free Mode quota. Do not enable multi-call chunk orchestration until the quota policy is explicitly defined and implemented for every provider invocation, including retries, partial failures, cancellation, and restart recovery. Any new call ledger must be idempotent and safely persisted with the job state.
+This is not yet a general per-invocation call ledger for multi-call jobs. Before long-story chunk orchestration, each chunk extraction, reconciliation, chronology validation, and any retry must receive its own persisted idempotent call ID and reservation. A single job-level reservation must never be reused for several provider calls. Do not enable multi-call chunk orchestration until that call-level ledger is integrated and tested for partial failures, cancellation, restart recovery, and idempotent replay.
+
+A quota slot is committed just before entering the provider call. If the process crashes after commit but before the request is actually sent, the slot may be conservatively consumed without a completed network request. This avoids replaying a potentially-sent request without charging it.
 
 ## Tests
 
-Run `npm run test:quota-ledger`. Tests cover duplicate reserve/commit/release, daily limit enforcement, retry IDs, legacy usage migration, reservations crossing UTC midnight, and startup reconciliation states. This suite is included in GitHub Actions.
+Run `npm run test:quota-ledger`. Tests cover duplicate reserve/commit/release, daily limit enforcement, retry IDs, legacy usage migration, reservations crossing UTC midnight, and startup reconciliation states. The job worker also allocates a fresh reservation for every automatic transient retry. This suite is included in GitHub Actions.
 
 ## Known limits — not yet production-safe
 

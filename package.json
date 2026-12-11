@@ -31,7 +31,8 @@
     "test:story-analysis-worker": "tsx server/storyAnalysisWorker.test.ts",
     "test:story-analysis-job-integration": "tsx server/jobStore.story-analysis-worker.integration.test.ts",
     "test:character-reference-bindings": "tsx server/characterReferenceBindings.test.ts",
-    "test:character-export-integrity": "tsx server/characterExportIntegrity.test.ts"
+    "test:character-export-integrity": "tsx server/characterExportIntegrity.test.ts",
+    "test:export-asset-integrity": "tsx server/exportAssetIntegrity.test.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

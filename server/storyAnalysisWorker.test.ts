@@ -47,7 +47,7 @@ async function successRunsSequentiallyAndPersistsBeforeNextChunk(): Promise<void
   const settled: string[] = [];
   const released: string[] = [];
 
-  const output = await executeStoryAnalysisChunks(plan, initial, [], {
+  const output = await executeStoryAnalysisChunks(plan, source, initial, [], {
     async persistExecution(next) {
       execution = next;
       persistedStates.push(next.attempts.map((item) => item.state).join(','));
@@ -84,7 +84,7 @@ async function failureReleasesAllLaterReservations(): Promise<void> {
   const settled: string[] = [];
   const released: string[] = [];
 
-  await assert.rejects(() => executeStoryAnalysisChunks(plan, initial, [], {
+  await assert.rejects(() => executeStoryAnalysisChunks(plan, source, initial, [], {
     async persistExecution(next) { saved = next; },
     async commitQuota() {},
     async settleQuota(id, outcome) { settled.push(`${id}:${outcome}`); },
@@ -115,7 +115,7 @@ async function resumesSavedChunkWithoutRepeatingProviderCall(): Promise<void> {
   });
   const committed: string[] = [];
   const called: number[] = [];
-  const output = await executeStoryAnalysisChunks(plan, execution, [], {
+  const output = await executeStoryAnalysisChunks(plan, source, execution, [], {
     async persistExecution(next) { execution = next; },
     async commitQuota(id) { committed.push(id); },
     async settleQuota() {},
@@ -141,7 +141,7 @@ async function rejectsLatePlanMismatchBeforeAnyQuotaOrProviderCall(): Promise<vo
   };
   const committed: string[] = [];
   const called: number[] = [];
-  await assert.rejects(() => executeStoryAnalysisChunks(plan, malformed, [], {
+  await assert.rejects(() => executeStoryAnalysisChunks(plan, 'First story passage.\\n\\nSecond story passage.', malformed, [], {
     async persistExecution() {},
     async commitQuota(id) { committed.push(id); },
     async settleQuota() {},
@@ -160,7 +160,7 @@ async function invalidProviderChunkIsRejectedBeforeNextReservation(): Promise<vo
   let saved = initial;
   const called: number[] = [];
   const released: string[] = [];
-  await assert.rejects(() => executeStoryAnalysisChunks(plan, initial, [], {
+  await assert.rejects(() => executeStoryAnalysisChunks(plan, source, initial, [], {
     async persistExecution(next) { saved = next; },
     async commitQuota() {},
     async settleQuota() {},
@@ -184,7 +184,7 @@ async function refusesToReplayCommittedChunk(): Promise<void> {
     attempts: [{ ...initial.attempts[0], state: 'committed' as const }],
     status: 'running' as const,
   };
-  await assert.rejects(() => executeStoryAnalysisChunks(plan, committed, [], {
+  await assert.rejects(() => executeStoryAnalysisChunks(plan, 'A complete story passage.', committed, [], {
     async persistExecution() {},
     async commitQuota() {},
     async settleQuota() {},

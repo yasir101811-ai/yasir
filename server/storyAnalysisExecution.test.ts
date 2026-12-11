@@ -65,6 +65,13 @@ assert.throws(
   /structured chunk result/,
 );
 
+const completedButReady = structuredClone(complete);
+completedButReady.status = 'ready';
+assert.throws(
+  () => recoverStoryAnalysisExecution(completedButReady, true),
+  /pending reserved chunks/,
+);
+
 const duplicateReservation = structuredClone(initial);
 duplicateReservation.attempts[1].reservationId = duplicateReservation.attempts[0].reservationId;
 assert.throws(

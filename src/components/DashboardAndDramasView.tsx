@@ -176,11 +176,15 @@ export const DashboardAndDramasView: React.FC<Props> = ({
       }
       const text = await file.text();
       const parsed = JSON.parse(text) as {
+        format?: string;
+        version?: number;
         project?: DramaProject;
         characters?: CharacterProfile[];
         episodes?: Episode[];
       };
       if (
+        (parsed.format !== undefined && parsed.format !== 'dastaan-studio-backup') ||
+        (parsed.version !== undefined && parsed.version !== 1) ||
         !parsed.project ||
         typeof parsed.project.title !== 'string' ||
         !parsed.project.title.trim() ||

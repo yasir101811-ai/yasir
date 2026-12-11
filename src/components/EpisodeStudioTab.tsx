@@ -1068,7 +1068,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                                 {referenceAssetId && referencePreview && (
                                   <img
                                     src={referencePreview}
-                                    alt={`Approved reference for ${character?.name || binding?.characterName || code}`}
+                                    alt={`Approved reference for ${binding?.characterName || code}`}
                                     className="mt-2 h-24 w-24 rounded-md border border-slate-200 dark:border-slate-700 object-cover"
                                   />
                                 )}

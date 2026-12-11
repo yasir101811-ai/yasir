@@ -14,6 +14,7 @@ import {
 } from './freeTierPolicy.ts';
 import { getAutomaticStoryLimitError } from './storyLimits.ts';
 import { isTransientProviderError, reserveRetryAttemptQuota } from './jobRetryPolicy.ts';
+import { commitProviderCall, createProviderCallLedger, releaseProviderCall, settleProviderCall, type ProviderCallLedger } from './providerCallLedger.ts';
 
 export type JobType =
   | 'full_story_analysis'
@@ -67,6 +68,7 @@ export interface PersistedJob {
   model: FreeTierModel;
   idempotencyKey: string;
   quotaReservationId?: string;
+  providerCalls?: ProviderCallLedger;
   status: JobStatus;
   attempts: number;
   maxAttempts: number;
@@ -131,6 +133,10 @@ function isPersistedJobArray(value: unknown): value is PersistedJob[] {
       && typeof job.status === 'string' && validStatuses.includes(job.status)
       && typeof job.attempts === 'number' && Number.isFinite(job.attempts) && job.attempts >= 0
       && typeof job.maxAttempts === 'number' && Number.isFinite(job.maxAttempts) && job.maxAttempts >= 1
+      && (job.providerCalls === undefined || (Array.isArray(job.providerCalls) && job.providerCalls.every((call) =>
+        Boolean(call) && typeof call.reservationId === 'string' && call.reservationId.trim().length > 0
+        && ['reserved', 'committed', 'succeeded', 'failed', 'released'].includes(call.state)
+      )))
       && typeof job.createdAt === 'string'
       && typeof job.updatedAt === 'string'
       && Boolean(payload) && typeof payload === 'object'
@@ -249,6 +255,7 @@ export async function enqueueJob(input: {
       model: verifiedModel,
       idempotencyKey: input.idempotencyKey,
       quotaReservationId,
+      providerCalls: createProviderCallLedger([quotaReservationId]),
       status: 'pending',
       attempts: 0,
       maxAttempts: 3,
@@ -288,6 +295,7 @@ export async function retryUserJob(ownerId: string, jobId: string): Promise<Pers
     const reservationId = 'job:' + job.id + ':retry:' + crypto.randomBytes(8).toString('hex');
     reserveUserQuota(ownerId, reservationId);
     job.quotaReservationId = reservationId;
+    job.providerCalls = [...(job.providerCalls || []), ...createProviderCallLedger([reservationId])];
     job.maxAttempts = Math.max(job.maxAttempts, job.attempts + 3);
     job.status = 'queued';
     job.errorMessage = undefined;
@@ -430,10 +438,17 @@ async function processSingleJob(jobId: string): Promise<void> {
     if (job.quotaReservationId) {
       commitUserQuota(job.ownerId, job.quotaReservationId);
       attemptQuotaCommitted = true;
+      await updateJobRecord(jobId, (j) => {
+        if (!j.providerCalls) return;
+        j.providerCalls = commitProviderCall(j.providerCalls, job.quotaReservationId!);
+      });
     }
     const result = await executeFreeTierGeneration(verifiedModel, job.jobType, job.payload);
     await updateJobRecord(jobId, (j) => {
       if (j.status === 'cancelled') return;
+      if (j.providerCalls && job.quotaReservationId) {
+        j.providerCalls = settleProviderCall(j.providerCalls, job.quotaReservationId, 'succeeded');
+      }
       j.status = 'completed';
       j.result = result.data;
       j.resultSummary = result.summary;
@@ -456,9 +471,18 @@ async function processSingleJob(jobId: string): Promise<void> {
 
     const updated = await updateJobRecord(jobId, (j) => {
       if (j.status === 'cancelled') return;
+      if (j.providerCalls && job.quotaReservationId) {
+        const currentCall = j.providerCalls.find((call) => call.reservationId === job.quotaReservationId);
+        if (currentCall?.state === 'committed') {
+          j.providerCalls = settleProviderCall(j.providerCalls, job.quotaReservationId, 'failed');
+        } else if (currentCall?.state === 'reserved') {
+          j.providerCalls = releaseProviderCall(j.providerCalls, job.quotaReservationId);
+        }
+      }
       j.errorMessage = (retryQuotaError ? `${msg}; automatic retry stopped: ${retryQuotaError}` : msg).slice(0, 950);
       if (isTransient && j.attempts < j.maxAttempts && nextAttemptReservationId) {
         j.quotaReservationId = nextAttemptReservationId;
+        j.providerCalls = [...(j.providerCalls || []), ...createProviderCallLedger([nextAttemptReservationId])];
         j.status = 'queued';
       } else {
         j.status = 'failed';

@@ -154,7 +154,8 @@ async function rejectsLatePlanMismatchBeforeAnyQuotaOrProviderCall(): Promise<vo
 
 
 async function invalidProviderChunkIsRejectedBeforeNextReservation(): Promise<void> {
-  const plan = createStoryAnalysisPlan('worker_bad_result', 'First story passage.\\n\\nSecond story passage.', { maxChunkChars: 25, contextChars: 0 });
+  const source = 'First story passage.\\n\\nSecond story passage.';
+  const plan = createStoryAnalysisPlan('worker_bad_result', source, { maxChunkChars: 25, contextChars: 0 });
   assert.equal(plan.chunks.length, 2);
   const initial = createStoryAnalysisExecution(plan);
   let saved = initial;

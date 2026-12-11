@@ -74,4 +74,19 @@ assert.equal(
   getAutomaticStoryLimitError('full_story_analysis', { originalStory: '', storyBible: exactLimit }),
   null,
 );
-console.log('Story length safety tests passed.');
+// Chunk planning can represent larger stories, but the production worker is
+// not yet wired to execute/settle every chunk. Keep the 180k editor ceiling
+// rejected by automatic jobs until that end-to-end orchestration is enabled.
+const editorMaximumStory = 'اصل کہانی۔' + 'Story continuity detail. '.repeat(7200);
+assert.ok(editorMaximumStory.length > MAX_AUTOMATED_STORY_CHARS);
+const originalBeforeLimitCheck = editorMaximumStory;
+const longStoryError = getAutomaticStoryLimitError('full_story_analysis', {
+  originalStory: editorMaximumStory,
+});
+assert.match(longStoryError || '', /not queued/);
+assert.equal(editorMaximumStory, originalBeforeLimitCheck);
+assert.equal(getAutomaticStoryTextLength('full_story_analysis', {
+  originalStory: editorMaximumStory,
+}), editorMaximumStory.length);
+
+console.log('Story length safety tests passed (including explicit 180k automatic-processing block).');

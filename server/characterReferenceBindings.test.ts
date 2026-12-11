@@ -8,6 +8,7 @@ const roster = [
     referenceAssetId: 'ref_yasir',
     referenceAssetHash: 'a'.repeat(64),
     additionalRefAssetIds: ['ref_yasir_side'],
+    additionalRefAssetHashes: { ref_yasir_side: 'c'.repeat(64) },
     continuityLocked: true,
   },
   {
@@ -31,6 +32,7 @@ assert.deepEqual(scene.characterReferenceBindings[0], {
   referenceAssetId: 'ref_yasir',
   referenceAssetHash: 'a'.repeat(64),
   additionalRefAssetIds: ['ref_yasir_side'],
+  additionalRefAssetHashes: { ref_yasir_side: 'c'.repeat(64) },
   identityLocked: true,
 });
 assert.deepEqual(scene.continuityWarnings, []);

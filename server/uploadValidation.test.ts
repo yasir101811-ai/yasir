@@ -11,6 +11,11 @@ assert.throws(() => decodeStrictBase64('aGVsbG8'), /valid canonical base64/);
 assert.throws(() => decodeStrictBase64(''), /non-empty/);
 
 assertUploadMimeMatches('text/plain', Buffer.from('Urdu story text'));
+assert.throws(
+  () => assertUploadMimeMatches('text/plain', Buffer.concat([Buffer.from('A'.repeat(4096)), Buffer.from([0]), Buffer.from('hidden binary') ])),
+  /do not match/,
+  'NUL bytes must be rejected even when they occur after the first 4 KB',
+);
 assertUploadMimeMatches('application/pdf', Buffer.from('%PDF-1.7 test'));
 assertUploadMimeMatches('image/png', Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]));
 assertUploadMimeMatches('video/mp4', Buffer.from([0,0,0,24,0x66,0x74,0x79,0x70]));

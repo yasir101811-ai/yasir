@@ -171,14 +171,25 @@ export const DashboardAndDramasView: React.FC<Props> = ({
     setStatusMsg('');
     setStatusIsError(false);
     try {
+      if (file.size > 20 * 1024 * 1024) {
+        throw new Error('Backup file exceeds the 20 MB import safety limit.');
+      }
       const text = await file.text();
       const parsed = JSON.parse(text) as {
         project?: DramaProject;
         characters?: CharacterProfile[];
         episodes?: Episode[];
       };
-      if (!parsed.project || !parsed.project.title) {
-        throw new Error('Invalid JSON backup structure. Expected a "project" object.');
+      if (
+        !parsed.project ||
+        typeof parsed.project.title !== 'string' ||
+        !parsed.project.title.trim() ||
+        (parsed.characters !== undefined && !Array.isArray(parsed.characters)) ||
+        (parsed.episodes !== undefined && !Array.isArray(parsed.episodes)) ||
+        (parsed.characters?.length ?? 0) > 150 ||
+        (parsed.episodes?.length ?? 0) > 200
+      ) {
+        throw new Error('Invalid or oversized JSON backup. Check the project, character, and episode data.');
       }
       const restored = await restoreProjectFromBackup({
         project: parsed.project,

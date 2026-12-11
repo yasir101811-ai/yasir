@@ -43,7 +43,7 @@ export function createStoryAnalysisExecution(plan: StoryAnalysisPlan): StoryAnal
       || typeof chunk.sourceText !== 'string'
       || chunk.sourceText.length !== chunk.sourceEnd - chunk.sourceStart
       || !Number.isInteger(chunk.contextStart) || chunk.contextStart < 0 || chunk.contextStart > chunk.sourceStart
-      || !Number.isInteger(chunk.contextEnd) || chunk.contextEnd < chunk.sourceEnd
+      || !Number.isInteger(chunk.contextEnd) || chunk.contextEnd < chunk.sourceEnd || chunk.contextEnd > plan.sourceLength
       || typeof chunk.contextText !== 'string'
       || chunk.contextText.length !== chunk.contextEnd - chunk.contextStart
       || chunk.contextText.slice(chunk.sourceStart - chunk.contextStart,
@@ -133,13 +133,13 @@ function assertExecution(execution: StoryAnalysisExecution): void {
       || execution.attempts.every((attempt) => attempt.state === 'succeeded'))) {
     throw new Error('A ready story analysis must have pending reserved chunks and no committed, failed, or released chunks.');
   }
-  if (execution.status === 'failed' && (failedCount + releasedCount === 0 || committedCount > 0)) {
-    throw new Error('A failed story analysis must contain a failed or released chunk and no committed call.');
+  if (execution.status === 'failed' && (failedCount !== 1 || committedCount > 0)) {
+    throw new Error('A failed story analysis must contain exactly one failed chunk and no committed call.');
   }
   if (execution.status === 'interrupted'
-    && (failedCount === 0 || committedCount > 0
-      || !execution.attempts.some((attempt) => attempt.error?.includes('uncertain')))) {
-    throw new Error('An interrupted story analysis must preserve one settled uncertain provider outcome and no committed call.');
+    && (failedCount !== 1 || committedCount > 0
+      || !execution.attempts.some((attempt) => attempt.state === 'failed' && attempt.error?.includes('uncertain')))) {
+    throw new Error('An interrupted story analysis must preserve exactly one settled uncertain provider outcome and no committed call.');
   }
 }
 

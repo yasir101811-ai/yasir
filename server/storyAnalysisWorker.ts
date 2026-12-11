@@ -61,18 +61,12 @@ export async function executeStoryAnalysisChunks(
     execution = commitNextStoryChunk(execution, index);
     await dependencies.persistExecution(execution);
 
+    let result: StoryAnalysisChunkResult;
     try {
-      const result = await dependencies.analyzeChunk(chunk);
+      result = await dependencies.analyzeChunk(chunk);
       if (!result || result.chunkIndex !== index) {
         throw new Error('AI returned a story chunk with an unexpected index.');
       }
-      execution = settleStoryChunk(execution, index, {
-        state: 'succeeded',
-        result: result as unknown as Record<string, unknown>,
-      });
-      await dependencies.persistExecution(execution);
-      await dependencies.settleQuota(attempt.reservationId, 'succeeded');
-      results.push(result);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       execution = settleStoryChunk(execution, index, { state: 'failed', error: message });
@@ -83,6 +77,13 @@ export async function executeStoryAnalysisChunks(
       }
       throw error;
     }
+    execution = settleStoryChunk(execution, index, {
+      state: 'succeeded',
+      result: result as unknown as Record<string, unknown>,
+    });
+    await dependencies.persistExecution(execution);
+    await dependencies.settleQuota(attempt.reservationId, 'succeeded');
+    results.push(result);
   }
 
   if (execution.status !== 'completed') {

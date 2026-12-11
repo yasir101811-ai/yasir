@@ -94,7 +94,7 @@ assert.throws(
 );
 
 const malformedSuccess = structuredClone(complete);
-malformedSuccess.attempts[0].result = [];
+malformedSuccess.attempts[0].result = [] as unknown as Record<string, unknown>;
 assert.throws(
   () => recoverStoryAnalysisExecution(malformedSuccess, false),
   /valid ordered prefix/,

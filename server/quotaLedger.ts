@@ -1,0 +1,124 @@
+export type QuotaReservationState = 'reserved' | 'committed' | 'released';
+
+export interface UsageDayLedger {
+  used: number;
+  reservations: Record<string, QuotaReservationState>;
+}
+
+export interface UserUsageLedger {
+  // Legacy fields are retained for migration from the previous usage.json shape.
+  date?: string;
+  count?: number;
+  days?: Record<string, UsageDayLedger>;
+}
+
+export interface QuotaSnapshot {
+  date: string;
+  used: number;
+  committed: number;
+  reserved: number;
+  limit: number;
+  remaining: number;
+}
+
+function readDay(entry: UserUsageLedger | undefined, date: string): UsageDayLedger {
+  const existing = entry?.days?.[date];
+  if (existing) {
+    return {
+      used: Math.max(0, Number(existing.used) || 0),
+      reservations: { ...(existing.reservations || {}) },
+    };
+  }
+  const legacyCount = entry?.date === date ? Math.max(0, Number(entry.count) || 0) : 0;
+  return { used: legacyCount, reservations: {} };
+}
+
+function withDay(
+  entry: UserUsageLedger | undefined,
+  date: string,
+  day: UsageDayLedger
+): UserUsageLedger {
+  const reserved = Object.values(day.reservations).filter((state) => state === 'reserved').length;
+  return {
+    ...(entry || {}),
+    date,
+    count: day.used + reserved,
+    days: {
+      ...(entry?.days || {}),
+      [date]: day,
+    },
+  };
+}
+
+export function getQuotaSnapshot(
+  entry: UserUsageLedger | undefined,
+  date: string,
+  limit: number
+): QuotaSnapshot {
+  const day = readDay(entry, date);
+  const reserved = Object.values(day.reservations).filter((state) => state === 'reserved').length;
+  const committed = day.used;
+  const used = committed + reserved;
+  return {
+    date,
+    used,
+    committed,
+    reserved,
+    limit,
+    remaining: Math.max(0, limit - used),
+  };
+}
+
+export function reserveQuota(
+  entry: UserUsageLedger | undefined,
+  date: string,
+  reservationId: string,
+  limit: number
+): UserUsageLedger {
+  if (!reservationId.trim()) throw new Error('A quota reservation ID is required.');
+  const day = readDay(entry, date);
+  const state = day.reservations[reservationId];
+  if (state === 'reserved' || state === 'committed') return withDay(entry, date, day);
+  if (state === 'released') {
+    throw new Error('This quota reservation was already released. A new reservation ID is required.');
+  }
+
+  const snapshot = getQuotaSnapshot(withDay(entry, date, day), date, limit);
+  if (snapshot.used >= limit) {
+    throw new Error(
+      `Daily Free Mode limit reached (${limit} free AI requests per day). Edit scripts manually or try again after UTC midnight.`
+    );
+  }
+
+  day.reservations[reservationId] = 'reserved';
+  return withDay(entry, date, day);
+}
+
+export function commitQuota(
+  entry: UserUsageLedger | undefined,
+  date: string,
+  reservationId: string
+): UserUsageLedger {
+  const day = readDay(entry, date);
+  const state = day.reservations[reservationId];
+  if (state === 'committed') return withDay(entry, date, day);
+  if (state !== 'reserved') {
+    throw new Error('Cannot commit a quota reservation that is missing or already released.');
+  }
+  day.reservations[reservationId] = 'committed';
+  day.used += 1;
+  return withDay(entry, date, day);
+}
+
+export function releaseQuota(
+  entry: UserUsageLedger | undefined,
+  date: string,
+  reservationId: string
+): UserUsageLedger {
+  const day = readDay(entry, date);
+  if (day.reservations[reservationId] === 'reserved') {
+    day.reservations[reservationId] = 'released';
+  }
+  // Committed reservations are deliberately never refunded; repeated release calls are harmless.
+  return withDay(entry, date, day);
+}

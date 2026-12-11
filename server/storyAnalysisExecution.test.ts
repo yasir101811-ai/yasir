@@ -78,6 +78,16 @@ assert.ok(interrupted.attempts.slice(1).every((item) => item.state === 'reserved
 const recoveredAgain = recoverStoryAnalysisExecution(interrupted, true);
 assert.equal(recoveredAgain.status, 'interrupted');
 assert.equal(recoveredAgain.attempts[0].state, 'failed');
+assert.ok(recoveredAgain.attempts.slice(1).every((item) => item.state === 'released'));
+
+const failedWithPending = settleStoryChunk(
+  commitNextStoryChunk(createStoryAnalysisExecution(plan), 0),
+  0,
+  { state: 'failed', error: 'provider rejected request' },
+);
+const recoveredFailed = recoverStoryAnalysisExecution(failedWithPending, true);
+assert.equal(recoveredFailed.status, 'failed');
+assert.ok(recoveredFailed.attempts.slice(1).every((item) => item.state === 'released'));
 
 const abandoned = recoverStoryAnalysisExecution(createStoryAnalysisExecution(plan), false);
 assert.equal(abandoned.status, 'abandoned');

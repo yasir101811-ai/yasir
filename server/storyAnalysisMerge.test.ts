@@ -172,6 +172,34 @@ assert.throws(
   /additionalRefAssetIds.*duplicate asset IDs/,
 );
 
+const tooManyAdditionalReferenceIds = chunk(0, {
+  extractedCharacters: [{
+    permanentCharacterCode: 'CHAR-TOO-MANY-REFS',
+    name: 'Too Many Refs',
+    role: 'Lead',
+    voiceProfileName: 'Urdu voice',
+    additionalRefAssetIds: Array.from({ length: 7 }, (_, index) => `asset-${index + 1}`),
+  }],
+});
+assert.throws(
+  () => mergeStoryAnalysisChunks([tooManyAdditionalReferenceIds]),
+  /additionalRefAssetIds.*six-reference limit/,
+);
+
+const emptyAdditionalReferenceId = chunk(0, {
+  extractedCharacters: [{
+    permanentCharacterCode: 'CHAR-EMPTY-REF',
+    name: 'Empty Ref',
+    role: 'Lead',
+    voiceProfileName: 'Urdu voice',
+    additionalRefAssetIds: [''],
+  }],
+});
+assert.throws(
+  () => mergeStoryAnalysisChunks([emptyAdditionalReferenceId]),
+  /additionalRefAssetIds.*empty asset IDs/,
+);
+
 const malformedAdditionalReferenceHashes = chunk(0, {
   extractedCharacters: [{
     permanentCharacterCode: 'CHAR-BAD-HASH',

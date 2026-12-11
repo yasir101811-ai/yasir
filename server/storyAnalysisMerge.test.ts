@@ -65,7 +65,7 @@ assert.equal(merged.extractedCharacters[0].voiceProfileName, 'Locked Urdu voice'
 
 const hostileLockedOverride = chunk(0, {
   extractedCharacters: [{
-    permanentCharacterCode: 'CHAR-LOCKED',
+    permanentCharacterCode: 'CHAR-GENERATED',
     name: 'Ayesha',
     role: 'Lead',
     voiceProfileName: 'Generated replacement voice',

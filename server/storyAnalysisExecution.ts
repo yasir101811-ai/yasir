@@ -81,6 +81,7 @@ function assertExecution(execution: StoryAnalysisExecution): void {
   let failedCount = 0;
   let releasedCount = 0;
   let sawNonSuccess = false;
+  let succeededPrefixLength = 0;
   for (let index = 0; index < execution.attempts.length; index += 1) {
     const attempt = execution.attempts[index];
     const expectedReservationId = `job:${execution.jobId}:story-chunk:${String(index + 1).padStart(3, '0')}`;
@@ -96,16 +97,23 @@ function assertExecution(execution: StoryAnalysisExecution): void {
         throw new Error('Story analysis execution results are not a valid ordered prefix.');
       }
       if (attempt.error !== undefined) throw new Error('A successful story chunk cannot contain an error.');
+      succeededPrefixLength += 1;
       continue;
     }
 
     sawNonSuccess = true;
     if (attempt.state === 'committed') {
+      if (attempt.index !== succeededPrefixLength) {
+        throw new Error('A committed story chunk must immediately follow the fully succeeded source prefix.');
+      }
       committedCount += 1;
       if (committedCount > 1 || attempt.result !== undefined || attempt.error !== undefined) {
         throw new Error('Story analysis execution contains an invalid committed attempt.');
       }
     } else if (attempt.state === 'failed') {
+      if (attempt.index !== succeededPrefixLength) {
+        throw new Error('A failed story chunk must immediately follow the fully succeeded source prefix.');
+      }
       failedCount += 1;
       if (typeof attempt.error !== 'string' || !attempt.error.trim() || attempt.result !== undefined) {
         throw new Error('A failed story chunk must contain only a failure reason.');

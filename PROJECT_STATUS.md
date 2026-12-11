@@ -128,3 +128,5 @@ The earlier sections above contain historical snapshots. The following is the cu
 - TXT extraction now decodes UTF-8 in fatal mode and rejects malformed byte sequences with a clear message instead of silently inserting Unicode replacement characters. A regression test covers an invalid UTF-8 byte sequence; CI pending.
 
 - PDF extraction now releases page resources in a `finally` block, including when an individual page fails during text extraction; this closes the earlier success-path-only cleanup gap. The latest change is awaiting CI.
+
+- DOCX story extraction now preserves intentional empty paragraphs instead of silently dropping their positions. A regression fixture covers blank-paragraph retention. The importer also explicitly warns that headers, footers, footnotes, comments, and embedded images are outside its main-document paragraph extraction scope.

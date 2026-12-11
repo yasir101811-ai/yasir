@@ -27,5 +27,7 @@ jobs:
         run: npm run lint
       - name: Test story length safety
         run: npm run test:story-limits
+      - name: Firestore security rules emulator tests
+        run: npm run test:rules
       - name: Build browser application
         run: npm run build

@@ -8,6 +8,7 @@ import {
   commitUserQuota,
   releaseUserQuota,
   reserveUserQuota,
+  reserveUserQuotaBatch,
   reconcileQuotaForPersistedJobs,
   getUserQuotaReservationState,
   type FreeTierModel,
@@ -16,7 +17,9 @@ import { getAutomaticStoryLimitError } from './storyLimits.ts';
 import { isTransientProviderError, reserveRetryAttemptQuota } from './jobRetryPolicy.ts';
 import { commitProviderCall, createProviderCallLedger, isValidProviderCallLedger, releaseProviderCall, settleProviderCall, type ProviderCallLedger } from './providerCallLedger.ts';
 import { mergeStoryAnalysisChunks, validateStoryAnalysisChunkResult, type StoryAnalysisCharacter, type StoryAnalysisChunkResult } from './storyAnalysisMerge.ts';
-import { validateStoryAnalysisPlan, type StoryAnalysisPlan } from './storyAnalysisPlan.ts';
+import { createStoryAnalysisPlan, validateStoryAnalysisPlan, type StoryAnalysisPlan } from './storyAnalysisPlan.ts';
+import { createStoryAnalysisExecution } from './storyAnalysisExecution.ts';
+import { executeStoryAnalysisChunks } from './storyAnalysisWorker.ts';
 import { recoverStoryAnalysisExecution, validateStoryAnalysisExecution, type StoryAnalysisExecution } from './storyAnalysisExecution.ts';
 
 export type JobType =
@@ -279,8 +282,15 @@ export async function enqueueJob(input: {
     }
 
     const jobId = 'job_' + crypto.randomBytes(8).toString('hex');
-    const quotaReservationId = 'job:' + jobId + ':attempt:1';
-    reserveUserQuota(input.ownerId, quotaReservationId);
+    const storySource = input.payload.originalStory || input.payload.storyBible || input.payload.logline;
+    const storyAnalysisPlan = input.jobType === 'full_story_analysis'
+      ? createStoryAnalysisPlan(jobId, storySource, { maxChunks: 16 })
+      : undefined;
+    const reservationIds = storyAnalysisPlan?.reservationIds
+      || ['job:' + jobId + ':attempt:1'];
+    if (storyAnalysisPlan) reserveUserQuotaBatch(input.ownerId, reservationIds);
+    else reserveUserQuota(input.ownerId, reservationIds[0]);
+    const quotaReservationId = reservationIds[0];
 
     const now = new Date().toISOString();
     const job: PersistedJob = {
@@ -295,7 +305,9 @@ export async function enqueueJob(input: {
       model: verifiedModel,
       idempotencyKey: input.idempotencyKey,
       quotaReservationId,
-      providerCalls: createProviderCallLedger([quotaReservationId]),
+      providerCalls: createProviderCallLedger(reservationIds),
+      storyAnalysisPlan,
+      storyAnalysisExecution: storyAnalysisPlan ? createStoryAnalysisExecution(storyAnalysisPlan) : undefined,
       status: 'pending',
       attempts: 0,
       maxAttempts: 3,
@@ -309,7 +321,7 @@ export async function enqueueJob(input: {
     try {
       writeJobsToDisk(jobs);
     } catch (error) {
-      releaseUserQuota(input.ownerId, quotaReservationId);
+      for (const reservationId of reservationIds) releaseUserQuota(input.ownerId, reservationId);
       throw error;
     }
 
@@ -331,6 +343,9 @@ export async function retryUserJob(ownerId: string, jobId: string): Promise<Pers
     if (job.status === 'completed') return job;
     if (job.status === 'pending' || job.status === 'queued' || job.status === 'processing' || job.status === 'running') return job;
     if (job.status === 'cancelled') throw new Error('Cancelled jobs cannot be retried. Submit a new request instead.');
+    if (job.storyAnalysisPlan) {
+      throw new Error('A chunked story analysis with a terminal or uncertain chunk cannot be replayed safely. Submit a new analysis job after reviewing its saved results.');
+    }
 
     const reservationId = 'job:' + job.id + ':retry:' + crypto.randomBytes(8).toString('hex');
     reserveUserQuota(ownerId, reservationId);
@@ -565,6 +580,79 @@ async function processSingleJob(jobId: string): Promise<void> {
     if (verifiedModel !== 'local-llm') getGeminiClient();
     // Commit immediately before entering the provider call. A crash after this point
     // is treated as an attempted call and startup recovery blocks automatic replay.
+    // Chunked stories own one reservation and ledger entry per provider call.
+    // The worker persists both execution and provider-call states together before
+    // each call, then merges only after every source chunk is saved successfully.
+    if (job.storyAnalysisPlan && job.storyAnalysisExecution) {
+      attemptQuotaCommitted = true; // suppress legacy single-call retry/release handling
+      const lockedCharacters: StoryAnalysisCharacter[] = job.payload.characters
+        .filter((character) => character.continuityLocked)
+        .map((character) => ({
+          permanentCharacterCode: character.permanentCharacterCode,
+          name: character.name,
+          role: character.role,
+          ageRange: character.ageRange,
+          facialFeatures: character.facialFeatures || character.appearanceNotes,
+          hairstyle: character.hairstyle,
+          hairColour: character.hairColour,
+          bodyBuild: character.bodyBuild,
+          identifyingTraits: character.identifyingTraits,
+          wardrobeContinuity: character.wardrobeContinuity,
+          speakingStyle: character.speakingStyle,
+          voiceProfileName: character.voiceProfileName,
+          voiceDeliveryStyle: character.voiceDeliveryStyle,
+          voiceTone: character.voiceTone,
+          referenceAssetId: character.referenceAssetId,
+          referenceAssetHash: character.referenceAssetHash,
+          additionalRefAssetIds: character.additionalRefAssetIds,
+          continuityLocked: true,
+        }));
+      const completed = await executeStoryAnalysisChunks(
+        job.storyAnalysisPlan,
+        job.payload.originalStory || job.payload.storyBible || job.payload.logline,
+        job.storyAnalysisExecution,
+        lockedCharacters,
+        {
+          commitQuota: async (reservationId) => { commitUserQuota(job.ownerId, reservationId); },
+          settleQuota: async () => { /* committed quota remains charged for any provider outcome */ },
+          releaseQuota: async (reservationId) => { releaseUserQuota(job.ownerId, reservationId); },
+          persistExecution: async (execution, providerCallStates) => {
+            await updateJobRecord(jobId, (record) => {
+              record.storyAnalysisExecution = execution;
+              record.providerCalls = providerCallStates.map((call) => ({ ...call }));
+            });
+          },
+          analyzeChunk: async (chunk) => {
+            const generated = await executeFreeTierGeneration(
+              verifiedModel,
+              'full_story_analysis',
+              { ...job.payload, originalStory: chunk.contextText },
+              chunk.index,
+            );
+            return generated.data as unknown as StoryAnalysisChunkResult;
+          },
+        },
+      );
+      await updateJobRecord(jobId, (record) => {
+        if (record.status === 'cancelled') return;
+        record.status = 'completed';
+        record.result = {
+          storyBibleAddition: completed.result.storyBible,
+          storyAnalysis: {
+            ...completed.result.storyAnalysis,
+            analyzedAt: new Date().toISOString(),
+            analyzedByModel: verifiedModel,
+            reviewedByUser: false,
+          },
+          locations: completed.result.locations,
+          extractedCharacters: completed.result.extractedCharacters,
+        };
+        record.resultSummary = `Analyzed full story in ${completed.execution.attempts.length} ordered chunks: ${completed.result.extractedCharacters.length} characters, ${completed.result.locations.length} locations; locked registry identity enforced.`;
+        record.completedAt = new Date().toISOString();
+      });
+      return;
+    }
+    // Legacy single-reservation jobs continue through the original execution path.
     if (job.quotaReservationId) {
       commitUserQuota(job.ownerId, job.quotaReservationId);
       attemptQuotaCommitted = true;
@@ -578,7 +666,7 @@ async function processSingleJob(jobId: string): Promise<void> {
       // The provider response settles the charged attempt even if the user
       // cancelled while the request was in flight. Cancellation suppresses
       // applying its result, not recording the provider outcome.
-      if (j.providerCalls && job.quotaReservationId) {
+      if (!job.storyAnalysisPlan && j.providerCalls && job.quotaReservationId) {
         const call = j.providerCalls.find((item) => item.reservationId === job.quotaReservationId);
         if (call?.state === 'committed') {
           j.providerCalls = settleProviderCall(j.providerCalls, job.quotaReservationId, 'succeeded');
@@ -599,7 +687,7 @@ async function processSingleJob(jobId: string): Promise<void> {
     let nextAttemptReservationId: string | undefined;
     let retryQuotaError: string | undefined;
 
-    if (isTransient && job.attempts < job.maxAttempts && attemptQuotaCommitted) {
+    if (!job.storyAnalysisPlan && isTransient && job.attempts < job.maxAttempts && attemptQuotaCommitted) {
       const retryReservation = reserveRetryAttemptQuota(job.ownerId, job.id, job.attempts + 1);
       nextAttemptReservationId = retryReservation.reservationId;
       retryQuotaError = retryReservation.error;
@@ -707,7 +795,8 @@ async function generateStructuredJson(
 async function executeFreeTierGeneration(
   model: FreeTierModel,
   jobType: JobType,
-  payload: PersistedJob['payload']
+  payload: PersistedJob['payload'],
+  storyChunkIndex?: number
 ): Promise<{ data: Record<string, unknown>; summary: string }> {
   const characterSheet =
     payload.characters.length > 0
@@ -720,7 +809,7 @@ async function executeFreeTierGeneration(
       : 'No characters registered yet.';
 
   if (jobType === 'full_story_analysis') {
-    const storyText = (payload.originalStory || payload.storyBible || payload.logline);
+    const storyText = payload.originalStory || payload.storyBible || payload.logline;
     const parsed = await generateStructuredJson(
       model,
       'You are an archival drama script analyst. Analyze the submitted original story FAITHFULLY. Never invent facts, characters, events, or dialogue not supported by the story. Mark any unspecified physical trait or age as "[UNKNOWN - NEEDS REVIEW]". Preserve original chronology. Existing locked character identity records are authoritative: preserve their permanent codes, names, age, face, hairstyle, hair colour, body build, identifying traits, wardrobe profile, voice profile, and reference IDs exactly. Never create a duplicate or alternate version of a locked character.',
@@ -839,7 +928,7 @@ ${storyText}`,
       extractedCharacters: chars as StoryAnalysisChunkResult['extractedCharacters'],
     }], lockedCharacters);
     return {
-      data: {
+      data: storyChunkIndex === undefined ? {
         storyBibleAddition: merged.storyBible,
         storyAnalysis: {
           ...merged.storyAnalysis,
@@ -847,6 +936,12 @@ ${storyText}`,
           analyzedByModel: model,
           reviewedByUser: false,
         },
+        locations: merged.locations,
+        extractedCharacters: merged.extractedCharacters,
+      } : {
+        chunkIndex: storyChunkIndex,
+        storyBible: merged.storyBible,
+        storyAnalysis: merged.storyAnalysis,
         locations: merged.locations,
         extractedCharacters: merged.extractedCharacters,
       },

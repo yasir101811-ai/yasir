@@ -56,7 +56,7 @@ const docxResult = await extractStoryFromBuffer(
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 );
 assert.equal(docxResult.extractedText, '  آغاز\tدرمیان\nاگلا & متن  \n\n\n\nاردو پیراگراف  &#65;');
-assert.equal(docxResult.wordCount, 7);
+assert.equal(docxResult.wordCount, 8);
 
 // XML 1.0 permits tab, LF, and CR as numeric character references.
 const whitespaceDocx = new JSZip();

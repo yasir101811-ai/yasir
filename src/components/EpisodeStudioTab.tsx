@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Calculator,
@@ -89,6 +89,12 @@ export const EpisodeStudioTab: React.FC<Props> = ({
   const [copiedSceneIdx, setCopiedSceneIdx] = useState<number | null>(null);
   const [characterReferencePreviews, setCharacterReferencePreviews] = useState<Record<string, string>>({});
   const [characterReferenceErrors, setCharacterReferenceErrors] = useState<Record<string, string>>({});
+  const characterReferenceObjectUrls = useRef<Set<string>>(new Set());
+
+  useEffect(() => () => {
+    characterReferenceObjectUrls.current.forEach((url) => URL.revokeObjectURL(url));
+    characterReferenceObjectUrls.current.clear();
+  }, []);
 
   useEffect(() => {
     setPrefEpCount(project.preferredEpisodeCount || 3);
@@ -122,6 +128,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
         try {
           const url = await fetchAssetBlobUrl(project.id, assetId, character.referenceAssetHash);
           if (!cancelled) {
+            characterReferenceObjectUrls.current.add(url);
             setCharacterReferencePreviews((previous) => ({ ...previous, [assetId]: url }));
             setCharacterReferenceErrors((previous) => {
               const next = { ...previous };

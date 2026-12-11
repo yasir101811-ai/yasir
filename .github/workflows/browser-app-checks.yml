@@ -21,8 +21,20 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund --legacy-peer-deps
+      - name: Install dependencies (retry transient registry failures)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if npm install --no-audit --no-fund --legacy-peer-deps; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Dependency installation failed (attempt $attempt/3); retrying after 10 seconds."
+              sleep 10
+            fi
+          done
+          echo "Dependency installation failed after 3 attempts."
+          exit 1
       - name: Type-check application
         run: npm run lint
       - name: Test story length safety

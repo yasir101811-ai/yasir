@@ -179,3 +179,11 @@ The earlier sections above contain historical snapshots. The following is the cu
 - Added `server/singleInstanceLock.test.ts` and `npm run test:single-instance-lock`; CI runs the test. It covers exclusive acquisition, duplicate-start rejection, active-lock preservation, idempotent release, and stale-lock preservation. Commit `4ccc342` passed Push and PR CI including this test, Docker build, and container health smoke test.
 - Added `server/storageDiagnostics.ts` to probe exclusive create, fsync, same-directory rename, read-back and cleanup on the actual shared data directory. The diagnostic deliberately continues to warn that host restart/redeploy durability is not proven. Commit `1fc3cb8` passed both Push CI run `48852858780` and Pull Request CI run `48852870510`, including the storage diagnostic test, TypeScript check, full browser build, Docker image build, and running-container `/api/health` smoke test.
 - These guards prevent concurrent app processes from racing local JSON stores and prove basic disk write/rename behavior. They do not replace a persistent disk, provide multi-host coordination, or make jobs and quota separate files transactional.
+
+
+## Zero-cost hosting investigation — 2026-12-11
+
+- Render Free web services are not suitable for the current local-file job/media store: the filesystem is ephemeral across restart, redeploy and idle spin-down, and persistent disks are not available on Free. Its Free Postgres expires after 30 days. Source: https://render.com/docs/free
+- Firebase App Hosting is not a strict-Spark option: its documentation requires the Blaze pay-as-you-go plan, even though some usage allowances are no-cost. Do not enable Blaze under the user's zero-billing constraint. Source: https://firebase.google.com/docs/app-hosting/costs
+- Enzonic's own web-hosting page advertises a free Node.js server with 1 GB storage, a persistent process and automatic backups. This is only an unverified candidate: account availability, current free-plan terms, data retention/restore, region latency, limits, and successful deployment of this repository have not been tested. Do not deploy or claim durable production storage until those checks pass. Source: https://enzonic.com/web-hosting
+- No hosting provider has been selected or connected. No account, card, paid plan, billing upgrade, or deployment was created.

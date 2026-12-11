@@ -32,6 +32,11 @@ await assert.rejects(
   /missing word\/document.xml/,
 );
 
+await assert.rejects(
+  () => extractStoryFromBuffer(Buffer.from([0xc3, 0x28]), 'invalid-utf8.txt', 'text/plain'),
+  /not valid UTF-8/,
+);
+
 const docx = new JSZip();
 const documentXml = [
   '<?xml version="1.0" encoding="UTF-8"?>',

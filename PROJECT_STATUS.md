@@ -114,3 +114,5 @@ The earlier sections above contain historical snapshots. The following is the cu
 
 - DOCX extraction now processes Word text runs and explicit tab/line-break elements in document order, and retains whitespace inside paragraphs rather than trimming it away. Added a generated DOCX fixture covering Urdu text, XML entities, tabs, line breaks, paragraph boundaries, and leading/trailing spaces.
 - The extractor regression suite currently covers TXT and DOCX. PDF extraction still needs dedicated fixtures for reading order, page boundaries, empty/scanned pages, and Urdu text; OCR remains unavailable.
+
+- Added a generated two-page PDF regression fixture: one page with a text layer and one empty/scanned-like page. Tests assert page count, extracted text, explicit no-OCR warning, and rejection of image-only PDFs. These PDF tests are awaiting CI verification; they do not provide OCR.

@@ -66,7 +66,7 @@ import { EpisodeStudioTab } from './components/EpisodeStudioTab';
 import { JobsAndFilesView } from './components/JobsAndFilesView';
 import { SystemViews } from './components/SystemViews';
 import { FreeModeConfirmModal } from './components/FreeModeConfirmModal';
-import { OfflineIndicator } from './components/PWAInstallButton';
+import { OfflineIndicator } from './components/OfflineIndicator';
 
 export type StudioSection =
   | 'dashboard'

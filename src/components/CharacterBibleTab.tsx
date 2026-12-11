@@ -155,7 +155,9 @@ export const CharacterBibleTab: React.FC<Props> = ({
         for (const aid of ids) {
           if (!previews[aid]) {
             try {
-              const expectedHash = aid === c.referenceAssetId ? c.referenceAssetHash : undefined;
+              const expectedHash = aid === c.referenceAssetId
+                ? c.referenceAssetHash
+                : c.additionalRefAssetHashes?.[aid];
               const url = await fetchAssetBlobUrl(project.id, aid, expectedHash);
               if (!cancelled) {
                 previewObjectUrls.current.add(url);
@@ -408,6 +410,10 @@ export const CharacterBibleTab: React.FC<Props> = ({
         const nextExtra = [...(c.additionalRefAssetIds || []), uploaded.assetId].slice(0, 6);
         await updateCharacterProfile(project.id, c.id, {
           additionalRefAssetIds: nextExtra,
+          additionalRefAssetHashes: {
+            ...(c.additionalRefAssetHashes || {}),
+            [uploaded.assetId]: uploaded.sha256,
+          },
         });
         setCharNotice(`Added angle reference (${uploaded.fileName}) to ${c.name}.`);
       } else {

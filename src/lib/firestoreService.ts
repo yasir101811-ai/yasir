@@ -14,6 +14,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from './firebase';
+import { assertTextWithinLimit, MAX_ORIGINAL_STORY_CHARS, MAX_STORY_BIBLE_CHARS } from './storyInputLimits';
 import type {
   CharacterProfile,
   DramaProject,
@@ -97,6 +98,8 @@ export async function createDramaProject(input: {
 }): Promise<DramaProject> {
   const uid = auth.currentUser?.uid;
   if (!uid) throw new Error('Authentication required.');
+  assertTextWithinLimit(input.originalStory || '', 'Original story', MAX_ORIGINAL_STORY_CHARS);
+  assertTextWithinLimit(input.storyBible, 'Story Bible', MAX_STORY_BIBLE_CHARS);
   const id = makeSafeId('proj');
   const path = `projects/${id}`;
   const record: DramaProject = {
@@ -106,8 +109,8 @@ export async function createDramaProject(input: {
     genre: input.genre.trim().slice(0, 80) || 'Drama',
     language: input.language,
     logline: input.logline.trim().slice(0, 600) || 'Original drama production project.',
-    storyBible: input.storyBible.slice(0, 50000),
-    ...(input.originalStory ? { originalStory: input.originalStory.slice(0, 180000) } : {}),
+    storyBible: input.storyBible,
+    ...(input.originalStory ? { originalStory: input.originalStory } : {}),
     ...(input.storySourceType ? { storySourceType: input.storySourceType } : {}),
     ...(input.storySourceFileName
       ? { storySourceFileName: input.storySourceFileName.slice(0, 255) }
@@ -158,6 +161,12 @@ export async function updateDramaProject(
     >
   >
 ): Promise<void> {
+  if (updates.storyBible !== undefined) {
+    assertTextWithinLimit(updates.storyBible, 'Story Bible', MAX_STORY_BIBLE_CHARS);
+  }
+  if (updates.originalStory !== undefined) {
+    assertTextWithinLimit(updates.originalStory, 'Original story', MAX_ORIGINAL_STORY_CHARS);
+  }
   const path = `projects/${projectId}`;
   try {
     const sanitized: Record<string, unknown> = { updatedAt: serverTimestamp() };
@@ -166,9 +175,8 @@ export async function updateDramaProject(
     if (updates.language !== undefined) sanitized.language = updates.language;
     if (updates.logline !== undefined)
       sanitized.logline = updates.logline.trim().slice(0, 600) || 'Original drama project.';
-    if (updates.storyBible !== undefined) sanitized.storyBible = updates.storyBible.slice(0, 50000);
-    if (updates.originalStory !== undefined)
-      sanitized.originalStory = updates.originalStory.slice(0, 180000);
+    if (updates.storyBible !== undefined) sanitized.storyBible = updates.storyBible;
+    if (updates.originalStory !== undefined) sanitized.originalStory = updates.originalStory;
     if (updates.storySourceType !== undefined) sanitized.storySourceType = updates.storySourceType;
     if (updates.storySourceFileName !== undefined)
       sanitized.storySourceFileName = updates.storySourceFileName.slice(0, 255);

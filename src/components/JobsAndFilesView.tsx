@@ -315,6 +315,8 @@ export const JobsAndFilesView: React.FC<Props> = ({
 
   const handleBackupJson = () => {
     const backup = {
+      format: 'dastaan-studio-project-data',
+      version: 1,
       exportedAt: new Date().toISOString(),
       freeMode: true,
       project,
@@ -322,9 +324,11 @@ export const JobsAndFilesView: React.FC<Props> = ({
       episodes,
       assets,
       exportsHistory,
+      mediaIncluded: false,
     };
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-    triggerBlobDownload(blob, `${project.id}-full-backup.json`);
+    triggerBlobDownload(blob, `${project.id}-project-data-no-media.json`);
+    setDownloadMsg('Project data JSON downloaded. This file contains asset metadata only; use Verified Flat ZIP to include media and character reference images.');
   };
 
   // Section 13: Production Jobs
@@ -620,7 +624,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg"
             >
               <Download className="w-3.5 h-3.5" />
-              JSON Backup
+              Project Data JSON (No Media)
             </button>
             <button
               type="button"

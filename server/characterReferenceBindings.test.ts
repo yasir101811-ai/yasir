@@ -41,8 +41,10 @@ const snapshotHash = scene.characterReferenceBindings[0].referenceAssetHash;
 const snapshotExtraIds = [...scene.characterReferenceBindings[0].additionalRefAssetIds];
 const snapshotExtraHash = scene.characterReferenceBindings[0].additionalRefAssetHashes?.ref_yasir_side;
 roster[0].referenceAssetHash = 'd'.repeat(64);
-roster[0].additionalRefAssetIds.push('ref_yasir_new');
-roster[0].additionalRefAssetHashes.ref_yasir_side = 'e'.repeat(64);
+Object.assign(roster[0], {
+  additionalRefAssetIds: ['ref_yasir_new'],
+  additionalRefAssetHashes: { ref_yasir_side: 'e'.repeat(64) },
+});
 assert.equal(scene.characterReferenceBindings[0].referenceAssetHash, snapshotHash,
   'persisted scene primary reference hash must not follow later roster edits');
 assert.deepEqual(scene.characterReferenceBindings[0].additionalRefAssetIds, snapshotExtraIds,

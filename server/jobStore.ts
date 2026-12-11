@@ -454,10 +454,16 @@ async function processSingleJob(jobId: string): Promise<void> {
     }
     const result = await executeFreeTierGeneration(verifiedModel, job.jobType, job.payload);
     await updateJobRecord(jobId, (j) => {
-      if (j.status === 'cancelled') return;
+      // The provider response settles the charged attempt even if the user
+      // cancelled while the request was in flight. Cancellation suppresses
+      // applying its result, not recording the provider outcome.
       if (j.providerCalls && job.quotaReservationId) {
-        j.providerCalls = settleProviderCall(j.providerCalls, job.quotaReservationId, 'succeeded');
+        const call = j.providerCalls.find((item) => item.reservationId === job.quotaReservationId);
+        if (call?.state === 'committed') {
+          j.providerCalls = settleProviderCall(j.providerCalls, job.quotaReservationId, 'succeeded');
+        }
       }
+      if (j.status === 'cancelled') return;
       j.status = 'completed';
       j.result = result.data;
       j.resultSummary = result.summary;
@@ -479,7 +485,6 @@ async function processSingleJob(jobId: string): Promise<void> {
     }
 
     const updated = await updateJobRecord(jobId, (j) => {
-      if (j.status === 'cancelled') return;
       if (j.providerCalls && job.quotaReservationId) {
         const currentCall = j.providerCalls.find((call) => call.reservationId === job.quotaReservationId);
         if (currentCall?.state === 'committed') {
@@ -491,6 +496,9 @@ async function processSingleJob(jobId: string): Promise<void> {
           j.providerCalls = releaseProviderCall(j.providerCalls, job.quotaReservationId);
         }
       }
+      // A cancelled job still records the settled provider attempt, but never
+      // schedules a retry or applies an error/result to the cancelled job.
+      if (j.status === 'cancelled') return;
       j.errorMessage = (retryQuotaError ? `${msg}; automatic retry stopped: ${retryQuotaError}` : msg).slice(0, 950);
       if (isTransient && j.attempts < j.maxAttempts && nextAttemptReservationId) {
         j.quotaReservationId = nextAttemptReservationId;

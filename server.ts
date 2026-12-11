@@ -33,6 +33,7 @@ import { getProviderMatrix, probeGeminiTextAccess } from './server/providers/pro
 import { resolveAppPort } from './server/listenPort.ts';
 import { resolveDataDirectory } from './server/storagePaths.ts';
 import { acquireSingleInstanceLock } from './server/singleInstanceLock.ts';
+import { probeStorageDirectory } from './server/storageDiagnostics.ts';
 
 const firebaseConfigPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
 const firebaseConfig = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf-8')) as {
@@ -45,7 +46,8 @@ const adminApp = getAdminApps().length
   : initializeAdminApp({ projectId: firebaseConfig.projectId });
 const adminAuth = getAdminAuth(adminApp);
 
-const ASSETS_BASE_DIR = path.join(resolveDataDirectory(process.env.DASTAAN_DATA_DIR), 'assets');
+const DATA_DIR = resolveDataDirectory(process.env.DASTAAN_DATA_DIR);
+const ASSETS_BASE_DIR = path.join(DATA_DIR, 'assets');
 if (!fs.existsSync(ASSETS_BASE_DIR)) {
   fs.mkdirSync(ASSETS_BASE_DIR, { recursive: true });
 }
@@ -773,27 +775,18 @@ async function startServer() {
       affectedFeature: 'Account Isolation & Protected Routes',
     });
 
-    // Storage write/read test
-    try {
-      const probePath = resolveConfinedPath(ASSETS_BASE_DIR, req.uid!, '.diag_probe');
-      fs.mkdirSync(path.dirname(probePath), { recursive: true });
-      fs.writeFileSync(probePath, 'ok');
-      const readBack = fs.readFileSync(probePath, 'utf-8');
-      fs.unlinkSync(probePath);
-      checks.push({
-        name: 'File Storage',
-        status: readBack === 'ok' ? 'warn' : 'fail',
-        detail: 'Local server disk is writable and path-confined, but persistence across restarts/redeploys or multiple server instances is not verified. Do not treat this as durable production storage.',
-        affectedFeature: 'Manual Media Uploads & Story File Preservation',
-      });
-    } catch (err) {
-      checks.push({
-        name: 'File Storage',
-        status: 'fail',
-        detail: err instanceof Error ? err.message : 'Storage check failed.',
-        affectedFeature: 'Manual Media Uploads',
-      });
-    }
+    // Probe the actual shared data directory used by jobs, quota and media.
+    // A successful fsync/rename probe still cannot prove host-level persistence.
+    const storageProbe = probeStorageDirectory(DATA_DIR);
+    checks.push({
+      name: 'File Storage',
+      status: storageProbe.ok ? 'warn' : 'fail',
+      detail: `${storageProbe.detail} Data directory is ${process.env.DASTAAN_DATA_DIR?.trim() ? 'explicitly configured' : 'using the default local ./data path'}; a persistent mounted volume across redeploys must still be verified with the hosting provider.`,
+      affectedFeature: 'Manual Media Uploads, Job Queue & Quota Preservation',
+      troubleshooting: storageProbe.ok
+        ? 'Attach a persistent volume at DASTAAN_DATA_DIR and verify data survives a host restart and redeploy. Keep one server instance.'
+        : 'Check DASTAAN_DATA_DIR permissions, available disk space, and whether the configured path is a writable directory.',
+    });
 
     // Real AI Text probe
     const aiProbe = await probeGeminiTextAccess();
@@ -880,8 +873,7 @@ async function startServer() {
 
   // JSON job/quota files are not safe for concurrent server processes. Acquire
   // an exclusive lock before recovery or any background worker can touch them.
-  const dataDirectory = resolveDataDirectory(process.env.DASTAAN_DATA_DIR);
-  const releaseStorageLock = acquireSingleInstanceLock(dataDirectory);
+  const releaseStorageLock = acquireSingleInstanceLock(DATA_DIR);
   process.once('exit', releaseStorageLock);
 
   let httpServer: ReturnType<typeof app.listen> | undefined;

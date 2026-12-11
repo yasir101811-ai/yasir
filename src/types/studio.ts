@@ -102,7 +102,6 @@ export interface SceneShot {
   durationSeconds: number;
   clipCount?: number;
   continuityNotes: string;
-  continuityWarnings?: string[];
   mediaFileName?: string;
   manualMediaAssetId?: string;
   manualMediaName?: string;

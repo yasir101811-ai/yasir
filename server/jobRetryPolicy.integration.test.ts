@@ -208,7 +208,9 @@ try {
   const cancelledQueued = await jobs.cancelUserJob(queuedCancelOwner, queued.job.id);
   assert.equal(cancelledQueued.status, 'cancelled');
   assert.deepEqual(cancelledQueued.providerCalls?.map((call: { state: string }) => call.state), ['released']);
-  assert.equal(quota.getUserUsage(queuedCancelOwner).reserved, 1);
+  // The blocker has already committed its call; cancelling the only
+  // remaining unstarted job must leave no reserved quota behind.
+  assert.equal(quota.getUserUsage(queuedCancelOwner).reserved, 0);
   releaseBlocker();
   const blockerCompleted = await waitForTerminalJob(jobs.getUserJob, queuedCancelOwner, blocker.job.id);
   assert.equal(blockerCompleted.status, 'completed');

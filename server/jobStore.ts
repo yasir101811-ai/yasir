@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { readJsonFile, writeJsonFileAtomic } from './atomicJsonFile.ts';
 import { GoogleGenAI, Type } from '@google/genai';
 import {
   assertFreeTierModel,
@@ -102,25 +103,25 @@ function ensureDir(): void {
   }
 }
 
+function isPersistedJobArray(value: unknown): value is PersistedJob[] {
+  return Array.isArray(value) && value.every((item) =>
+    Boolean(item) &&
+    typeof item === 'object' &&
+    typeof (item as PersistedJob).id === 'string' &&
+    typeof (item as PersistedJob).ownerId === 'string' &&
+    typeof (item as PersistedJob).projectId === 'string' &&
+    typeof (item as PersistedJob).status === 'string' &&
+    typeof (item as PersistedJob).createdAt === 'string'
+  );
+}
+
 function readJobsFromDisk(): PersistedJob[] {
   ensureDir();
-  if (!fs.existsSync(JOBS_FILE)) {
-    return [];
-  }
-  try {
-    const raw = fs.readFileSync(JOBS_FILE, 'utf-8');
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as PersistedJob[]) : [];
-  } catch {
-    return [];
-  }
+  return readJsonFile<PersistedJob[]>(JOBS_FILE, [], isPersistedJobArray);
 }
 
 function writeJobsToDisk(jobs: PersistedJob[]): void {
-  ensureDir();
-  const tmp = `${JOBS_FILE}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(jobs, null, 2), 'utf-8');
-  fs.renameSync(tmp, JOBS_FILE);
+  writeJsonFileAtomic(JOBS_FILE, jobs);
 }
 
 let writeQueue = Promise.resolve();

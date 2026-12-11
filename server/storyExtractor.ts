@@ -32,7 +32,13 @@ export async function extractStoryFromBuffer(
 
   // 1. Plain Text (.txt)
   if (lower.endsWith('.txt') || mimeType === 'text/plain') {
-    const text = buffer.toString('utf-8').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+    let decodedText: string;
+    try {
+      decodedText = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+    } catch {
+      throw new Error('The uploaded TXT file is not valid UTF-8. Save it as UTF-8 and upload it again.');
+    }
+    const text = decodedText.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
     if (!text.trim()) {
       throw new Error('The uploaded TXT file is empty.');
     }

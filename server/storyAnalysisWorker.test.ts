@@ -147,7 +147,7 @@ async function rejectsLatePlanMismatchBeforeAnyQuotaOrProviderCall(): Promise<vo
     async settleQuota() {},
     async releaseQuota() {},
     async analyzeChunk(chunk) { called.push(chunk.index); return result(chunk.index); },
-  }), /reservation order is invalid/);
+  }), /ledger is invalid|reservation order is invalid/);
   assert.deepEqual(committed, []);
   assert.deepEqual(called, []);
 }

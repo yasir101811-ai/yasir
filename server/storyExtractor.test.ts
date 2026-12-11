@@ -14,7 +14,7 @@ assert.equal(result.extractedText, '  پہلی سطر\nدوسری سطر  \n\n')
 assert.equal(result.characterCount, result.extractedText.length);
 assert.equal(result.wordCount, 4);
 assert.equal(result.byteSize, Buffer.byteLength(original, 'utf8'));
-assert.throws(
+await assert.rejects(
   () => extractStoryFromBuffer(Buffer.from(' \r\n  ', 'utf8'), 'empty.txt', 'text/plain'),
   /empty/,
 );

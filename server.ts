@@ -24,7 +24,7 @@ import {
   type JobType,
 } from './server/jobStore.ts';
 import { extractStoryFromBuffer } from './server/storyExtractor.ts';
-import { assertUploadMimeMatches, decodeStrictBase64 } from './server/uploadValidation.ts';
+import { assertUploadMimeMatches, assertUploadSize, decodeStrictBase64 } from './server/uploadValidation.ts';
 import { writeNewFileAtomic } from './server/atomicAssetFile.ts';
 import { getProviderMatrix, probeGeminiTextAccess } from './server/providers/providerRegistry.ts';
 
@@ -416,14 +416,7 @@ async function startServer() {
       }
 
       const buffer = decodeStrictBase64(base64Data);
-      if (mimeType.startsWith('image/') && buffer.length > 10 * 1024 * 1024) {
-        res.status(400).json({ error: 'Character reference images must not exceed 10 MB.' });
-        return;
-      }
-      if (buffer.length === 0 || buffer.length > 35 * 1024 * 1024) {
-        res.status(400).json({ error: 'File must be between 1 byte and 35 MB.' });
-        return;
-      }
+      assertUploadSize(mimeType, buffer.length);
       const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
       const projectDir = resolveConfinedPath(ASSETS_BASE_DIR, req.uid!, projectId);
       fs.mkdirSync(projectDir, { recursive: true });

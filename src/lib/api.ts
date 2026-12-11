@@ -90,7 +90,8 @@ export async function estimateFreeJob(params: {
   plannedUnits: number;
 }): Promise<{
   freeMode: boolean;
-  eligibleOnFreeTier: boolean;
+  eligibleOnFreeTier: boolean | null;
+  eligibilityStatus: 'unverified';
   jobType: JobType;
   model: FreeTierModel;
   plannedUnits: number;

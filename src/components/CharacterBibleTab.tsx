@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Lock,
@@ -101,6 +101,12 @@ export const CharacterBibleTab: React.FC<Props> = ({
   // Asset previews mapped by assetId
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const [previewErrors, setPreviewErrors] = useState<Record<string, string>>({});
+  const previewObjectUrls = useRef<Set<string>>(new Set());
+
+  useEffect(() => () => {
+    previewObjectUrls.current.forEach((url) => URL.revokeObjectURL(url));
+    previewObjectUrls.current.clear();
+  }, []);
 
   useEffect(() => {
     setStoryBible(project.storyBible);
@@ -126,12 +132,15 @@ export const CharacterBibleTab: React.FC<Props> = ({
               const expectedHash = aid === c.referenceAssetId ? c.referenceAssetHash : undefined;
               const url = await fetchAssetBlobUrl(project.id, aid, expectedHash);
               if (!cancelled) {
+                previewObjectUrls.current.add(url);
                 setPreviews((prev) => ({ ...prev, [aid]: url }));
                 setPreviewErrors((prev) => {
                   const next = { ...prev };
                   delete next[aid];
                   return next;
                 });
+              } else {
+                URL.revokeObjectURL(url);
               }
             } catch (error) {
               if (!cancelled) {

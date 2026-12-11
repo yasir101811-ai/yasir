@@ -36,6 +36,7 @@ export interface JobCharacterContext {
   permanentCharacterCode: string;
   name: string;
   role: string;
+  ageRange?: string;
   appearanceNotes?: string;
   facialFeatures?: string;
   hairstyle?: string;
@@ -43,8 +44,13 @@ export interface JobCharacterContext {
   bodyBuild?: string;
   identifyingTraits?: string;
   wardrobeContinuity?: string;
+  speakingStyle?: string;
   voiceProfileName: string;
   voiceTone?: string;
+  voiceDeliveryStyle?: string;
+  referenceAssetId?: string;
+  referenceAssetHash?: string;
+  additionalRefAssetIds?: string[];
   continuityLocked: boolean;
 }
 
@@ -495,7 +501,7 @@ async function executeFreeTierGeneration(
       ? payload.characters
           .map(
             (c) =>
-              `- [${c.permanentCharacterCode}] ${c.name} (${c.role}) | Voice: ${c.voiceProfileName} (${c.voiceTone || 'natural'}) | Face: ${c.facialFeatures || c.appearanceNotes || 'unknown'} | Hair: ${c.hairstyle || ''} ${c.hairColour || ''} | Wardrobe: ${c.wardrobeContinuity || 'n/a'} | Locked: ${c.continuityLocked ? 'YES' : 'NO'}`
+              `- [${c.permanentCharacterCode}] ${c.name} (${c.role}, age ${c.ageRange || 'unspecified'}) | Face: ${c.facialFeatures || c.appearanceNotes || 'unknown'} | Hair: ${c.hairstyle || 'unspecified'} / ${c.hairColour || 'unspecified'} | Build: ${c.bodyBuild || 'unspecified'} | Identifiers: ${c.identifyingTraits || 'unspecified'} | Wardrobe profile: ${c.wardrobeContinuity || 'unspecified'} | Speaking style: ${c.speakingStyle || 'unspecified'} | Voice: ${c.voiceProfileName} (${c.voiceTone || 'natural'}, ${c.voiceDeliveryStyle || 'unspecified'}) | Reference asset: ${c.referenceAssetId || 'none'} / SHA-256 ${c.referenceAssetHash || 'not set'} | Extra angles: ${(c.additionalRefAssetIds || []).join(', ') || 'none'} | Identity locked: ${c.continuityLocked ? 'YES - preserve all listed traits and IDs' : 'NO'}`
           )
           .join('\n')
       : 'No characters registered yet.';

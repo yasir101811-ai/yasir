@@ -34,6 +34,11 @@ Latest successful branch verification (including persistent atomic multi-call qu
 
 Both latest CI runs completed successfully, including forged-chunk rejection tests, the Firestore Emulator suite, and Vite production build. CI verifies repository code only; it does not establish deployed browser behavior, provider entitlement, visual identity in generated media, or durable production storage.
 
+## Latest in-progress work (not yet CI-verified)
+
+- Added `server/providerCallLedger.ts` with explicit per-call states (`reserved`, `committed`, `succeeded`, `failed`, `released`). A provider invocation must be committed before network entry; committed calls are conservatively never replayed after restart; only unstarted reservations may be released. Added unit tests and a CI step. This is a tested-design foundation only: it is **not yet embedded in PersistedJob**, is not connected to the persistent quota API, and does not enable long-story chunk orchestration. CI for this new commit is pending.
+- Previous commit `b6a4a941a3b743ed3c196b240327cbc386e0ac58` passed full push CI run `48785978610`, including persisted batch quota recovery tests, Firestore Emulator tests, and Vite production build.
+
 ## Release blockers still open
 
 1. **Quota durability and multi-call metering:** each current provider attempt, including automatic transient retries, receives its own quota reservation. An all-or-nothing multi-call reservation is now persisted in the user's local usage ledger and is restart-reconciled by reservation ID against persisted job status. However, job records and quota remain separate JSON files without cross-file transactions or multi-instance guarantees; the job schema does not yet persist a per-call execution state machine. Do not enable multi-call chunk orchestration until job-level call states, crash recovery, cancellation/retry behavior, and transactional or single-instance durability tests are complete. Multi-instance use remains unsafe.

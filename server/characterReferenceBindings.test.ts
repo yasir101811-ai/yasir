@@ -37,6 +37,14 @@ assert.deepEqual(scene.characterReferenceBindings[0], {
 });
 assert.deepEqual(scene.continuityWarnings, []);
 
+const unlocked = bindSceneCharacterReferences(
+  { characterCodes: ['CHAR-002'] },
+  [{ ...roster[1], continuityLocked: false }],
+);
+assert.equal(unlocked.characterReferenceBindings[0].identityLocked, false);
+assert.ok(unlocked.continuityWarnings.some((warning) => /not continuity-locked/i.test(warning)),
+  'an unlocked character must produce a visible continuity warning');
+
 const laterEpisodeScene = bindSceneCharacterReferences(
   { sceneNumber: 1, characterCodes: ['CHAR-001'] },
   roster,

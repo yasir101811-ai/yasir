@@ -23,6 +23,6 @@ NODE_ENV=production PORT=3000 npm start
 ```
 
 
-The server rejects invalid `PORT` values and accepts only integers from 1 through 65535. If `PORT` is omitted, it uses 3000.
+The server rejects invalid `PORT` values and accepts only integers from 1 through 65535. If `PORT` is omitted, it uses 3000. Set `DASTAAN_DATA_DIR` to an absolute path on a persistent mounted volume to keep local jobs, quota records, and uploaded media together across restarts.
 
 The production host must support HTTPS, the Express API routes, authentication callback origins, and persistent storage appropriate for the selected deployment. A successful build alone does not prove the deployed app works; verify login, story upload, project persistence, generation jobs, and downloads in Chrome on both mobile and desktop.

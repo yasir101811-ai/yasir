@@ -13,6 +13,7 @@ import {
   type FreeTierModel,
 } from './freeTierPolicy.ts';
 import { getAutomaticStoryLimitError } from './storyLimits.ts';
+import { isTransientProviderError, reserveRetryAttemptQuota } from './jobRetryPolicy.ts';
 
 export type JobType =
   | 'full_story_analysis'
@@ -443,18 +444,14 @@ async function processSingleJob(jobId: string): Promise<void> {
     const msg = /free tier is not available|PERMISSION_DENIED/i.test(rawMsg)
       ? `This feature is unavailable in Free Mode for the current Gemini project key (${rawMsg}). All manual Story Bible, Scene Breakdown, Urdu Script, Asset Upload, and Download tools remain fully functional at $0.00 cost.`
       : rawMsg;
-    const isTransient = /429|RESOURCE_EXHAUSTED|503|UNAVAILABLE|timeout|ECONNRESET/i.test(rawMsg);
+    const isTransient = isTransientProviderError(rawMsg);
     let nextAttemptReservationId: string | undefined;
     let retryQuotaError: string | undefined;
 
     if (isTransient && job.attempts < job.maxAttempts && attemptQuotaCommitted) {
-      nextAttemptReservationId = `job:${job.id}:attempt:${job.attempts + 1}:${crypto.randomBytes(6).toString('hex')}`;
-      try {
-        reserveUserQuota(job.ownerId, nextAttemptReservationId);
-      } catch (quotaError) {
-        retryQuotaError = quotaError instanceof Error ? quotaError.message : String(quotaError);
-        nextAttemptReservationId = undefined;
-      }
+      const retryReservation = reserveRetryAttemptQuota(job.ownerId, job.id, job.attempts + 1);
+      nextAttemptReservationId = retryReservation.reservationId;
+      retryQuotaError = retryReservation.error;
     }
 
     const updated = await updateJobRecord(jobId, (j) => {

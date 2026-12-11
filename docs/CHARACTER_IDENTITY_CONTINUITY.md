@@ -21,6 +21,10 @@ Prompts explicitly instruct the model to:
 - avoid redesigning, renaming, duplicating, ageing or inventing alternate versions;
 - treat missing physical traits as unknown rather than inventing them.
 
+## Reference asset integrity
+
+The primary reference preview is checked against the SHA-256 checksum stored on the locked character record before the browser displays it. If the downloaded bytes do not match, the preview is withheld and an integrity warning is shown. Additional angle assets are still identified by their asset IDs; per-angle checksums are not yet stored on the character record.
+
 ## Verification boundary
 
 Firestore Emulator tests exercise denied edits to locked face, hairstyle and primary reference checksum, permitted narrative development edits, permitted append-only angle additions, and denied angle removal.

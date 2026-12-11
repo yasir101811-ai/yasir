@@ -67,7 +67,7 @@ export function verifyExportAsset(
     typeof metadata.sha256 !== 'string' ||
     !/^[a-f0-9]{64}$/i.test(metadata.sha256) ||
     metadata.sha256.toLowerCase() !== actualHash ||
-    (metadata.byteSize !== undefined && metadata.byteSize !== bytes.length)
+    (metadata.byteSize !== bytes.length)
   ) {
     throw new Error('Export blocked: media asset failed SHA-256 or size integrity verification.');
   }

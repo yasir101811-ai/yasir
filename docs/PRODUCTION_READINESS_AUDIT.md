@@ -67,7 +67,13 @@ Scope: static source inspection of the existing default-branch implementation. T
 - Paid-only model blocking and authenticated server endpoints are present.
 - Video/image/TTS/lip-sync are not faked as generated media when no provider is available.
 
-## Additional source change made on the audit branch
+## Additional source changes made on the audit branch
+
+- Added a defensive story-length check for automatic full-story analysis and episode planning. New over-limit jobs are rejected before they are queued or consume the app's daily quota; retry requests are also rejected before another quota charge. A worker-side guard marks any previously persisted over-limit job as failed rather than silently analyzing a truncated prefix.
+- Removed the `slice(0, 100000)` truncation from both AI prompt paths. The temporary 100,000-character limit remains; full chunked analysis for stories up to the editor's 180,000-character limit is still NOT implemented. The error message explicitly explains this limitation and preserves the manual workflow.
+- Updated provider settings UI to show `VERIFIED CONNECTED`, `CONFIGURED · NOT VERIFIED`, or `NOT CONFIGURED`.
+- Updated Free Mode UI to clarify that the model list is a policy allowlist, not evidence that every model is available to the current project.
+
 
 - Updated provider status metadata to distinguish `configured` from `connected`. Merely setting a Gemini key or local endpoint no longer marks that provider as connected; the UI/API status now explicitly says that reachability and compatibility have not been tested. This is a reporting correction, not a live provider test.
 - No GitHub Actions workflow is present in the inspected repository tree, and no workflow run was returned for the latest audit-branch commit. Therefore no CI build result is available for these branch changes.

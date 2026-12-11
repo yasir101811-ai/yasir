@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {
   commitProviderCall,
   createProviderCallLedger,
+  isValidProviderCallLedger,
   recoverProviderCallLedger,
   releaseProviderCall,
   settleProviderCall,
@@ -10,6 +11,25 @@ import {
 assert.throws(() => createProviderCallLedger([]), /At least one/);
 assert.throws(() => createProviderCallLedger(['x', 'x']), /unique/);
 assert.throws(() => createProviderCallLedger(['']), /non-empty/);
+
+assert.equal(isValidProviderCallLedger(createProviderCallLedger(['a', 'b'])), true);
+assert.equal(isValidProviderCallLedger([
+  { reservationId: 'a', state: 'succeeded' },
+  { reservationId: 'b', state: 'reserved' },
+]), true);
+assert.equal(isValidProviderCallLedger([
+  { reservationId: 'a', state: 'reserved' },
+  { reservationId: 'a', state: 'failed' },
+]), false);
+assert.equal(isValidProviderCallLedger([
+  { reservationId: 'a', state: 'committed' },
+  { reservationId: 'b', state: 'committed' },
+]), false);
+assert.equal(isValidProviderCallLedger([
+  { reservationId: 'a', state: 'unknown' },
+]), false);
+assert.equal(isValidProviderCallLedger([{ reservationId: ' ', state: 'reserved' }]), false);
+assert.equal(isValidProviderCallLedger({}), false);
 
 let calls = createProviderCallLedger(['chunk-1', 'chunk-2', 'chunk-3']);
 assert.deepEqual(calls.map((call) => call.state), ['reserved', 'reserved', 'reserved']);

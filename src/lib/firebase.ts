@@ -73,13 +73,20 @@ export async function testConnection(): Promise<{ ok: boolean; error?: string }>
     await getDocFromServer(doc(db, 'test', 'connection'));
     return { ok: true };
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    if (message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
-      return { ok: false, error: 'Firestore client appears offline. Check Firebase configuration.' };
+    const candidate = error as { code?: unknown; message?: unknown };
+    const code = typeof candidate?.code === 'string' ? candidate.code : '';
+    const message = typeof candidate?.message === 'string' ? candidate.message : String(error);
+
+    // A server-side permission denial proves that Firestore was reached; it is expected for this probe path.
+    if (code === 'permission-den-denied' || code === 'permission-denied' || code === 'unauthenticated') {
+      return { ok: true };
     }
-    // Permission denied on /test/connection is expected under default-deny rules when signed out and confirms connectivity.
-    return { ok: true };
+
+    console.error('Firestore connectivity probe failed:', message);
+    if (message.toLowerCase().includes('client is offline')) {
+      return { ok: false, error: 'Firestore client appears offline. Check internet access and Firebase configuration.' };
+    }
+    return { ok: false, error: `Firestore connection could not be verified: ${message.slice(0, 240)}` };
   }
 }
 

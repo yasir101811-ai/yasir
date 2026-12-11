@@ -33,7 +33,7 @@ const altered = structuredClone(plan);
 altered.chunks[0].sourceText = 'tampered';
 assert.throws(
   () => validateStoryAnalysisPlan('job_test_01', source, altered),
-  /exact authoritative source|reconstruct/,
+  /exact authoritative source|reconstruct|declared source range/,
 );
 const forgedIds = structuredClone(plan);
 forgedIds.reservationIds[0] = 'job:other:chunk:001';

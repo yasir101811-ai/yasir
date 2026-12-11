@@ -6,6 +6,7 @@ import {
 } from './storyAnalysisExecution.ts';
 import {
   mergeStoryAnalysisChunks,
+  validateStoryAnalysisChunkResult,
   type MergedStoryAnalysis,
   type StoryAnalysisCharacter,
   type StoryAnalysisChunkResult,
@@ -52,11 +53,11 @@ export async function executeStoryAnalysisChunks(
       || plan.reservationIds[index] !== chunk.reservationId) {
       throw new Error('Story worker chunk and quota reservation order is invalid.');
     }
-    if (attempt.state === 'succeeded'
-      && (!attempt.result || typeof attempt.result !== 'object'
-        || Array.isArray(attempt.result)
-        || (attempt.result as { chunkIndex?: unknown }).chunkIndex !== index)) {
-      throw new Error('Saved story chunk result does not match its planned index.');
+    if (attempt.state === 'succeeded') {
+      validateStoryAnalysisChunkResult(
+        attempt.result as unknown as StoryAnalysisChunkResult,
+        index,
+      );
     }
   }
 
@@ -80,9 +81,7 @@ export async function executeStoryAnalysisChunks(
     let result: StoryAnalysisChunkResult;
     try {
       result = await dependencies.analyzeChunk(chunk);
-      if (!result || result.chunkIndex !== index) {
-        throw new Error('AI returned a story chunk with an unexpected index.');
-      }
+      validateStoryAnalysisChunkResult(result, index);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       execution = settleStoryChunk(execution, index, { state: 'failed', error: message });

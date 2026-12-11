@@ -34,7 +34,8 @@
     "test:character-export-integrity": "tsx server/characterExportIntegrity.test.ts",
     "test:export-asset-integrity": "tsx server/exportAssetIntegrity.test.ts",
     "test:asset-filesystem": "tsx server/assetFilesystem.test.ts",
-    "test:story-extractor": "tsx server/storyExtractor.test.ts"
+    "test:story-extractor": "tsx server/storyExtractor.test.ts",
+    "test:listen-port": "tsx server/listenPort.test.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

@@ -258,6 +258,7 @@ async function startServer() {
             permanentCharacterCode: string;
             name: string;
             role: string;
+            ageRange?: string;
             appearanceNotes?: string;
             facialFeatures?: string;
             hairstyle?: string;
@@ -265,8 +266,13 @@ async function startServer() {
             bodyBuild?: string;
             identifyingTraits?: string;
             wardrobeContinuity?: string;
+            speakingStyle?: string;
             voiceProfileName: string;
             voiceTone?: string;
+            voiceDeliveryStyle?: string;
+            referenceAssetId?: string;
+            referenceAssetHash?: string;
+            additionalRefAssetIds?: string[];
             continuityLocked: boolean;
           }>;
         };

@@ -106,6 +106,16 @@ function validateCharacter(character: StoryAnalysisCharacter, field: string): vo
   if (character.additionalRefAssetIds !== undefined) {
     assertStringArray(character.additionalRefAssetIds, `${field}.additionalRefAssetIds`);
   }
+  if (character.additionalRefAssetHashes !== undefined) {
+    if (!character.additionalRefAssetHashes || typeof character.additionalRefAssetHashes !== 'object' || Array.isArray(character.additionalRefAssetHashes)) {
+      throw new Error(`Story analysis field \"${field}.additionalRefAssetHashes\" must be an object.`);
+    }
+    for (const [assetId, hash] of Object.entries(character.additionalRefAssetHashes)) {
+      if (!assetId.trim() || typeof hash !== 'string' || !/^[a-f0-9]{64}$/i.test(hash)) {
+        throw new Error(`Story analysis field \"${field}.additionalRefAssetHashes\" contains an invalid asset hash.`);
+      }
+    }
+  }
   if (character.continuityLocked !== undefined && typeof character.continuityLocked !== 'boolean') {
     throw new Error(`Story analysis field "${field}.continuityLocked" must be a boolean.`);
   }

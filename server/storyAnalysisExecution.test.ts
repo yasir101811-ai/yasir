@@ -83,6 +83,7 @@ const abandoned = recoverStoryAnalysisExecution(createStoryAnalysisExecution(pla
 assert.equal(abandoned.status, 'abandoned');
 assert.ok(abandoned.attempts.every((item) => item.state === 'released'));
 assert.equal(recoverStoryAnalysisExecution(abandoned, false).status, 'abandoned');
+assert.equal(recoverStoryAnalysisExecution(abandoned, true).status, 'abandoned');
 assert.throws(() => commitNextStoryChunk(abandoned, 0), /not accepting/);
 
 assert.throws(

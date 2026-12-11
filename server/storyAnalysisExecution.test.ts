@@ -79,6 +79,13 @@ assert.throws(
   /every chunk succeeded/,
 );
 
+const contradictoryFailedState = structuredClone(failed);
+contradictoryFailedState.attempts[2].state = 'committed';
+assert.throws(
+  () => recoverStoryAnalysisExecution(contradictoryFailedState, false),
+  /no committed call/,
+);
+
 const malformedFailure = structuredClone(failed);
 malformedFailure.attempts[1].error = '   ';
 assert.throws(

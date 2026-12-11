@@ -310,47 +310,72 @@ export const CharacterBibleTab: React.FC<Props> = ({
     asAdditionalAngle: boolean
   ) => {
     setCharError('');
+    setCharNotice('');
+    const allowedImageTypes = new Set(['image/png', 'image/jpeg', 'image/webp']);
+    if (!allowedImageTypes.has(file.type)) {
+      setCharError('Use a PNG, JPEG, or WebP character reference image.');
+      return;
+    }
+    if (file.size <= 0 || file.size > 10 * 1024 * 1024) {
+      setCharError('Character reference images must be between 1 byte and 10 MB.');
+      return;
+    }
     if (!asAdditionalAngle && c.continuityLocked) {
       setCharError(`Unlock ${c.permanentCharacterCode} before replacing its primary locked reference image.`);
       return;
     }
-    const assetId = `ref_${crypto.randomUUID().replace(/-/g, '').slice(0, 10)}`;
-    const base64Data = await fileToBase64(file);
-    const uploaded = await uploadManualAsset({
-      projectId: project.id,
-      assetId,
-      fileName: file.name,
-      mimeType: file.type || 'image/png',
-      base64Data,
-      rightsAuthorized: true,
-    });
-    await registerProjectAsset(project.id, {
-      id: uploaded.assetId,
-      kind: 'character_ref',
-      fileName: uploaded.fileName,
-      mimeType: uploaded.mimeType,
-      byteSize: uploaded.byteSize,
-      sha256: uploaded.sha256,
-      characterId: c.id,
-      sourceType: 'manual_upload',
-      rightsAuthorized: true,
-      archived: false,
-    });
-    if (asAdditionalAngle) {
-      const nextExtra = [...(c.additionalRefAssetIds || []), uploaded.assetId].slice(0, 6);
-      await updateCharacterProfile(project.id, c.id, {
-        additionalRefAssetIds: nextExtra,
-      });
-      setCharNotice(`Added angle reference (${uploaded.fileName}) to ${c.name}.`);
-    } else {
-      await updateCharacterProfile(project.id, c.id, {
-        referenceAssetId: uploaded.assetId,
-        referenceAssetHash: uploaded.sha256,
-        referenceImageName: uploaded.fileName,
-      });
-      setCharNotice(`Updated primary reference (${uploaded.fileName}) for ${c.name}.`);
+    if (asAdditionalAngle && (c.additionalRefAssetIds || []).length >= 6) {
+      setCharError(`The six additional reference-angle limit for ${c.name} has been reached.`);
+      return;
     }
-    await onRefresh();
+
+    setCreatingChar(true);
+    try {
+      const assetId = `ref_${crypto.randomUUID().replace(/-/g, '').slice(0, 10)}`;
+      const base64Data = await fileToBase64(file);
+      const uploaded = await uploadManualAsset({
+        projectId: project.id,
+        assetId,
+        fileName: file.name,
+        mimeType: file.type,
+        base64Data,
+        rightsAuthorized: true,
+      });
+      if (!uploaded.sha256 || !/^[a-f0-9]{64}$/i.test(uploaded.sha256)) {
+        throw new Error('The uploaded image did not return a valid SHA-256 checksum. It was not assigned to the character.');
+      }
+      await registerProjectAsset(project.id, {
+        id: uploaded.assetId,
+        kind: 'character_ref',
+        fileName: uploaded.fileName,
+        mimeType: uploaded.mimeType,
+        byteSize: uploaded.byteSize,
+        sha256: uploaded.sha256,
+        characterId: c.id,
+        sourceType: 'manual_upload',
+        rightsAuthorized: true,
+        archived: false,
+      });
+      if (asAdditionalAngle) {
+        const nextExtra = [...(c.additionalRefAssetIds || []), uploaded.assetId].slice(0, 6);
+        await updateCharacterProfile(project.id, c.id, {
+          additionalRefAssetIds: nextExtra,
+        });
+        setCharNotice(`Added angle reference (${uploaded.fileName}) to ${c.name}.`);
+      } else {
+        await updateCharacterProfile(project.id, c.id, {
+          referenceAssetId: uploaded.assetId,
+          referenceAssetHash: uploaded.sha256,
+          referenceImageName: uploaded.fileName,
+        });
+        setCharNotice(`Updated primary reference (${uploaded.fileName}) for ${c.name}.`);
+      }
+      await onRefresh();
+    } catch (error) {
+      setCharError(error instanceof Error ? error.message : 'Could not upload or assign this character reference image.');
+    } finally {
+      setCreatingChar(false);
+    }
   };
 
   const activeChar = characters.find((c) => c.id === selectedCharId) ?? characters[0] ?? null;

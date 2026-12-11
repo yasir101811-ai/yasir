@@ -117,6 +117,13 @@ assert.throws(
   /ledger is invalid/,
 );
 
+const foreignJobReservation = structuredClone(initial);
+foreignJobReservation.attempts[0].reservationId = 'job:another_job:story-chunk:001';
+assert.throws(
+  () => commitNextStoryChunk(foreignJobReservation, 0),
+  /ledger is invalid/,
+);
+
 const forgedCompletion = structuredClone(initial);
 forgedCompletion.status = 'completed';
 assert.throws(

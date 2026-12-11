@@ -4,6 +4,7 @@ export interface CharacterReferenceRosterEntry {
   referenceAssetId?: string;
   referenceAssetHash?: string;
   additionalRefAssetIds?: string[];
+  additionalRefAssetHashes?: Record<string, string>;
   continuityLocked: boolean;
 }
 
@@ -13,6 +14,7 @@ export interface CharacterReferenceBinding {
   referenceAssetId?: string;
   referenceAssetHash?: string;
   additionalRefAssetIds: string[];
+  additionalRefAssetHashes: Record<string, string>;
   identityLocked: boolean;
 }
 
@@ -53,6 +55,7 @@ export function bindSceneCharacterReferences<T extends Record<string, unknown>>(
       ...(character.referenceAssetId ? { referenceAssetId: character.referenceAssetId } : {}),
       ...(character.referenceAssetHash ? { referenceAssetHash: character.referenceAssetHash } : {}),
       additionalRefAssetIds: [...(character.additionalRefAssetIds || [])],
+      additionalRefAssetHashes: { ...(character.additionalRefAssetHashes || {}) },
       identityLocked: character.continuityLocked,
     });
     if (!character.referenceAssetId) {

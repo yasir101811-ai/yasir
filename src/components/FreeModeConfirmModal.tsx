@@ -83,7 +83,7 @@ export const FreeModeConfirmModal: React.FC<Props> = ({
             </span>
           </div>
           <div className="py-2.5 flex items-center justify-between gap-4">
-            <span className="text-slate-500 dark:text-slate-400">Daily Free Quota Usage</span>
+            <span className="text-slate-500 dark:text-slate-400">Daily Free Quota (Used + Reserved)</span>
             <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100">
               {dailyUsed} / {dailyLimit} used ({remainingToday} remaining)
             </span>

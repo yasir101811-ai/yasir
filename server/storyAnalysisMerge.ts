@@ -27,6 +27,7 @@ export interface StoryAnalysisCharacter {
   referenceAssetId?: string;
   referenceAssetHash?: string;
   additionalRefAssetIds?: string[];
+  additionalRefAssetHashes?: Record<string, string>;
   continuityLocked?: boolean;
 }
 
@@ -268,7 +269,7 @@ export function mergeStoryAnalysisChunks(
       'permanentCharacterCode', 'ageRange', 'facialFeatures', 'hairstyle',
       'hairColour', 'bodyBuild', 'identifyingTraits', 'wardrobeContinuity',
       'voiceProfileName', 'voiceDeliveryStyle', 'voiceTone',
-      'referenceAssetId', 'referenceAssetHash', 'additionalRefAssetIds',
+      'referenceAssetId', 'referenceAssetHash', 'additionalRefAssetIds', 'additionalRefAssetHashes',
     ]);
     for (const [field, value] of Object.entries(character)) {
       if (existingIsLocked && immutableIdentityFields.has(field)) continue;

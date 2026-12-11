@@ -33,6 +33,8 @@ jobs:
         run: npm run test:quota-ledger
       - name: Test automatic retry quota policy
         run: npm run test:job-retry-policy
+      - name: Test persisted job retry quota integration
+        run: npm run test:job-retry-integration
       - name: Test atomic JSON persistence
         run: npm run test:atomic-json
       - name: Test story save limits

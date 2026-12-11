@@ -107,4 +107,13 @@ assert.throws(
   /invalid additional reference asset IDs/i,
 );
 
+
+assert.throws(
+  () => bindSceneCharacterReferences(
+    null as unknown as Record<string, unknown>,
+    roster,
+  ),
+  /Scene data must be an object/i,
+);
+
 console.log('Character reference binding tests passed.');

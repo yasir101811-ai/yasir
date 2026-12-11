@@ -361,6 +361,7 @@ async function processSingleJob(jobId: string): Promise<void> {
   }
 
   const job = await updateJobRecord(jobId, (j) => {
+    if (j.status === 'cancelled') return;
     j.status = 'processing';
     j.attempts += 1;
     j.errorMessage = undefined;

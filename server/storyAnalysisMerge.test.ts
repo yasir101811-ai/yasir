@@ -85,6 +85,30 @@ assert.equal(protectedIdentity.hairstyle, 'Long black hair');
 assert.equal(protectedIdentity.voiceProfileName, 'Locked Urdu voice');
 assert.equal(protectedIdentity.hairColour, undefined);
 assert.equal(protectedIdentity.bodyBuild, undefined);
+
+// If two locked people share a display name, a model-generated new code is
+// ambiguous and must not be attached to either person's canonical identity.
+const duplicateNameRegistry = [
+  { ...locked, permanentCharacterCode: 'CHAR-LOCKED-1', facialFeatures: 'First person' },
+  { ...locked, permanentCharacterCode: 'CHAR-LOCKED-2', facialFeatures: 'Second person' },
+];
+const ambiguousNameResult = mergeStoryAnalysisChunks([
+  chunk(0, {
+    extractedCharacters: [{
+      permanentCharacterCode: 'CHAR-MODEL-NEW',
+      name: 'Ayesha',
+      role: 'Lead',
+      voiceProfileName: 'Model voice',
+      facialFeatures: 'Ambiguous generated face',
+    }],
+  }),
+], duplicateNameRegistry);
+assert.equal(ambiguousNameResult.extractedCharacters.length, 3);
+assert.deepEqual(
+  ambiguousNameResult.extractedCharacters.slice(0, 2).map((item) => item.facialFeatures),
+  ['First person', 'Second person'],
+);
+assert.equal(ambiguousNameResult.extractedCharacters[2].permanentCharacterCode, 'CHAR-MODEL-NEW');
 assert.deepEqual(merged.storyAnalysis.subplots, ['Family conflict', 'Inheritance']);
 assert.deepEqual(merged.storyAnalysis.unresolvedStorylines, ['Secret', 'Missing letter']);
 assert.match(merged.storyBible, /Story section 1/);

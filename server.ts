@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { validateCharacterExportReferences } from './server/characterExportIntegrity.ts';
-import { verifyExportAsset } from './server/exportAssetIntegrity.ts';
+import { MAX_EXPORT_ASSET_BYTES, verifyExportAsset } from './server/exportAssetIntegrity.ts';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -618,6 +618,8 @@ async function startServer() {
       }
       if (Array.isArray(includeAssets) && includeAssets.length > 0) {
         const usedMediaPaths = new Set<string>();
+        let totalMediaBytes = 0;
+        const maxTotalMediaBytes = 250 * 1024 * 1024;
         for (const item of includeAssets) {
           if (!item || typeof item !== 'object') {
             throw new Error('Export blocked: media asset entry is malformed.');
@@ -629,6 +631,14 @@ async function startServer() {
           const metaPath = resolveConfinedPath(projectDir, `${item.assetId}.meta.json`);
           if (!fs.existsSync(filePath) || !fs.existsSync(metaPath)) {
             throw new Error(`Export blocked: media asset "${item.assetId}" is missing from project storage.`);
+          }
+          const stat = fs.statSync(filePath);
+          if (!stat.isFile() || stat.size < 1 || stat.size > MAX_EXPORT_ASSET_BYTES) {
+            throw new Error('Export blocked: media asset is empty, not a regular file, or exceeds the 35 MB per-file limit.');
+          }
+          totalMediaBytes += stat.size;
+          if (totalMediaBytes > maxTotalMediaBytes) {
+            throw new Error('Export blocked: combined media files exceed the 250 MB ZIP export limit.');
           }
           const bytes = fs.readFileSync(filePath);
           const metadata = JSON.parse(fs.readFileSync(metaPath, 'utf-8')) as {

@@ -62,4 +62,32 @@ assert.throws(
   /structured chunk result/,
 );
 
+const duplicateReservation = structuredClone(initial);
+duplicateReservation.attempts[1].reservationId = duplicateReservation.attempts[0].reservationId;
+assert.throws(
+  () => commitNextStoryChunk(duplicateReservation, 0),
+  /ledger is invalid/,
+);
+
+const forgedCompletion = structuredClone(initial);
+forgedCompletion.status = 'completed';
+assert.throws(
+  () => commitNextStoryChunk(forgedCompletion, 0),
+  /every chunk succeeded/,
+);
+
+const malformedFailure = structuredClone(failed);
+malformedFailure.attempts[1].error = '   ';
+assert.throws(
+  () => recoverStoryAnalysisExecution(malformedFailure, false),
+  /failure reason/,
+);
+
+const malformedSuccess = structuredClone(complete);
+malformedSuccess.attempts[0].result = [];
+assert.throws(
+  () => recoverStoryAnalysisExecution(malformedSuccess, false),
+  /valid ordered prefix/,
+);
+
 console.log('Long-story execution state-machine tests passed (ordering, failure stop, success, and crash recovery).');

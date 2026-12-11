@@ -12,6 +12,7 @@
     "lint": "tsc --noEmit",
     "lint:rules": "eslint firestore.rules",
     "test:story-limits": "tsx server/storyLimits.test.ts",
+    "test:story-chunking": "tsx server/storyChunking.test.ts",
     "test:quota-ledger": "tsx server/quotaLedger.test.ts",
     "test:atomic-json": "tsx server/atomicJsonFile.test.ts",
     "test:story-input-limits": "tsx src/lib/storyInputLimits.test.ts",

@@ -8,8 +8,9 @@ export interface StoryLimitPayload {
 
 /**
  * Measures the source text actually sent to the model. Episode planning sends
- * both the Story Bible and the selected source story, so both must fit the
- * same safety budget. Full analysis sends only the selected source story.
+ * both the Story Bible and a separately supplied original source story. If
+ * no separate original is supplied, the Story Bible is sent only once. Full
+ * analysis sends only the selected source story.
  */
 export function getAutomaticStoryTextLength(
   jobType: string,

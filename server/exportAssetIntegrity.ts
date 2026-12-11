@@ -38,7 +38,7 @@ export function verifyExportAsset(
   }
   const normalizedName = request.fileName.replace(/\\/g, '/');
   const fileName = normalizedName.split('/').pop() || '';
-  if (!fileName || fileName === '.' || fileName === '..' || /[\\x00-\\x1f\\x7f]/.test(fileName)) {
+  if (!fileName || fileName === '.' || fileName === '..' || /[\u0000-\u001f\u007f]/.test(fileName)) {
     throw new Error('Export blocked: media asset has an invalid file name.');
   }
   if (fileName.toLowerCase().endsWith('.zip')) return null;
@@ -49,6 +49,7 @@ export function verifyExportAsset(
   if (!folder) throw new Error('Export blocked: media asset has an invalid folder.');
   if (
     metadata.assetId !== request.assetId ||
+    metadata.fileName !== fileName ||
     metadata.projectId !== projectId ||
     metadata.ownerId !== ownerId
   ) {

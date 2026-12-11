@@ -31,6 +31,8 @@ jobs:
         run: npm run test:quota-ledger
       - name: Test atomic JSON persistence
         run: npm run test:atomic-json
+      - name: Test story save limits
+        run: npm run test:story-input-limits
       - name: Firestore security rules emulator tests
         run: npm run test:rules
       - name: Build browser application

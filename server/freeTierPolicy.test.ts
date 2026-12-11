@@ -6,5 +6,5 @@ assert.equal(isFreeTierModel('gemini-4-hydrogen'), true);
 assert.equal(isFreeTierModel('local-llm'), true);
 assert.equal(isFreeTierModel('gemini-3.5-flash-lite'), false);
 assert.throws(() => assertFreeTierModel('gemini-3.5-flash-lite'), /not on the app's Free Mode allowlist/);
-assert.throws(() => assertFreeTierModel('gemini-4-carbon'), /not on the verified Free Mode allowlist/);
+assert.throws(() => assertFreeTierModel('gemini-4-carbon'), /not on the app's Free Mode allowlist/);
 console.log('Free Mode model allowlist tests passed (unprobed and paid models rejected).');

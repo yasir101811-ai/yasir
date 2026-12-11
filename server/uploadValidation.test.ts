@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { assertUploadMimeMatches, assertUploadSize, decodeStrictBase64 } from './uploadValidation.ts';
+import { assertUploadMimeMatches, assertUploadSize, decodeStrictBase64, sanitizeUploadFileName } from './uploadValidation.ts';
 
 assert.deepEqual(decodeStrictBase64(Buffer.from('hello').toString('base64')), Buffer.from('hello'));
 assert.deepEqual(
@@ -28,3 +28,12 @@ assertUploadSize('video/mp4', 35 * 1024 * 1024);
 assert.throws(() => assertUploadSize('video/mp4', 35 * 1024 * 1024 + 1), /must not exceed 35 MB/);
 assert.throws(() => assertUploadSize('image/png', 0), /at least 1 byte/);
 console.log('Upload validation tests passed.');
+
+assert.equal(sanitizeUploadFileName('folder/story.pdf'), 'story.pdf');
+assert.equal(sanitizeUploadFileName('folder\\\\story.pdf'), 'story.pdf');
+assert.equal(sanitizeUploadFileName('  episode.mp4  '), 'episode.mp4');
+assert.equal(sanitizeUploadFileName('a'.repeat(250) + '.mp4').length, 200);
+assert.throws(() => sanitizeUploadFileName(''), /Invalid upload file name/);
+assert.throws(() => sanitizeUploadFileName('   '), /Invalid upload file name/);
+assert.throws(() => sanitizeUploadFileName('story\\nname.txt'), /Invalid upload file name/);
+assert.throws(() => sanitizeUploadFileName('.'), /Invalid upload file name/);

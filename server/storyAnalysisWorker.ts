@@ -89,9 +89,12 @@ export async function executeStoryAnalysisChunks(
       throw new Error('Story worker cannot replay a committed, failed, or released chunk.');
     }
 
-    await dependencies.commitQuota(attempt.reservationId);
+    // Persist the committed intent before touching the separate quota file.
+    // If the process stops after this write, startup treats the call as uncertain
+    // and will not replay it; quota reconciliation conservatively charges it.
     execution = commitNextStoryChunk(execution, index);
     await persistMatchingLedgers(execution);
+    await dependencies.commitQuota(attempt.reservationId);
 
     let result: StoryAnalysisChunkResult;
     try {

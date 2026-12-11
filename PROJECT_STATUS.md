@@ -130,3 +130,5 @@ The earlier sections above contain historical snapshots. The following is the cu
 - PDF extraction now releases page resources in a `finally` block, including when an individual page fails during text extraction; this closes the earlier success-path-only cleanup gap. The latest change is awaiting CI.
 
 - DOCX story extraction now preserves intentional empty paragraphs instead of silently dropping their positions. A regression fixture covers blank-paragraph retention. The importer also explicitly warns that headers, footers, footnotes, comments, and embedded images are outside its main-document paragraph extraction scope.
+
+- Hosting compatibility: the Express server now honors a validated `PORT` environment variable (1–65535), defaulting to 3000. This removes the previous hard-coded-port obstacle on platforms that assign their own listening port. A dedicated unit test and CI step cover default, valid boundary, and invalid values. This does not resolve persistent-storage or production-host verification requirements.

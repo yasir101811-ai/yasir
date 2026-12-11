@@ -4,6 +4,7 @@ import {
   getQuotaSnapshot,
   releaseQuota,
   reserveQuota,
+  reserveQuotaBatch,
   reconcileQuotaReservations,
   type UserUsageLedger,
 } from './quotaLedger.ts';
@@ -67,6 +68,37 @@ overnight = commitQuota(overnight, date, 'overnight-job');
 overnight = commitQuota(overnight, date, 'overnight-job');
 assert.equal(getQuotaSnapshot(overnight, date, 2).committed, 1);
 assert.equal(getQuotaSnapshot(overnight, nextDate, 2).used, 0);
+
+// Multi-call pipelines reserve the complete request budget atomically before any provider call.
+let batch: UserUsageLedger | undefined;
+batch = reserveQuotaBatch(batch, date, ['chunk-1', 'chunk-2', 'chunk-3'], 3);
+assert.deepEqual(getQuotaSnapshot(batch, date, 3), {
+  date, used: 3, committed: 0, reserved: 3, limit: 3, remaining: 0,
+});
+// Repeating the same batch is idempotent and does not reserve duplicate slots.
+const repeatedBatch = reserveQuotaBatch(batch, date, ['chunk-1', 'chunk-2', 'chunk-3'], 3);
+assert.deepEqual(getQuotaSnapshot(repeatedBatch, date, 3), getQuotaSnapshot(batch, date, 3));
+// A batch that cannot fit is rejected without partially reserving any IDs.
+let insufficient: UserUsageLedger | undefined;
+insufficient = reserveQuota(insufficient, date, 'already-held', 3);
+assert.throws(
+  () => reserveQuotaBatch(insufficient, date, ['next-1', 'next-2', 'next-3'], 3),
+  /complete multi-call batch was not reserved/
+);
+assert.deepEqual(getQuotaSnapshot(insufficient, date, 3), {
+  date, used: 1, committed: 0, reserved: 1, limit: 3, remaining: 2,
+});
+assert.equal(insufficient?.days?.[date]?.reservations['next-1'], undefined);
+assert.throws(() => reserveQuotaBatch(batch, date, ['duplicate', 'duplicate'], 5), /must be unique/);
+assert.throws(() => reserveQuotaBatch(batch, date, [''], 5), /non-empty string/);
+assert.throws(() => reserveQuotaBatch(batch, date, [], 5), /At least one/);
+batch = commitQuota(batch, date, 'chunk-1');
+batch = releaseQuota(batch, '2026-12-11', 'chunk-2');
+assert.deepEqual(getQuotaSnapshot(batch, date, 3), {
+  date, used: 2, committed: 1, reserved: 1, limit: 3, remaining: 1,
+});
+assert.throws(() => reserveQuotaBatch(batch, date, ['chunk-1', 'chunk-2'], 5), /already released/);
+console.log('Atomic multi-call quota batch tests passed (all-or-nothing reservation, idempotency, unique IDs, per-call settlement).');
 
 console.log('Quota ledger tests passed (idempotent reserve/commit/release, limits, retries, legacy migration).');
 

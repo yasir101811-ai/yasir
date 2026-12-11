@@ -82,3 +82,21 @@ function transition(
   }
   return ledger.map((call, i) => i === index ? { ...call, state: next } : { ...call });
 }
+
+/** Validate persisted ledgers before they are trusted for quota recovery. */
+export function isValidProviderCallLedger(value: unknown): value is ProviderCallLedger {
+  if (!Array.isArray(value) || value.length === 0) return false;
+  const ids = new Set<string>();
+  let committedCount = 0;
+  for (const call of value) {
+    if (!call || typeof call !== 'object' || Array.isArray(call)) return false;
+    const record = call as Record<string, unknown>;
+    if (typeof record.reservationId !== 'string' || !record.reservationId.trim()
+      || !['reserved', 'committed', 'succeeded', 'failed', 'released'].includes(String(record.state))
+      || ids.has(record.reservationId)) return false;
+    ids.add(record.reservationId);
+    if (record.state === 'committed') committedCount += 1;
+  }
+  // The worker is sequential: at most one provider call can be in flight per job.
+  return committedCount <= 1;
+}

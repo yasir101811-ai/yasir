@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { reconstructStoryFromChunks, splitStoryIntoChunks } from './storyChunking.ts';
+import { reconstructStoryFromChunks, splitStoryIntoChunks, validateStoryChunksAgainstSource } from './storyChunking.ts';
 
 const source = ('پہلا منظر۔ کردار گھر میں داخل ہوتا ہے۔\n\n' +
   'دوسرا منظر: وہ اپنی پرانی بات یاد کرتا ہے۔\n' +
@@ -8,6 +8,18 @@ const chunks = splitStoryIntoChunks(source, { maxChunkChars: 700, contextChars: 
 
 assert.ok(chunks.length > 1);
 assert.equal(reconstructStoryFromChunks(chunks), source);
+validateStoryChunksAgainstSource(source, chunks);
+assert.throws(() => validateStoryChunksAgainstSource(source.slice(1), chunks), /exact authoritative source/);
+const forgedCore = chunks.map((chunk) => ({ ...chunk }));
+const forgedOffset = forgedCore[0].sourceStart - forgedCore[0].contextStart;
+forgedCore[0].sourceText = 'X' + forgedCore[0].sourceText.slice(1);
+forgedCore[0].contextText = forgedCore[0].contextText.slice(0, forgedOffset) + 'X' +
+  forgedCore[0].contextText.slice(forgedOffset + 1);
+assert.equal(reconstructStoryFromChunks(forgedCore), 'X' + source.slice(1));
+assert.throws(() => validateStoryChunksAgainstSource(source, forgedCore), /exact authoritative source/);
+const forgedContext = chunks.map((chunk) => ({ ...chunk }));
+forgedContext[0].contextText = 'X' + forgedContext[0].contextText.slice(1);
+assert.throws(() => validateStoryChunksAgainstSource(source, forgedContext), /context does not contain|context range does not match/);
 assert.equal(chunks[0].sourceStart, 0);
 assert.equal(chunks.at(-1)?.sourceEnd, source.length);
 for (const chunk of chunks) {

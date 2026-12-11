@@ -88,13 +88,14 @@ export async function extractStoryFromBuffer(
           runTexts.push('\t');
         }
       }
-      const line = runTexts.join('');
-      if (line.trim().length > 0) {
-        paragraphs.push(line);
-      }
+      // Keep empty paragraphs: their position carries intentional story pacing and spacing.
+      paragraphs.push(runTexts.join(''));
     }
 
     const text = paragraphs.join('\n\n');
+    warnings.push(
+      'DOCX extraction reads main-document paragraph text only; headers, footers, footnotes, comments, and embedded images are not included.'
+    );
     if (!text.trim()) {
       throw new Error('No readable text was found inside the DOCX document.');
     }

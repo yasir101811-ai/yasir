@@ -148,9 +148,10 @@ export function mergeStoryAnalysisChunks(
   }
 
   return {
-    storyBible: ordered.map((chunk, index) =>
-      `[Story section ${index + 1}]\n${chunk.storyBible.trim()}`
-    ).filter((section) => !section.endsWith(']')).join('\n\n'),
+    storyBible: ordered
+      .filter((chunk) => chunk.storyBible.trim().length > 0)
+      .map((chunk) => `[Story section ${chunk.chunkIndex + 1}]\n${chunk.storyBible.trim()}`)
+      .join('\n\n'),
     storyAnalysis: {
       mainPlot: ordered.map((chunk) => chunk.storyAnalysis.mainPlot.trim()).filter(Boolean).join('\n\n'),
       subplots: uniqueStrings(ordered.flatMap((chunk) => chunk.storyAnalysis.subplots || [])),

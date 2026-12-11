@@ -150,7 +150,6 @@ export async function extractStoryFromBuffer(
 
     const fullText = pageTexts.join('\n\n').trim();
     if (!fullText) {
-      await pdfDoc.cleanup();
       throw new Error(
         `This PDF (${totalPages} page${totalPages === 1 ? '' : 's'}) appears to be scanned or image-only with no extractable text layer. OCR is not connected in Free Mode.`
       );

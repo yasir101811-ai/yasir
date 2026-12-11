@@ -14,8 +14,15 @@ import {
 import { validateStoryAnalysisPlan, type StoryAnalysisPlan } from './storyAnalysisPlan.ts';
 
 export interface StoryAnalysisWorkerDependencies {
-  /** Persist the job ledger before any provider request is started. */
-  persistExecution(execution: StoryAnalysisExecution): Promise<void>;
+  /**
+   * Persist execution and its matching provider-call states in ONE job-record
+   * write. The job-store validator rejects any mismatch between these ledgers.
+   * This does not make the separate quota file transactional.
+   */
+  persistExecution(
+    execution: StoryAnalysisExecution,
+    providerCallStates: Array<{ reservationId: string; state: 'reserved' | 'committed' | 'succeeded' | 'failed' | 'released' }>,
+  ): Promise<void>;
   /** Commit this exact pre-reserved provider attempt in the quota ledger. */
   commitQuota(reservationId: string): Promise<void>;
   /** Settle a committed provider attempt after its outcome is known. */
@@ -64,6 +71,12 @@ export async function executeStoryAnalysisChunks(
   }
 
   let execution = initialExecution;
+  const persistMatchingLedgers = async (next: StoryAnalysisExecution): Promise<void> => {
+    await dependencies.persistExecution(next, next.attempts.map((attempt) => ({
+      reservationId: attempt.reservationId,
+      state: attempt.state,
+    })));
+  };
   const results: StoryAnalysisChunkResult[] = [];
   for (let index = 0; index < plan.chunks.length; index += 1) {
     const chunk = plan.chunks[index];
@@ -78,7 +91,7 @@ export async function executeStoryAnalysisChunks(
 
     await dependencies.commitQuota(attempt.reservationId);
     execution = commitNextStoryChunk(execution, index);
-    await dependencies.persistExecution(execution);
+    await persistMatchingLedgers(execution);
 
     let result: StoryAnalysisChunkResult;
     try {

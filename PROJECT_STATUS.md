@@ -1,9 +1,20 @@
 # Dastaan Studio — Current Verified Status
 
-Last updated: 2026-12-11 (long-story plan and recovery CI verified)
+Last updated: 2026-12-11 (deployment container smoke test verified)
 Release state: **NOT READY FOR PRODUCTION**
 Operating constraint: **Strict Free Mode** — no paid API usage, billing activation, credit card, or Firebase Blaze upgrade.
 Delivery target: **Chrome browser only** on desktop/laptop and mobile. No PWA install flow, APK, or desktop installer.
+
+## Current release checkpoint (2026-12-11)
+
+- Commit `2b39539`: Push and Pull Request CI both passed, including Docker image build and a running-container `/api/health` smoke test. This verifies the container starts in CI; it does not deploy the service.
+- Commit `ccce034`: updates diagnostics to report the configured `PORT`. Push and Pull Request CI are running; do not mark this commit passed until both complete.
+- Pull Request #1 remains Draft on `audit/production-readiness-2026-12-11`; `main` has not been changed.
+- No production host, HTTPS URL, persistent volume, live Firebase authentication/rules acceptance, or desktop/mobile Chrome end-to-end run has been verified.
+- Current JSON job/quota storage is single-instance only. Use one server instance with a persistent mounted volume; do not scale out or use ephemeral storage for real user data.
+- Outside Google Cloud, Firebase Admin credentials must be supplied through the host secret manager / read-only secret mount. Never commit credentials or bake them into the image. Configure the final HTTPS domain in Firebase Authentication.
+- Six release gates: (1) latest CI on `ccce034`; (2) verify a genuinely free host with persistent storage and HTTPS; (3) configure and verify Firebase Admin credentials, Authentication authorized domain, and live Firestore rules; (4) set production environment and verify persistent-volume restart/backup behavior; (5) run authenticated Chrome acceptance on desktop and mobile for login, story import, save, jobs, and downloads; (6) obtain explicit user approval before converting the Draft PR to a release, merging, and deploying.
+- Do not claim generated video, provider entitlement, visual character consistency in generated media, or full production readiness unless the actual provider and complete workflow are verified.
 
 ## What has been verified in repository CI
 

@@ -130,6 +130,14 @@ async function run() {
       characterDevelopment: 'Learns to trust her family',
       updatedAt: serverTimestamp(),
     }));
+    await assertSucceeds(updateDoc(doc(owner, 'projects/project_1/characters/char_1'), {
+      additionalRefAssetIds: ['ref_angle_1', 'ref_angle_2'],
+      updatedAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(doc(owner, 'projects/project_1/characters/char_1'), {
+      additionalRefAssetIds: ['ref_angle_2'],
+      updatedAt: serverTimestamp(),
+    }));
 
     await assertSucceeds(setDoc(
       doc(owner, 'projects/project_2'),
@@ -151,7 +159,7 @@ async function run() {
       validProject('owner_3', 'project_5'),
     ));
 
-    console.log('Firestore rules emulator tests passed (12 allow/deny assertions, including locked character identity invariants).');
+    console.log('Firestore rules emulator tests passed (14 allow/deny assertions, including locked character identity invariants).');
   } finally {
     await testEnv.cleanup();
   }

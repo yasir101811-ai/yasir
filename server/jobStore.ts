@@ -347,6 +347,15 @@ export async function resumePendingJobs(): Promise<void> {
           ? getUserQuotaReservationState(job.ownerId, job.quotaReservationId)
           : undefined;
         if (reservationState === 'committed') {
+          // Quota is the source of truth if the process stopped between committing
+          // the reservation and persisting the matching per-call state.
+          if (job.providerCalls) {
+            const call = job.providerCalls.find((item) => item.reservationId === job.quotaReservationId);
+            if (call?.state === 'reserved') {
+              job.providerCalls = commitProviderCall(job.providerCalls, job.quotaReservationId!);
+              changed = true;
+            }
+          }
           job.status = 'failed';
           job.errorMessage =
             'Generation may have completed just before the server stopped. Automatic replay was blocked to avoid a duplicate provider request. Review the project, then use Retry if needed.';
@@ -474,6 +483,9 @@ async function processSingleJob(jobId: string): Promise<void> {
       if (j.providerCalls && job.quotaReservationId) {
         const currentCall = j.providerCalls.find((call) => call.reservationId === job.quotaReservationId);
         if (currentCall?.state === 'committed') {
+          j.providerCalls = settleProviderCall(j.providerCalls, job.quotaReservationId, 'failed');
+        } else if (currentCall?.state === 'reserved' && attemptQuotaCommitted) {
+          j.providerCalls = commitProviderCall(j.providerCalls, job.quotaReservationId);
           j.providerCalls = settleProviderCall(j.providerCalls, job.quotaReservationId, 'failed');
         } else if (currentCall?.state === 'reserved') {
           j.providerCalls = releaseProviderCall(j.providerCalls, job.quotaReservationId);

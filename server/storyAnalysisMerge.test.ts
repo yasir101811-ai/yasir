@@ -172,6 +172,21 @@ assert.throws(
   /additionalRefAssetHashes.*invalid asset hash/,
 );
 
+const orphanedAdditionalReferenceHash = chunk(0, {
+  extractedCharacters: [{
+    permanentCharacterCode: 'CHAR-ORPHAN-HASH',
+    name: 'Orphan Hash',
+    role: 'Lead',
+    voiceProfileName: 'Urdu voice',
+    additionalRefAssetIds: ['asset-side'],
+    additionalRefAssetHashes: { 'asset-not-registered': 'd'.repeat(64) },
+  }],
+});
+assert.throws(
+  () => mergeStoryAnalysisChunks([orphanedAdditionalReferenceHash]),
+  /additionalRefAssetHashes.*absent from additionalRefAssetIds/,
+);
+
 const malformedCharacter = chunk(0);
 (malformedCharacter.extractedCharacters[0] as unknown as { continuityLocked: unknown }).continuityLocked = 'yes';
 assert.throws(

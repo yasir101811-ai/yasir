@@ -31,6 +31,8 @@ jobs:
         run: npm run test:story-chunking
       - name: Test long-story analysis merge foundation
         run: npm run test:story-analysis-merge
+      - name: Test lossless long-story analysis plan
+        run: npm run test:story-analysis-plan
       - name: Test quota reservation ledger
         run: npm run test:quota-ledger
       - name: Test automatic retry quota policy

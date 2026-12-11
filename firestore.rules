@@ -268,7 +268,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'displayName', 'dailyFreeAiCalls', 'dailyQuotaDate', 'storageBytesUsed', 'updatedAt'
+          'displayName', 'updatedAt'
         ]);
       allow delete: if false;
     }

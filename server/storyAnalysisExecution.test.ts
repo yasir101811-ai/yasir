@@ -92,6 +92,17 @@ assert.throws(
   /structured chunk result/,
 );
 
+const malformedOutcome = { state: 'unknown' } as unknown as Parameters<typeof settleStoryChunk>[2];
+assert.throws(
+  () => settleStoryChunk(commitNextStoryChunk(initial, 0), 0, malformedOutcome),
+  /valid story chunk settlement/,
+);
+const nonStringFailure = { state: 'failed', error: 7 } as unknown as Parameters<typeof settleStoryChunk>[2];
+assert.throws(
+  () => settleStoryChunk(commitNextStoryChunk(initial, 0), 0, nonStringFailure),
+  /failure reason/,
+);
+
 const completedButReady = structuredClone(complete);
 completedButReady.status = 'ready';
 assert.throws(

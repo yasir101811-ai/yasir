@@ -57,7 +57,9 @@ Scope: static source inspection of the existing default-branch implementation. T
 
 **Impact:** The second model is selectable and allowlisted without evidence in this repository that this exact model was successfully called for this project.
 
-**Required remediation:** Test each exact model ID against the actual project without billing. Remove unverified models from the selectable allowlist until verified. Keep local-LLM selection conditional on a reachable, compatible configured endpoint.
+**Current mitigation:** `gemini-3.5-flash-lite` has been removed from the selectable Free Mode allowlist, feature defaults, provider status text, and model pickers until its exact project entitlement can be tested. The old identifier remains accepted in historical Firestore record schemas and TypeScript persisted-record types so existing records can still be read. A focused test now asserts that the unprobed model and paid models are rejected by the server policy. 
+
+**Remaining remediation:** Test `gemini-4-hydrogen` against the actual project credentials without billing, and keep local-LLM selection conditional on a reachable, compatible endpoint.
 
 ## Positive findings observed in source
 
@@ -80,6 +82,16 @@ Scope: static source inspection of the existing default-branch implementation. T
 
 - Updated provider status metadata to distinguish `configured` from `connected`. Merely setting a Gemini key or local endpoint no longer marks that provider as connected; the UI/API status now explicitly says that reachability and compatibility have not been tested. This is a reporting correction, not a live provider test.
 - No GitHub Actions workflow is present in the inspected repository tree, and no workflow run was returned for the latest audit-branch commit. Therefore no CI build result is available for these branch changes.
+
+## Further safeguards added after the initial audit
+
+- Story create/update now rejects Original Story above 180,000 characters and Story Bible above 50,000 characters rather than silently slicing the saved source. Automatic AI analysis still rejects above 100,000 until full chunking is implemented.
+- Jobs and quota JSON now fail closed on malformed/unexpected structures; writes use unique same-directory temp files, fsync and atomic rename. Startup reconciles orphaned quota reservations against persisted jobs before opening the API, and avoids automatically replaying jobs whose quota was already committed.
+- Locked character records are now protected by Firestore rules: identity fields and primary reference are immutable while locked; additional angles are append-only; narrative relationship/development fields remain editable. Emulator tests verify allow/deny behavior.
+- AI job payloads and prompts now carry the full character identity/voice/reference context and instruct all planning/script jobs to preserve locked character identity across scenes and episodes. The character editor disables locked fields until the user explicitly unlocks the record.
+- Firestore connectivity diagnostics now report network/configuration failures instead of treating arbitrary errors as a successful connection.
+
+See `docs/LOCAL_STORAGE_SAFETY.md`, `docs/QUOTA_ACCOUNTING.md`, and `docs/CHARACTER_IDENTITY_CONTINUITY.md` for implementation details and limitations.
 
 ## Verification boundary
 

@@ -1223,7 +1223,13 @@ const IdentityDetailEditor: React.FC<{
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <div className="h-full flex items-center justify-center text-[9px] text-slate-500">Loading</div>
+                      <div
+                        role={previewErrors[assetId] ? 'alert' : undefined}
+                        title={previewErrors[assetId] || 'Loading reference image'}
+                        className={`h-full flex items-center justify-center p-1 text-center text-[9px] ${previewErrors[assetId] ? 'text-red-700 dark:text-red-300' : 'text-slate-500'}`}
+                      >
+                        {previewErrors[assetId] ? 'Image error' : 'Loading'}
+                      </div>
                     )}
                   </div>
                   <div className="text-[9px] text-center text-slate-500">Angle {index + 1}</div>

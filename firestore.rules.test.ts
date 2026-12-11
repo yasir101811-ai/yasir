@@ -126,6 +126,33 @@ async function run() {
 
     const anonymous = testEnv.unauthenticatedContext().firestore();
 
+    const newUser = testEnv.authenticatedContext('owner_6', {
+      email: 'new-user@example.test',
+      email_verified: true,
+    }).firestore();
+    await assertFails(setDoc(doc(newUser, 'users/owner_6'), {
+      uid: 'owner_6',
+      email: 'new-user@example.test',
+      displayName: 'Creator',
+      role: 'creator',
+      dailyFreeAiCalls: 40,
+      dailyQuotaDate: '2026-12-11',
+      storageBytesUsed: 0,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    }));
+    await assertFails(setDoc(doc(newUser, 'users/owner_6'), {
+      uid: 'owner_6',
+      email: 'new-user@example.test',
+      displayName: 'Creator',
+      role: 'creator',
+      dailyFreeAiCalls: 0,
+      dailyQuotaDate: '2026-12-11',
+      storageBytesUsed: 1024,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    }));
+
     await assertSucceeds(updateDoc(doc(owner, 'users/owner_1'), {
       displayName: 'Updated Creator',
       updatedAt: serverTimestamp(),
@@ -193,7 +220,7 @@ async function run() {
       validProject('owner_3', 'project_5'),
     ));
 
-    console.log('Firestore rules emulator tests passed (18 allow/deny assertions, including locked character identity invariants).');
+    console.log('Firestore rules emulator tests passed (20 allow/deny assertions, including locked character identity invariants).');
   } finally {
     await testEnv.cleanup();
   }

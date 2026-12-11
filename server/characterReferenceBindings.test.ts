@@ -116,4 +116,17 @@ assert.throws(
   /Scene data must be an object/i,
 );
 
+
+const unverifiedReferences = bindSceneCharacterReferences(
+  { characterCodes: ['CHAR-001'] },
+  [{
+    ...roster[0],
+    referenceAssetHash: undefined,
+    additionalRefAssetHashes: {},
+  }],
+);
+assert.equal(unverifiedReferences.continuityWarnings.length, 2);
+assert.match(unverifiedReferences.continuityWarnings[0], /primary reference photo without a saved SHA-256/i);
+assert.match(unverifiedReferences.continuityWarnings[1], /additional reference photo.*without a saved SHA-256/i);
+
 console.log('Character reference binding tests passed.');

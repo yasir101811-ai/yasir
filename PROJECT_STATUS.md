@@ -11,7 +11,7 @@ Delivery target: **Chrome browser only** on desktop/laptop and mobile. No PWA in
 - Current branch head `33f845229f1de200f4af603632dc70a53c8a0d9b`: status checkpoint updated. Its Push CI run `48851650998` is in progress; verify the result before marking this head green.
 - Pull Request #1 remains Draft on `audit/production-readiness-2026-12-11`; `main` has not been changed.
 - No production host, HTTPS URL, persistent volume, live Firebase authentication/rules acceptance, or desktop/mobile Chrome end-to-end run has been verified.
-- Current JSON job/quota storage is single-instance only. Use one server instance with a persistent mounted volume; do not scale out or use ephemeral storage for real user data.
+- Jobs/quota remain local JSON and require one server process on a persistent mounted volume. The server now enforces this with an exclusive lock file; duplicate processes fail startup. Do not use ephemeral storage or scale out.
 - Outside Google Cloud, Firebase Admin credentials must be supplied through the host secret manager / read-only secret mount. Never commit credentials or bake them into the image. Configure the final HTTPS domain in Firebase Authentication.
 - Six release gates: (1) latest CI on `ccce034`; (2) verify a genuinely free host with persistent storage and HTTPS; (3) configure and verify Firebase Admin credentials, Authentication authorized domain, and live Firestore rules; (4) set production environment and verify persistent-volume restart/backup behavior; (5) run authenticated Chrome acceptance on desktop and mobile for login, story import, save, jobs, and downloads; (6) obtain explicit user approval before converting the Draft PR to a release, merging, and deploying.
 - Do not claim generated video, provider entitlement, visual character consistency in generated media, or full production readiness unless the actual provider and complete workflow are verified.
@@ -169,3 +169,12 @@ The earlier sections above contain historical snapshots. The following is the cu
 - Source review confirms `server.ts` imports Firebase Admin Auth only for `verifyIdToken`; it does not use Admin Firestore, user-management, custom-token signing, or other privileged Admin APIs.
 - The Admin app is initialized with the Firebase `projectId` from `firebase-applet-config.json`. Firebase's ID-token verification documentation states that verification requires a project ID and describes explicit `projectId` as a supported source. Do not create or mount a long-lived service-account private key solely for this verification path. If privileged Admin API features are added later, review and configure their credential requirements separately.
 - Still unverified: real Firebase Google sign-in, final authorized domain, live Firestore rules deployment, and authenticated browser acceptance. This clarification removes an unnecessary secret-key deployment prerequisite; it does not mark Firebase production acceptance complete.
+
+
+## Single-instance storage guard — 2026-12-11
+
+- Added `server/singleInstanceLock.ts`: server startup exclusively creates `.dastaan-server.lock` inside `DASTAAN_DATA_DIR` before job recovery or worker startup. A second process targeting the same directory fails closed and reports the lock owner details instead of concurrently overwriting local JSON job/quota ledgers.
+- Graceful SIGINT/SIGTERM closes the HTTP server before releasing the lock. The process exit hook also releases it after startup failure. Release is token-checked and idempotent so a process cannot remove another process's lock.
+- Crash safety is fail-closed: the server never auto-deletes a stale-looking lock. After confirming the prior process is gone, an operator must remove `.dastaan-server.lock` manually before restarting. This avoids unsafe PID/staleness guesses.
+- Added `server/singleInstanceLock.test.ts` and `npm run test:single-instance-lock`; CI now runs the test. It covers exclusive acquisition, duplicate-start rejection, active-lock preservation, idempotent release, and stale-lock preservation.
+- This prevents concurrent app processes from racing the existing local JSON stores. It does not replace a persistent disk, provide multi-host coordination, or make jobs and quota separate files transactional. Latest CI for the new lock code is pending.

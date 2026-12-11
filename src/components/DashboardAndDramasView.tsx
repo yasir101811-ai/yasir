@@ -158,7 +158,7 @@ export const DashboardAndDramasView: React.FC<Props> = ({
       document.body.appendChild(link);
       link.click();
       link.remove();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setStatusMsg(`Created JSON backup for "${activeProject.title}" with ${characters.length} character(s) and ${episodes.length} episode(s). Media files are not embedded.`);
       setStatusIsError(false);
     } catch (err) {

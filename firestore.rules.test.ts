@@ -16,8 +16,8 @@ import {
 const PROJECT_ID = 'demo-dastaan-studio';
 let testEnv: RulesTestEnvironment;
 
-const validProject = (ownerId: string) => ({
-  id: 'project_1',
+const validProject = (ownerId: string, projectId = 'project_1') => ({
+  id: projectId,
   ownerId,
   title: 'Test Drama',
   genre: 'Drama',
@@ -77,22 +77,22 @@ async function run() {
 
     await assertSucceeds(setDoc(
       doc(owner, 'projects/project_2'),
-      validProject('owner_1'),
+      validProject('owner_1', 'project_2'),
     ));
 
     await assertFails(setDoc(
       doc(owner, 'projects/project_3'),
-      { ...validProject('owner_1'), isAdmin: true },
+      { ...validProject('owner_1', 'project_3'), isAdmin: true },
     ));
 
     await assertFails(setDoc(
       doc(owner, 'projects/project_4'),
-      validProject('owner_2'),
+      validProject('owner_2', 'project_4'),
     ));
 
     await assertFails(setDoc(
       doc(unverifiedUser, 'projects/project_5'),
-      validProject('owner_3'),
+      validProject('owner_3', 'project_5'),
     ));
 
     console.log('Firestore rules emulator tests passed (8 allow/deny assertions).');

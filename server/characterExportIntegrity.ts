@@ -1,5 +1,25 @@
 type VerifyReference = (assetId: unknown, expectedHash: unknown, label: string) => void;
 
+function validateAdditionalHashMap(
+  owner: Record<string, unknown>,
+  ids: unknown[],
+  label: string,
+): Record<string, unknown> {
+  if (!Object.prototype.hasOwnProperty.call(owner, 'additionalRefAssetHashes')) return {};
+  const value = owner.additionalRefAssetHashes;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error(`Export blocked: ${label} has an invalid additional reference hash map.`);
+  }
+  const hashes = value as Record<string, unknown>;
+  const allowed = new Set(ids.filter((id): id is string => typeof id === 'string'));
+  for (const key of Object.keys(hashes)) {
+    if (!allowed.has(key)) {
+      throw new Error(`Export blocked: ${label} has an unexpected additional reference hash.`);
+    }
+  }
+  return hashes;
+}
+
 /** Validate every identity reference included in a project export. */
 export function validateCharacterExportReferences(
   characters: unknown,
@@ -24,11 +44,9 @@ export function validateCharacterExportReferences(
     if (extraIds !== undefined && !Array.isArray(extraIds)) {
       throw new Error(`Export blocked: ${name} has an invalid additional reference list.`);
     }
+    const hashes = validateAdditionalHashMap(character, (extraIds ?? []) as unknown[], name);
     for (const assetId of (extraIds ?? []) as unknown[]) {
-      const hashes = character.additionalRefAssetHashes;
-      const hash = hashes && typeof hashes === 'object' && !Array.isArray(hashes)
-        ? (hashes as Record<string, unknown>)[String(assetId)]
-        : undefined;
+      const hash = typeof assetId === 'string' ? hashes[assetId] : undefined;
       verifyReference(assetId, hash, `${name} additional portrait`);
     }
   }
@@ -64,11 +82,9 @@ export function validateCharacterExportReferences(
         if (!Array.isArray(binding.additionalRefAssetIds)) {
           throw new Error(`Export blocked: ${label} has an invalid additional reference list.`);
         }
+        const hashes = validateAdditionalHashMap(binding, binding.additionalRefAssetIds, label);
         for (const assetId of binding.additionalRefAssetIds) {
-          const hashes = binding.additionalRefAssetHashes;
-          const hash = hashes && typeof hashes === 'object' && !Array.isArray(hashes)
-            ? (hashes as Record<string, unknown>)[String(assetId)]
-            : undefined;
+          const hash = typeof assetId === 'string' ? hashes[assetId] : undefined;
           verifyReference(assetId, hash, `${label} additional portrait`);
         }
       }

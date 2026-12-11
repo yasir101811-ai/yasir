@@ -76,7 +76,8 @@ const recoveredInactivePrefix = recoverStoryAnalysisExecution(restoredPartial, f
 assert.equal(recoveredInactivePrefix.status, 'abandoned');
 assert.equal(recoveredInactivePrefix.attempts[0].state, 'succeeded');
 assert.ok(recoveredInactivePrefix.attempts.slice(1).every((item) => item.state === 'released'));
-\nconst failed = settleStoryChunk(
+
+const failed = settleStoryChunk(
   commitNextStoryChunk(running, 1),
   1,
   { state: 'failed', error: 'provider unavailable' },

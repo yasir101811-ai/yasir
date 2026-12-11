@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { resolveDataDirectory } from './storagePaths.ts';
 import { readJsonFile, writeJsonFileAtomic } from './atomicJsonFile.ts';
 import { getProviderMatrix } from './providers/providerRegistry.ts';
 import { commitQuota, getQuotaSnapshot, reconcileQuotaReservations, releaseQuota, reserveQuota, reserveQuotaBatch, type UserUsageLedger } from './quotaLedger.ts';
@@ -121,7 +122,7 @@ export function getFullCapabilitiesPayload(uid: string) {
   };
 }
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+const DATA_DIR = resolveDataDirectory(process.env.DASTAAN_DATA_DIR);
 const USAGE_FILE = path.join(DATA_DIR, 'usage.json');
 
 interface UsageRecord {

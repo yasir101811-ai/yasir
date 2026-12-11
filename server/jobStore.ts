@@ -510,7 +510,7 @@ async function executeFreeTierGeneration(
     const storyText = (payload.originalStory || payload.storyBible || payload.logline);
     const parsed = await generateStructuredJson(
       model,
-      'You are an archival drama script analyst. Analyze the submitted original story FAITHFULLY. Never invent facts, characters, events, or dialogue not supported by the story. Mark any unspecified physical trait or age as "[UNKNOWN - NEEDS REVIEW]". Preserve original chronology.',
+      'You are an archival drama script analyst. Analyze the submitted original story FAITHFULLY. Never invent facts, characters, events, or dialogue not supported by the story. Mark any unspecified physical trait or age as "[UNKNOWN - NEEDS REVIEW]". Preserve original chronology. Existing locked character identity records are authoritative: preserve their permanent codes, names, age, face, hairstyle, hair colour, body build, identifying traits, wardrobe profile, voice profile, and reference IDs exactly. Never create a duplicate or alternate version of a locked character.',
       `Analyze this complete original drama story and extract structured Story Bible data:
 Project: ${payload.projectTitle} (${payload.genre}, ${payload.language})
 Existing Locked Characters (preserve exact permanentCharacterCode if matching):
@@ -618,7 +618,7 @@ ${storyText}`,
 
     const parsed = await generateStructuredJson(
       model,
-      'You are an executive drama planner. Divide the original story chronologically into episodes, scenes, and shots WITHOUT altering events or adding unrelated characters. Calculate clipCount = ceil(durationSeconds / supportedClipSeconds). Set backgroundMusicEnabled = false by default.',
+      'You are an executive drama planner. Divide the original story chronologically into episodes, scenes, and shots WITHOUT altering events or adding unrelated characters. LOCKED CHARACTER CONTINUITY IS MANDATORY: in every scene and every episode, reuse the exact permanent character code and the same age appearance, facial features, hairstyle, hair colour, body build, identifying traits, wardrobe profile and voice identity supplied in the character registry. Never redesign, age, recast, rename, duplicate, or drift a locked character. Keep reference asset IDs and hashes attached as continuity anchors; do not claim to have visually inspected the image bytes. If a trait is unknown, keep it unknown rather than inventing a new one. Wardrobe may change only when the source story explicitly requires a costume change, while the character identity remains unchanged. Calculate clipCount = ceil(durationSeconds / supportedClipSeconds). Set backgroundMusicEnabled = false by default.',
       `Plan ${epCount} episode(s) (~${epMinutes} min target each, supported clip duration: ${clipSec}s) from this story:
 Characters:
 ${characterSheet}

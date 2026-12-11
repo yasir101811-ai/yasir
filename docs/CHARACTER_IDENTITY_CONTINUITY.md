@@ -21,6 +21,12 @@ Prompts explicitly instruct the model to:
 - avoid redesigning, renaming, duplicating, ageing or inventing alternate versions;
 - treat missing physical traits as unknown rather than inventing them.
 
+## Name-to-photo scene binding
+
+Every generated episode-plan and scene-breakdown record receives a `characterReferenceBindings` list. Bindings are resolved only by the permanent character code and carry the registered display name, primary reference asset ID and SHA-256, extra angle asset IDs, and lock state. Scene names alone are never used to guess which person's photo belongs to the scene. Missing or unknown registry entries produce continuity warnings rather than silently borrowing another character's photo.
+
+This makes the exact registered photo references available on each scene record and exportable with its production metadata. It does not yet make a video/image model consume those files: actual frame-level face matching remains blocked until a connected image/video provider supports reference-image conditioning and passes end-to-end tests.
+
 ## Reference asset integrity
 
 The primary reference preview is checked against the SHA-256 checksum stored on the locked character record before the browser displays it. If the downloaded bytes do not match, the preview is withheld and an integrity warning is shown. Additional angle assets are still identified by their asset IDs; per-angle checksums are not yet stored on the character record.

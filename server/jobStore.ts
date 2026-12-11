@@ -7,6 +7,7 @@ import {
   consumeUserQuota,
   type FreeTierModel,
 } from './freeTierPolicy.ts';
+import { getAutomaticStoryLimitError } from './storyLimits.ts';
 
 export type JobType =
   | 'full_story_analysis'
@@ -85,21 +86,13 @@ export interface PersistedJob {
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const JOBS_FILE = path.join(DATA_DIR, 'jobs.json');
 
-const MAX_AUTOMATED_STORY_CHARS = 100000;
-
 function assertStoryFitsAutomaticAnalysis(
   jobType: JobType,
   payload: PersistedJob['payload']
 ): void {
-  if (jobType !== 'full_story_analysis' && jobType !== 'episode_plan') return;
-  const storyText = payload.originalStory || payload.storyBible || payload.logline || '';
-  if (storyText.length > MAX_AUTOMATED_STORY_CHARS) {
-    throw new Error(
-      `Automatic story analysis currently supports at most ${MAX_AUTOMATED_STORY_CHARS.toLocaleString()} characters. This request was not queued. The app will not silently analyze only part of your story; complete long-story chunk processing is not implemented yet. Use the manual workflow until this limit is removed.`
-    );
-  }
+  const error = getAutomaticStoryLimitError(jobType, payload);
+  if (error) throw new Error(error);
 }
-
 function ensureDir(): void {
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });

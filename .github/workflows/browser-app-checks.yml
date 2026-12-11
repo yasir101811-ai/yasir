@@ -79,5 +79,7 @@ jobs:
         run: npm run test:character-reference-bindings
       - name: Test character identity integrity before export
         run: npm run test:character-export-integrity
+      - name: Test media ownership and integrity before ZIP export
+        run: npm run test:export-asset-integrity
       - name: Build browser application
         run: npm run build

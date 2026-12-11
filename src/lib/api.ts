@@ -216,6 +216,10 @@ export async function downloadAssetBlob(
   asAttachment = true,
   expectedSha256?: string,
 ): Promise<{ blob: Blob; sha256: string | null }> {
+  const expected = expectedSha256?.trim().toLowerCase();
+  if (expectedSha256 !== undefined && (!expected || !/^[a-f0-9]{64}$/.test(expected))) {
+    throw new Error('Saved asset SHA-256 identity is invalid.');
+  }
   const user = auth.currentUser;
   if (!user) throw new Error('Authentication required');
   const token = await user.getIdToken();
@@ -229,11 +233,8 @@ export async function downloadAssetBlob(
   }
   const blob = await res.blob();
   const sha256 = res.headers.get('X-Asset-SHA256');
-  if (expectedSha256 !== undefined) {
-    const expected = expectedSha256.trim().toLowerCase();
-    if (!/^[a-f0-9]{64}$/.test(expected) || !sha256 || sha256.toLowerCase() !== expected) {
-      throw new Error('Downloaded file does not match the saved asset SHA-256 identity.');
-    }
+  if (expected && (!sha256 || sha256.toLowerCase() !== expected)) {
+    throw new Error('Downloaded file does not match the saved asset SHA-256 identity.');
   }
   return { blob, sha256 };
 }

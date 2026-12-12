@@ -154,7 +154,9 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
       setExtractWarnings(res.warnings || []);
       setExtractedPreviewReady(true);
       setStoryStatusMsg(
-        `Extracted ${res.wordCount.toLocaleString()} words (${res.sourceType.toUpperCase()}). Review the extracted text below and click "Save Original Story" before analyzing.`
+        isUrdu
+          ? `${res.wordCount.toLocaleString()} الفاظ نکال لیے گئے (${res.sourceType.toUpperCase()})۔ نیچے متن کا جائزہ لیں اور تجزیے سے پہلے "اصل کہانی محفوظ کریں" پر کلک کریں۔`
+          : `Extracted ${res.wordCount.toLocaleString()} words (${res.sourceType.toUpperCase()}). Review the extracted text below and click "Save Original Story" before analyzing.`
       );
     } catch (err) {
       setExtractError(err instanceof Error ? err.message : 'Story extraction failed.');
@@ -181,10 +183,12 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
       setExtractedPreviewReady(false);
       await onRefresh();
       setStoryStatusMsg(
-        'Original story saved safely to Firestore. It is preserved verbatim and never altered by AI.'
+        isUrdu
+          ? 'اصل کہانی Firestore میں محفوظ ہو گئی ہے۔ متن جوں کا توں رکھا گیا ہے اور AI اسے تبدیل نہیں کرتا۔'
+          : 'Original story saved safely to Firestore. It is preserved verbatim and never altered by AI.'
       );
     } catch (err) {
-      setStoryStatusMsg(err instanceof Error ? err.message : 'Save failed.');
+      setStoryStatusMsg(err instanceof Error ? err.message : (isUrdu ? 'محفوظ نہیں ہو سکی۔' : 'Save failed.'));
     } finally {
       setSavingStory(false);
     }
@@ -276,7 +280,9 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
                     {isUrdu ? 'کہانی کی فائل اپ لوڈ کریں (.txt، .docx، قابلِ مطالعہ .pdf)' : 'Upload Story Document (.txt, .docx, readable .pdf)'}
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-400">
-                    The original file is stored intact as a project source asset, and extracted text opens below for your review before any analysis runs. Scanned/image-only PDFs are detected honestly without fake OCR.
+                    {isUrdu
+                      ? 'اصل فائل پروجیکٹ میں محفوظ ہوگی اور نکالا گیا متن تجزیے سے پہلے آپ کے جائزے کے لیے نیچے دکھایا جائے گا۔ اسکین شدہ یا صرف تصاویر پر مشتمل PDF کے لیے OCR کا جھوٹا دعویٰ نہیں کیا جاتا۔'
+                      : 'The original file is stored intact as a project source asset, and extracted text opens below for your review before any analysis runs. Scanned/image-only PDFs are detected honestly without fake OCR.'}
                   </p>
                 </div>
                 <label className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300 sm:max-w-xs">

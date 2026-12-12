@@ -13,6 +13,21 @@ function resolveAssetPath(baseDir: string, ...segments: string[]): string {
   return resolved;
 }
 
+function assertRealDirectoryIfPresent(directoryPath: string): boolean {
+  try {
+    const stat = fs.lstatSync(directoryPath);
+    if (!stat.isDirectory() || stat.isSymbolicLink()) {
+      throw new Error('Asset storage directory must be a real directory, not a symlink or special file.');
+    }
+    return true;
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && (error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return false;
+    }
+    throw error;
+  }
+}
+
 export function deleteOwnedAssetFiles(input: {
   baseDir: string;
   ownerId: string;
@@ -26,7 +41,12 @@ export function deleteOwnedAssetFiles(input: {
     throw new Error('Invalid asset ownership or identifier.');
   }
 
-  const projectDir = resolveAssetPath(baseDir, ownerId, projectId);
+  const normalizedBase = path.resolve(baseDir);
+  if (!assertRealDirectoryIfPresent(normalizedBase)) return 'absent';
+  const ownerDir = resolveAssetPath(normalizedBase, ownerId);
+  if (!assertRealDirectoryIfPresent(ownerDir)) return 'absent';
+  const projectDir = resolveAssetPath(ownerDir, projectId);
+  if (!assertRealDirectoryIfPresent(projectDir)) return 'absent';
   const filePath = resolveAssetPath(projectDir, `${assetId}.bin`);
   const metaPath = resolveAssetPath(projectDir, `${assetId}.meta.json`);
   const hasFile = fs.existsSync(filePath);

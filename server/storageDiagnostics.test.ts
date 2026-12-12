@@ -17,7 +17,19 @@ try {
   const failed = probeStorageDirectory(blocked);
   assert.equal(failed.ok, false, 'a regular file cannot be used as a data directory');
   assert.deepEqual(fs.readdirSync(dir).sort(), ['not-a-directory']);
-  console.log('Storage diagnostics tests passed (exclusive write, fsync, rename, read-back, cleanup, failure reporting).');
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'dastaan-storage-outside-'));
+  const linked = path.join(dir, 'linked');
+  try {
+    fs.symlinkSync(outside, linked, 'dir');
+    const symlinkFailure = probeStorageDirectory(path.join(linked, 'probe'));
+    assert.equal(symlinkFailure.ok, false, 'symlinked path components must be rejected');
+    assert.match(symlinkFailure.detail, /real directories/);
+    assert.deepEqual(fs.readdirSync(outside), [], 'probe must not write outside the configured storage directory');
+  } finally {
+    fs.rmSync(outside, { recursive: true, force: true });
+  }
+
+  console.log('Storage diagnostics tests passed (exclusive write, fsync, rename, read-back, cleanup, failure reporting, symlink rejection).');
 } finally {
   fs.rmSync(dir, { recursive: true, force: true });
 }

@@ -1,3 +1,15 @@
+## Latest verification — 2026-12-12 (CI #1422: async job-route error handling)
+
+- Tested commit: `aec2fbc4b11001c46ec571743611589b1a90ad47` on `audit/production-readiness-2026-12-11`.
+- GitHub Actions run [49007878251](https://github.com/yasir101811-ai/yasir/actions/runs/49007878251) completed with conclusion **success**: all **59 substantive workflow steps passed, 0 failed**.
+- The run includes type-checking; mocked Gemini TTS adapter and speech-job contract tests; quota/WAV execution and owner-scoped speech persistence tests; story chunking, ordered worker and recovery; quota ledger and retry policy; Firestore Emulator security rules; character identity/reference continuity; ZIP/media integrity; owner-scoped job and asset HTTP authorization; browser build; Docker image build; and a running-container `/api/health` smoke test.
+- The tested changes include Express async error forwarding for job routes and an HTTP regression test for a rejected job-list read.
+- This is repository CI verification only. It does not verify live Urdu TTS, actual image/video generation, lip-sync, authenticated Chrome acceptance, or durable storage across host replacement/redeploy.
+- PR #1 remains open and Draft; `main` remains untouched. No merge, deployment, billing activation, or paid service use occurred.
+- Release state remains **NOT READY FOR PRODUCTION**.
+
+---
+
 ## Latest verification — 2026-12-12 (CI #1419: complete Docker runtime check)
 
 - Tested commit: `e036b98b0183a85a11af93c69e33b2099339fc50` on `audit/production-readiness-2026-12-11`.

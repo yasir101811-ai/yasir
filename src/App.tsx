@@ -312,6 +312,8 @@ export default function App() {
       await loadProjects();
       setSelectedProjectId(created.id);
       setActiveSection('story-submit');
+    } catch (err) {
+      setGlobalNotice(err instanceof Error ? err.message : 'Project creation failed. Please try again.');
     } finally {
       setCreatingProj(false);
     }

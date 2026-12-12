@@ -626,8 +626,9 @@ export const CharacterBibleTab: React.FC<Props> = ({
     return (
       <div className="space-y-6">
         <PaidFeatureNotice
-          featureName="AI Character Portrait & Multi-Angle Reference Sheet Generation"
-          freeAlternative="Upload authorized primary face/full-body images and up to 6 additional angle references directly below with SHA-256 checksum locking."
+          lang={lang}
+          featureName={isUrdu ? 'AI کردار پورٹریٹ اور متعدد زاویوں کی حوالہ شیٹ' : 'AI Character Portrait & Multi-Angle Reference Sheet Generation'}
+          freeAlternative={isUrdu ? 'مجاز بنیادی چہرے اور مکمل جسم کی تصاویر اپ لوڈ کریں، اور SHA-256 چیکسم لاک کے ساتھ زیادہ سے زیادہ 6 اضافی زاویوں کے حوالے شامل کریں۔' : 'Upload authorized primary face/full-body images and up to 6 additional angle references directly below with SHA-256 checksum locking.'}
         />
 
         <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5">
@@ -695,8 +696,9 @@ export const CharacterBibleTab: React.FC<Props> = ({
     return (
       <div className="space-y-6">
         <PaidFeatureNotice
-          featureName="AI Voice Cloning & Automatic Voice Synthesis"
-          freeAlternative="Assign persistent Voice IDs, tone/pitch/accent cues, and delivery styles (calm/emotional/angry/sad/happy/dramatic) for Urdu actors or local TTS."
+          lang={lang}
+          featureName={isUrdu ? 'AI آواز کی نقل اور خودکار آواز سازی' : 'AI Voice Cloning & Automatic Voice Synthesis'}
+          freeAlternative={isUrdu ? 'اردو اداکاروں یا مقامی TTS کے لیے مستقل وائس آئی ڈیز، لہجہ، آواز کی بلندی اور ادائیگی کے انداز مقرر کریں۔' : 'Assign persistent Voice IDs, tone/pitch/accent cues, and delivery styles for Urdu actors or local TTS.'}
         />
 
         <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5">

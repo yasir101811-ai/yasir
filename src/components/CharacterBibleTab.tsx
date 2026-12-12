@@ -23,7 +23,7 @@ import type {
 import { fetchAssetBlobUrl, uploadManualAsset } from '../lib/api';
 import {
   createCharacterProfile,
-  delete{isUrdu ? 'اَن لاک' : 'Unlocked'}Character,
+  deleteUnlockedCharacter,
   registerProjectAsset,
   updateCharacterProfile,
   updateDramaProject,
@@ -1122,7 +1122,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
                         <span className="font-medium text-slate-800 dark:text-slate-200">Face / Hair / Traits: </span>
                         {[c.facialFeatures, c.hairstyle, c.hairColour, c.bodyBuild, c.identifyingTraits, c.appearanceNotes]
                           .filter(Boolean)
-                          .join(' · ') || '{isUrdu ? 'درج نہیں' : 'Not recorded'}'}
+                          .join(' · ') || (isUrdu ? 'درج نہیں' : 'Not recorded')}
                       </div>
                       <div>
                         <span className="font-medium text-slate-800 dark:text-slate-200">Costume & Relationships: </span>

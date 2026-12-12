@@ -28,7 +28,7 @@ import {
 import { extractStoryFromBuffer } from './server/storyExtractor.ts';
 import { assertUploadMimeMatches, assertUploadSize, decodeStrictBase64, sanitizeUploadFileName } from './server/uploadValidation.ts';
 import { writeNewFileAtomic } from './server/atomicAssetFile.ts';
-import { readRegularAssetFile } from './server/assetFilesystem.ts';
+import { ensureRealDirectoryTree, readRegularAssetFile } from './server/assetFilesystem.ts';
 import { deleteOwnedAssetFiles } from './server/assetDeletion.ts';
 import { getAssetDeletionHttpStatus } from './server/assetDeletionHttp.ts';
 import { getProviderMatrix, probeGeminiTextAccess } from './server/providers/providerRegistry.ts';
@@ -186,7 +186,7 @@ async function startServer() {
       if (preserveFile !== false && isValidSafeId(projectId)) {
         assetId = `story_${crypto.randomBytes(6).toString('hex')}`;
         const projectDir = resolveConfinedPath(ASSETS_BASE_DIR, req.uid!, projectId);
-        fs.mkdirSync(projectDir, { recursive: true });
+        ensureRealDirectoryTree(ASSETS_BASE_DIR, req.uid!, projectId);
         const assetPath = resolveConfinedPath(projectDir, `${assetId}.bin`);
         const metaPath = resolveConfinedPath(projectDir, `${assetId}.meta.json`);
         writeNewFileAtomic(assetPath, buffer);
@@ -435,7 +435,7 @@ async function startServer() {
       const safeFileName = sanitizeUploadFileName(fileName);
       const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
       const projectDir = resolveConfinedPath(ASSETS_BASE_DIR, req.uid!, projectId);
-      fs.mkdirSync(projectDir, { recursive: true });
+      ensureRealDirectoryTree(ASSETS_BASE_DIR, req.uid!, projectId);
       const filePath = resolveConfinedPath(projectDir, `${assetId}.bin`);
       const metaPath = resolveConfinedPath(projectDir, `${assetId}.meta.json`);
 

@@ -216,7 +216,9 @@ export default function App() {
 
   useEffect(() => {
     if (authReady && user) {
-      void loadProjects();
+      void loadProjects().catch((err) => {
+        setGlobalNotice(err instanceof Error ? err.message : 'Unable to load projects. Please try again.');
+      });
     } else if (authReady && !user) {
       setProjects([]);
       setSelectedProjectId(null);
@@ -268,7 +270,9 @@ export default function App() {
 
   useEffect(() => {
     if (activeProject && user) {
-      void refreshProjectData();
+      void refreshProjectData().catch((err) => {
+        setGlobalNotice(err instanceof Error ? err.message : 'Unable to refresh project data. Please try again.');
+      });
       void refreshJobs();
     }
   }, [activeProject?.id, user, refreshProjectData, refreshJobs]);

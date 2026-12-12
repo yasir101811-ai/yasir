@@ -46,7 +46,7 @@ export function decodeVerifiedWav(base64: unknown): Buffer {
   if (typeof base64 !== 'string' || !base64 || base64.length % 4 !== 0
     || base64.length > Math.ceil(MAX_TTS_AUDIO_BYTES / 3) * 4
     || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(base64)) {
-    throw new Error('TTS provider returned invalid or oversized base64 audio.');
+    throw new Error('TTS provider returned invalid base64 or oversized audio.');
   }
   const bytes = Buffer.from(base64, 'base64');
   if (bytes.length < 44 || bytes.length > MAX_TTS_AUDIO_BYTES

@@ -193,6 +193,26 @@ async function run() {
     }));
 
     await assertSucceeds(getDoc(doc(owner, 'projects/project_1')));
+
+    // Project-level counters must remain within the same limits enforced by
+    // the application transaction, even when a client writes directly.
+    await assertSucceeds(updateDoc(doc(owner, 'projects/project_1'), {
+      characterCount: 500,
+      updatedAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(doc(owner, 'projects/project_1'), {
+      characterCount: 501,
+      updatedAt: serverTimestamp(),
+    }));
+    await assertSucceeds(updateDoc(doc(owner, 'projects/project_1'), {
+      characterCount: 0,
+      updatedAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(doc(owner, 'projects/project_1'), {
+      episodeCount: 501,
+      updatedAt: serverTimestamp(),
+    }));
+
     await assertFails(getDoc(doc(otherVerifiedUser, 'projects/project_1')));
     await assertFails(getDoc(doc(unverifiedUser, 'projects/project_1')));
     await assertFails(getDoc(doc(anonymous, 'projects/project_1')));
@@ -318,7 +338,7 @@ async function run() {
       archived: true,
     }));
 
-    console.log('Firestore rules emulator tests passed (29 allow/deny assertions, including locked character identity invariants).');
+    console.log('Firestore rules emulator tests passed (33 allow/deny assertions, including project counter limits and locked character identity invariants).');
   } finally {
     await testEnv.cleanup();
   }

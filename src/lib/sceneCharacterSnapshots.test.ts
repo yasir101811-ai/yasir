@@ -21,12 +21,12 @@ const roster = [
     additionalRefAssetHashes: {},
     continuityLocked: false,
   },
-] as CharacterProfile[];
+] as unknown as CharacterProfile[];
 
 const legacyScene = {
   sceneNumber: 1,
   characterCodes: ['CHAR-001', 'CHAR-002'],
-} as SceneShot;
+} as unknown as SceneShot;
 const firstPass = attachMissingSceneCharacterReferences([legacyScene], roster);
 assert.equal(firstPass[0].characterReferenceBindings?.length, 2);
 assert.equal(firstPass[0].characterReferenceBindings?.[0].referenceAssetId, 'ref_yasir_new');

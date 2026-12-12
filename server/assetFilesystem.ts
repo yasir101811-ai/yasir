@@ -42,9 +42,9 @@ export function ensureRealDirectoryTree(baseDir: string, ...segments: string[]):
   assertDirectory(current);
   for (const segment of segments) {
     if (!segment || segment === '.' || segment === '..' ||
-        segment.includes('/') || segment.includes('\\\\') ||
         segment.includes('/') || segment.includes('\\') ||
         /[\u0000-\u001f\u007f]/.test(segment)) {
+      throw new Error('Invalid asset storage directory segment.');
     }
     current = path.join(current, segment);
     try {

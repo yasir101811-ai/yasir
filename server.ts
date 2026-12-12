@@ -30,6 +30,7 @@ import { assertUploadMimeMatches, assertUploadSize, decodeStrictBase64, sanitize
 import { writeNewFileAtomic } from './server/atomicAssetFile.ts';
 import { readRegularAssetFile } from './server/assetFilesystem.ts';
 import { deleteOwnedAssetFiles } from './server/assetDeletion.ts';
+import { getAssetDeletionHttpStatus } from './server/assetDeletionHttp.ts';
 import { getProviderMatrix, probeGeminiTextAccess } from './server/providers/providerRegistry.ts';
 import { resolveAppPort } from './server/listenPort.ts';
 import { resolveDataDirectory } from './server/storagePaths.ts';
@@ -481,9 +482,7 @@ async function startServer() {
       res.status(204).end();
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Asset deletion failed.';
-      const status = /ownership metadata/i.test(message) ? 403
-        : /metadata is missing/i.test(message) ? 409 : 400;
-      res.status(status).json({ error: message });
+      res.status(getAssetDeletionHttpStatus(err)).json({ error: message });
     }
   });
 

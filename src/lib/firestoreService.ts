@@ -958,3 +958,251 @@ export async function applyFullAnalysisResults(
 
   return { addedCharacters: pending.length };
 }
+export async function applyEpisodePlanResults(
+  projectId: string,
+  existingEpisodes: Episode[],
+  plans: NonNullable<GenerationJob['result']>['episodePlans'],
+  model: GenerationJob['model']
+): Promise<number> {
+  if (!plans || plans.length === 0) return 0;
+  let createdOrUpdated = 0;
+  let count = existingEpisodes.length;
+  const characterRoster = await listProjectCharacters(projectId);
+
+  for (const plan of plans) {
+    const match = existingEpisodes.find((e) => e.episodeNumber === plan.episodeNumber);
+    if (match) {
+      await updateEpisode(projectId, match.id, {
+        title: plan.title,
+        synopsis: plan.synopsis,
+        targetDurationMinutes: plan.targetDurationMinutes,
+        storyDivisionSummary: plan.storyDivisionSummary,
+        urduScript: plan.urduScript,
+        voiceDirectionNotes: plan.voiceDirectionNotes,
+        scenes: plan.scenes,
+        aiModelUsed: model,
+        status: 'scripted',
+      }, characterRoster);
+    } else {
+      count += 1;
+      const created = await createEpisode(
+        projectId,
+        {
+          episodeNumber: plan.episodeNumber,
+          title: plan.title,
+          synopsis: plan.synopsis,
+          targetDurationMinutes: plan.targetDurationMinutes,
+          storyDivisionSummary: plan.storyDivisionSummary,
+        },
+        count
+      );
+      await updateEpisode(projectId, created.id, {
+        urduScript: plan.urduScript,
+        voiceDirectionNotes: plan.voiceDirectionNotes,
+        scenes: plan.scenes,
+        aiModelUsed: model,
+        status: 'scripted',
+      }, characterRoster);
+    }
+    createdOrUpdated += 1;
+  }
+  return createdOrUpdated;
+}
+
+export async function listProjectAssets(projectId: string): Promise<ProjectAsset[]> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return [];
+  const path = `projects/${projectId}/assets`;
+  try {
+    const q = query(collection(db, path), where('ownerId', '==', uid), limit(200));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as ProjectAsset);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+export async function registerProjectAsset(
+  projectId: string,
+  asset: Omit<ProjectAsset, 'ownerId' | 'projectId' | 'createdAt'>
+): Promise<ProjectAsset> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Authentication required.');
+  const path = `projects/${projectId}/assets/${asset.id}`;
+  const docData: ProjectAsset = {
+    ...asset,
+    projectId,
+    ownerId: uid,
+    fileName: asset.fileName.slice(0, 255),
+    mimeType: asset.mimeType.slice(0, 120),
+  };
+  const assetRef = doc(db, `projects/${projectId}/assets`, asset.id);
+  const payload = {
+    ...docData,
+    createdAt: serverTimestamp(),
+  };
+  try {
+    // A transaction makes create-or-verify atomic. Two uploads that race for
+    // the same asset ID cannot overwrite one another's metadata.
+    return await runTransaction(db, async (transaction) => {
+      const existing = await transaction.get(assetRef);
+      if (existing.exists()) {
+        if (isEquivalentRegisteredAsset(existing.data(), docData)) {
+          return existing.data() as ProjectAsset;
+        }
+        throw new Error(
+          'An asset with this ID is already registered with different metadata. The uploaded file was kept unchanged.'
+        );
+      }
+      transaction.set(assetRef, payload);
+      return docData;
+    });
+  } catch (firstError) {
+    // If the transaction committed but its acknowledgement was lost, a
+    // second transaction reads the committed record and returns it. If the
+    // first transaction did not commit, this safely retries the same create.
+    try {
+      return await runTransaction(db, async (transaction) => {
+        const existing = await transaction.get(assetRef);
+        if (existing.exists()) {
+          if (isEquivalentRegisteredAsset(existing.data(), docData)) {
+            return existing.data() as ProjectAsset;
+          }
+          throw new Error(
+            'An asset with this ID is already registered with different metadata. The uploaded file was kept unchanged.'
+          );
+        }
+        transaction.set(assetRef, payload);
+        return docData;
+      });
+    } catch (recoveryError) {
+      if (
+        recoveryError instanceof Error &&
+        recoveryError.message.startsWith('An asset with this ID')
+      ) {
+        throw recoveryError;
+      }
+      const recoveryMessage = recoveryError instanceof Error
+        ? recoveryError.message
+        : String(recoveryError);
+      const firstMessage = firstError instanceof Error ? firstError.message : String(firstError);
+      throw new Error(
+        `Asset registration could not be confirmed. The uploaded file was kept to prevent data loss. Check the project assets before retrying. Original error: ${firstMessage}. Verification error: ${recoveryMessage}`
+      );
+    }
+  }
+}
+
+export async function toggleAssetArchived(
+  projectId: string,
+  assetId: string,
+  archived: boolean
+): Promise<void> {
+  const path = `projects/${projectId}/assets/${assetId}`;
+  try {
+    await updateDoc(doc(db, `projects/${projectId}/assets`, assetId), {
+      archived,
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteArchivedAsset(projectId: string, assetId: string): Promise<void> {
+  const path = `projects/${projectId}/assets/${assetId}`;
+  try {
+    await deleteDoc(doc(db, `projects/${projectId}/assets`, assetId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+export async function listProjectExports(projectId: string): Promise<ExportRecord[]> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return [];
+  const path = `projects/${projectId}/exports`;
+  try {
+    const q = query(
+      collection(db, path),
+      where('ownerId', '==', uid),
+      orderBy('createdAt', 'desc'),
+      limit(50)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as ExportRecord);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+export async function recordExportHistory(
+  projectId: string,
+  input: Omit<ExportRecord, 'id' | 'projectId' | 'ownerId' | 'createdAt'>
+): Promise<ExportRecord> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Authentication required.');
+  const id = makeSafeId('exp');
+  const path = `projects/${projectId}/exports/${id}`;
+  const docData: ExportRecord = {
+    id,
+    projectId,
+    ownerId: uid,
+    bundleName: input.bundleName.slice(0, 255),
+    fileCount: input.fileCount,
+    totalBytes: input.totalBytes,
+    zipSha256: input.zipSha256,
+    integrityVerified: input.integrityVerified,
+    includedSections: input.includedSections.slice(0, 10),
+  };
+  try {
+    await setDoc(doc(db, `projects/${projectId}/exports`, id), {
+      ...docData,
+      createdAt: serverTimestamp(),
+    });
+    return docData;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function syncJobToFirestore(job: GenerationJob): Promise<void> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return;
+  const path = `jobs/${job.id}`;
+  try {
+    const ref = doc(db, 'jobs', job.id);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      await setDoc(ref, {
+        id: job.id,
+        projectId: job.projectId,
+        ownerId: uid,
+        episodeId: job.episodeId || '',
+        jobType: job.jobType,
+        provider: job.provider || 'google-gemini-free',
+        model: job.model,
+        idempotencyKey: job.idempotencyKey,
+        status: job.status,
+        attempts: job.attempts,
+        maxAttempts: job.maxAttempts,
+        estimatedCostUsd: 0,
+        errorMessage: (job.errorMessage || '').slice(0, 1000),
+        resultSummary: (job.resultSummary || '').slice(0, 1000),
+        ...(job.completedAt ? { completedAt: job.completedAt.slice(0, 64) } : {}),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else if (snap.data()?.status !== 'completed') {
+      await updateDoc(ref, {
+        status: job.status,
+        attempts: job.attempts,
+        errorMessage: (job.errorMessage || '').slice(0, 1000),
+        resultSummary: (job.resultSummary || '').slice(0, 1000),
+        ...(job.completedAt ? { completedAt: job.completedAt.slice(0, 64) } : {}),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}

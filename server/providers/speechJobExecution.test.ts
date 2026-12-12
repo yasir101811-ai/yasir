@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import {executeSpeechJob} from './speechJobExecution.ts';
+import {validateSpeechJobRequest} from './speechJobContract.ts';
 import type {GeneratedSpeech} from './ttsProvider.ts';
 const input={projectId:'project_1',episodeId:'episode_1',sceneId:'scene_1',permanentCharacterCode:'CHAR_001',voiceProfileId:'voice_001',voiceProfileRevision:1,language:'ur-PK',text:'السلام علیکم',voice:'Kore'};
 function wav(){const b=Buffer.alloc(46);b.write('RIFF',0,'ascii');b.writeUInt32LE(38,4);b.write('WAVE',8,'ascii');b.write('fmt ',12,'ascii');b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(8000,24);b.writeUInt32LE(8000,28);b.writeUInt16LE(1,32);b.writeUInt16LE(8,34);b.write('data',36,'ascii');b.writeUInt32LE(2,40);b[44]=128;b[45]=129;return b;}
 const audio:GeneratedSpeech={bytes:wav(),mimeType:'audio/wav',model:'gemini-3.8-flash-tts'};
 function savedAsset(assetId='asset_audio_1'){
- return {assetId,metadata:{assetId,projectId:'project_1',ownerId:'user_123',fileName:assetId+'.wav',mimeType:'audio/wav' as const,byteSize:wav().length,sha256:'b'.repeat(64),speakerIdentityKey:'a'.repeat(64),permanentCharacterCode:'CHAR_001',voiceProfileId:'voice_001',voiceProfileRevision:1,episodeId:'episode_1',sceneId:'scene_1',language:'ur-PK',model:'gemini-3.8-flash-tts',createdAt:new Date(0).toISOString()}};
+ const request=validateSpeechJobRequest(input);
+ return {assetId,metadata:{assetId,projectId:request.projectId,ownerId:'user_123',fileName:assetId+'.wav',mimeType:'audio/wav' as const,byteSize:wav().length,sha256:'b'.repeat(64),speakerIdentityKey:request.speakerIdentityKey,permanentCharacterCode:request.permanentCharacterCode,voiceProfileId:request.voiceProfileId,voiceProfileRevision:request.voiceProfileRevision,episodeId:request.episodeId,sceneId:request.sceneId,language:request.language,model:'gemini-3.8-flash-tts',createdAt:new Date(0).toISOString()}};
 }
 {
  const events:string[]=[];const result=await executeSpeechJob(input,'speech:job_123:attempt:1',{

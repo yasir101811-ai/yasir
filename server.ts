@@ -387,7 +387,16 @@ async function startServer() {
       res.status(400).json({ error: 'Invalid projectId filter.' });
       return;
     }
+    if (projectId && !await ensureProjectOwner(req, res, projectId)) return;
     const jobs = await listUserJobs(req.uid!, projectId);
+    // Unfiltered job lists can span multiple projects; verify every distinct
+    // project before exposing any job metadata.
+    if (!projectId) {
+      const projectIds = [...new Set(jobs.map((job) => job.projectId))];
+      for (const id of projectIds) {
+        if (!await ensureProjectOwner(req, res, id)) return;
+      }
+    }
     res.json({ jobs, usage: getUserUsage(req.uid!) });
   });
 
@@ -401,6 +410,7 @@ async function startServer() {
       res.status(404).json({ error: 'Job not found.' });
       return;
     }
+    if (!await ensureProjectOwner(req, res, job.projectId)) return;
     res.json({ job });
   });
 
@@ -410,6 +420,14 @@ async function startServer() {
       return;
     }
     try {
+      // Check the user-scoped job and its current Firestore project owner
+      // before retryUserJob can reserve quota or mutate the persisted job.
+      const existingJob = await getUserJob(req.uid!, req.params.id);
+      if (!existingJob) {
+        res.status(404).json({ error: 'Job not found.' });
+        return;
+      }
+      if (!await ensureProjectOwner(req, res, existingJob.projectId)) return;
       const job = await retryUserJob(req.uid!, req.params.id);
       res.json({ job, usage: getUserUsage(req.uid!) });
     } catch (err) {
@@ -423,6 +441,14 @@ async function startServer() {
       return;
     }
     try {
+      // Verify Firestore ownership before cancelUserJob changes job state or
+      // releases any quota reservations.
+      const existingJob = await getUserJob(req.uid!, req.params.id);
+      if (!existingJob) {
+        res.status(404).json({ error: 'Job not found.' });
+        return;
+      }
+      if (!await ensureProjectOwner(req, res, existingJob.projectId)) return;
       const job = await cancelUserJob(req.uid!, req.params.id);
       res.json({ job });
     } catch (err) {

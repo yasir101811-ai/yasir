@@ -70,7 +70,7 @@ export const SystemViews: React.FC<Props> = ({
       setDiagChecks([...serverRes.checks, ...clientChecks]);
       setDiagCheckedAt(serverRes.checkedAt);
     } catch (err) {
-      setDiagError(err instanceof Error ? err.message : 'Diagnostics failed.');
+      setDiagError(err instanceof Error ? err.message : tx('Diagnostics failed.', 'تشخیص ناکام ہو گئی۔'));
     } finally {
       setRunningDiag(false);
     }
@@ -165,8 +165,8 @@ export const SystemViews: React.FC<Props> = ({
               <div className="font-semibold text-slate-900 dark:text-slate-100">
                 {tx('Google AI Studio Free Firebase Integration', 'Google AI Studio فری فائر بیس انضمام')}
               </div>
-              <div>Project ID: <span className="font-mono">{FIREBASE_DB_META.projectId}</span></div>
-              <div>Database ID: <span className="font-mono">{FIREBASE_DB_META.databaseId}</span></div>
+              <div>{tx('Project ID:', 'پروجیکٹ آئی ڈی:')} <span className="font-mono">{FIREBASE_DB_META.projectId}</span></div>
+              <div>{tx('Database ID:', 'ڈیٹابیس آئی ڈی:')} <span className="font-mono">{FIREBASE_DB_META.databaseId}</span></div>
               <div>{tx('Auth: Google Sign-In · Shared-Quota Firestore · No Blaze plan or Cloud Billing', 'توثیق: Google سائن اِن · مشترکہ کوٹہ Firestore · Blaze پلان یا Cloud Billing نہیں')}</div>
             </div>
             <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-1.5">
@@ -176,7 +176,7 @@ export const SystemViews: React.FC<Props> = ({
               <div>{tx('Policy Allowlist (not proof of access):', 'پالیسی کی اجازت یافتہ فہرست (رسائی کا ثبوت نہیں):')} <span className="font-mono">gemini-4-hydrogen, local-llm</span></div>
               <div>{tx('Actual model access must be verified for this project in Live Diagnostics. A listed model is not a promise of free availability.', 'اس پروجیکٹ میں ماڈل کی حقیقی رسائی لائیو تشخیص سے جانچنا ضروری ہے۔ فہرست میں نام ہونا مفت دستیابی کی ضمانت نہیں۔')}</div>
               <div>{tx('Paid Models: Hard-blocked with “This feature is unavailable in Free Mode.”', 'بامعاوضہ ماڈلز بند ہیں؛ یہ سہولت فری موڈ میں دستیاب نہیں۔')}</div>
-              <div>Quota: {capabilities ? `${capabilities.dailyUsed}/${capabilities.dailyLimit} used/reserved today` : 'Tracked daily'}</div>
+              <div>{tx('Quota:', 'کوٹہ:')} {capabilities ? `${capabilities.dailyUsed}/${capabilities.dailyLimit} ${tx('used/reserved today', 'آج استعمال شدہ/مختص')}` : tx('Tracked daily', 'روزانہ شمار ہوتا ہے')}</div>
             </div>
           </div>
         </section>
@@ -193,8 +193,8 @@ export const SystemViews: React.FC<Props> = ({
                     <div className="font-semibold text-slate-900 dark:text-slate-100">{feat.label}</div>
                     <div className="text-slate-600 dark:text-slate-400 mt-0.5">
                       {feat.availableInFreeMode
-                        ? `Available in Free Mode (${feat.model}) · ${feat.freeAlternative}`
-                        : `${feat.message} Free alternative: ${feat.freeAlternative}`}
+                        ? `${tx('Available in Free Mode', 'فری موڈ میں دستیاب')} (${feat.model}) · ${feat.freeAlternative}`
+                        : `${feat.message} ${tx('Free alternative:', 'مفت متبادل:')} ${feat.freeAlternative}`}
                     </div>
                   </div>
                   <span

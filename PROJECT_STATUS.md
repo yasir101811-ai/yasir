@@ -5,6 +5,14 @@ Release state: **NOT READY FOR PRODUCTION**
 Operating constraint: **Strict Free Mode** — no paid API usage, billing activation, credit card, or Firebase Blaze upgrade.
 Delivery target: **Chrome browser only** on desktop/laptop and mobile. No PWA install flow, APK, or desktop installer.
 
+## Latest verification update — 2026-12-12
+
+- The latest branch CI run `48931787469` completed successfully on commit `b0d9a10a673d56661a3bb2582677c2e18a4c2a52`: **44/44 workflow steps passed**.
+- This run includes the dedicated Firestore Security Rules lint step, TypeScript, all configured story/quota/recovery/identity/ZIP/media security tests, browser production build, Docker image build, and a running-container `/api/health` smoke test.
+- This verifies the tested repository commit and container startup in CI only. It does not publish a live website, verify a user's Firebase account, prove provider free-tier entitlement, or establish durable production storage.
+- PR #1 remains open and Draft; `main` is untouched and no deployment or paid service has been activated.
+- Release state remains **NOT READY FOR PRODUCTION** until the external acceptance and hosting gates below are completed.
+
 ## Current verified checkpoint
 
 - Active branch: `audit/production-readiness-2026-12-11`; verified code head before this documentation refresh: `754136d60926238d84ac681413e1a00a0581e256`.

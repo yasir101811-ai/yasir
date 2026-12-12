@@ -328,6 +328,7 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
               placeholder="یہاں اپنی مکمل اصل ڈرامہ کہانی لکھیں یا پیسٹ کریں (اردو یا انگریزی)... Paste or write your complete drama story here. Dastaan Studio will analyze characters, locations, events, and episodes faithfully without changing your plot."
               className="font-urdu w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-4 py-3 text-sm text-slate-900 dark:text-slate-100 leading-relaxed focus:outline-none focus:ring-2 focus:ring-slate-900 dark:focus:ring-amber-400"
             />
+            <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">مکمل کہانی کا AI تجزیہ 180,000 حروف تک محفوظ حصوں میں چلتا ہے؛ ہر حصہ الگ روزانہ کوٹہ استعمال کرتا ہے۔ اقساط کی منصوبہ بندی کی حد 100,000 مشترکہ حروف ہے۔ AI فراہم کنندہ کی مفت دستیابی آپ کے اکاؤنٹ پر منحصر ہے۔</p>
           </div>
 
           {storyStatusMsg && (

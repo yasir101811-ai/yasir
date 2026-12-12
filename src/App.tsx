@@ -663,7 +663,7 @@ export default function App() {
                   Submit your original Urdu or English story, lock character & voice continuity, and export organized drama packs.
                 </h1>
                 <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl">
-                  Dastaan Studio preserves your story verbatim on Google AI Studio’s shared-quota Cloud Firestore database, breaks stories into episodes and timed shots, enforces character continuity, and delivers direct individual MP4 clip downloads alongside optional flat ZIP packs.
+                  Dastaan Studio organizes your original story into episode plans, character identity records, scripts, scene prompts, and production packs. You can upload and manage your own authorized MP4/audio files. This build does not generate AI video, images, Urdu speech, or lip-sync; those outputs require an integrated provider that is not currently available.
                 </p>
               </div>
 
@@ -692,7 +692,7 @@ export default function App() {
                 <li className="flex items-start gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
                   <span>
-                    <strong>Free Firebase Integration:</strong> Uses shared-quota Cloud Firestore (<span className="font-mono">{FIREBASE_DB_META.databaseId}</span>) and Google Sign-In without Blaze plan or billing.
+                    <strong>Firebase Workspace:</strong> Uses Google Sign-In and the configured Cloud Firestore database (<span className="font-mono">{FIREBASE_DB_META.databaseId}</span>). Access and quota depend on the Firebase project configuration; this app does not enable billing.
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5">
@@ -704,7 +704,7 @@ export default function App() {
                 <li className="flex items-start gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
                   <span>
-                    <strong>Direct Normal MP4 Downloads:</strong> Download clips one-by-one, by scene, by episode, or whole drama in sequential numeric order with optional non-nested ZIP packs.
+                    <strong>User-supplied Media:</strong> Upload, organize, and download authorized MP4/audio files; AI-generated clips are not produced by this build.
                   </span>
                 </li>
               </ul>
@@ -798,7 +798,7 @@ export default function App() {
 
             {health && !health.hasGeminiKey && (
               <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200">
-                Server note: No free-tier <span className="font-mono">GEMINI_API_KEY</span> detected in environment secrets. Manual Story Bible, story upload/extraction, character identity locking, Urdu dialogue scripting, MP4 clip management, and downloads remain 100% functional offline from AI APIs.
+                Server note: No <span className="font-mono">GEMINI_API_KEY</span> detected in environment secrets. Story editing, file extraction, character records, scripts/prompts, and user-supplied media management do not require a paid AI provider. Firebase sign-in and cloud storage still require internet access.
               </div>
             )}
 

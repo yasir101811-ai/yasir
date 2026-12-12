@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import {
-  {tx('Archive', 'محفوظ شدہ فہرست میں رکھیں')},
+  Archive,
   CheckCircle2,
-  {tx('Download', 'ڈاؤن لوڈ')},
+  Download,
   FileText,
   FolderDown,
   RefreshCw,
@@ -16,23 +16,23 @@ import type {
   DramaProject,
   Episode,
   ExportRecord,
-  Generation{tx('Job', 'جاب')},
+  GenerationJob,
   ProjectAsset,
 } from '../types/studio';
 import {
-  cancel{tx('Job', 'جاب')},
+  cancelJob,
   downloadAssetBlob,
-  exportVerifiedZip{tx('Bundle', 'پیک')},
-  retry{tx('Job', 'جاب')},
-  triggerBlob{tx('Download', 'ڈاؤن لوڈ')},
+  exportVerifiedZipBundle,
+  retryJob,
+  triggerBlobDownload,
 } from '../lib/api';
 import {
   applyEpisodePlanResults,
   applyFullAnalysisResults,
-  delete{tx('Archive', 'محفوظ شدہ فہرست میں رکھیں')}dAsset,
+  deleteArchivedAsset,
   recordExportHistory,
-  sync{tx('Job', 'جاب')}ToFirestore,
-  toggleAsset{tx('Archive', 'محفوظ شدہ فہرست میں رکھیں')}d,
+  syncJobToFirestore,
+  toggleAssetArchived,
   updateDramaProject,
   updateEpisode,
 } from '../lib/firestoreService';
@@ -45,9 +45,9 @@ interface Props {
   episodes: Episode[];
   assets: ProjectAsset[];
   exportsHistory: ExportRecord[];
-  jobs: Generation{tx('Job', 'جاب')}[];
+  jobs: GenerationJob[];
   onRefresh: () => Promise<void>;
-  onRefresh{tx('Job', 'جاب')}s: () => Promise<void>;
+  onRefreshJobs: () => Promise<void>;
 }
 
 function sortAssetsChronologically(list: ProjectAsset[]): ProjectAsset[] {
@@ -68,7 +68,7 @@ function sortAssetsChronologically(list: ProjectAsset[]): ProjectAsset[] {
   });
 }
 
-export const {tx('Job', 'جاب')}sAnd{tx('Files', 'فائلیں')}View: React.FC<Props> = ({
+export const JobsAndFilesView: React.FC<Props> = ({
   lang,
   activeSection,
   project,
@@ -78,19 +78,19 @@ export const {tx('Job', 'جاب')}sAnd{tx('Files', 'فائلیں')}View: React.F
   exportsHistory,
   jobs,
   onRefresh,
-  onRefresh{tx('Job', 'جاب')}s,
+  onRefreshJobs,
 }) => {
   const tx = (en: string, ur: string) => (lang === 'ur' ? ur : en);
-  const [applying{tx('Job', 'جاب')}Id, setApplying{tx('Job', 'جاب')}Id] = useState<string | null>(null);
-  const [jobActionMsg, set{tx('Job', 'جاب')}ActionMsg] = useState('');
+  const [applyingJobId, setApplyingJobId] = useState<string | null>(null);
+  const [jobActionMsg, setJobActionMsg] = useState('');
 
   // File manager & downloads state
   const [searchQuery, setSearchQuery] = useState('');
   const [kindFilter, setKindFilter] = useState<string>('all');
   const [selectedAssetIds, setSelectedAssetIds] = useState<Set<string>>(new Set());
   const [selectedEpFilter, setSelectedEpFilter] = useState<string>('all');
-  const [downloadMsg, set{tx('Download', 'ڈاؤن لوڈ')}Msg] = useState('');
-  const [downloadingId, set{tx('Download', 'ڈاؤن لوڈ')}ingId] = useState<string | null>(null);
+  const [downloadMsg, setDownloadMsg] = useState('');
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [exportingZip, setExportingZip] = useState(false);
 
   const orderedAssets = useMemo(() => sortAssetsChronologically(assets), [assets]);
@@ -107,16 +107,16 @@ export const {tx('Job', 'جاب')}sAnd{tx('Files', 'فائلیں')}View: React.F
     });
   }, [orderedAssets, kindFilter, selectedEpFilter, searchQuery]);
 
-  const totalStorageBytes = assets.reduce((sum, a) => sum + (a.byte{tx('Size', 'سائز')} || 0), 0);
+  const totalStorageBytes = assets.reduce((sum, a) => sum + (a.byteSize || 0), 0);
 
-  const handleApply{tx('Job', 'جاب')}Result = async (job: Generation{tx('Job', 'جاب')}) => {
+  const handleApplyJobResult = async (job: GenerationJob) => {
     if (!job.result) return;
-    setApplying{tx('Job', 'جاب')}Id(job.id);
-    set{tx('Job', 'جاب')}ActionMsg('');
+    setApplyingJobId(job.id);
+    setJobActionMsg('');
     try {
       if (job.jobType === 'full_story_analysis') {
         const res = await applyFullAnalysisResults(project, characters, job.result);
-        set{tx('Job', 'جاب')}ActionMsg(
+        setJobActionMsg(
           `Applied complete Story Analysis to project (${res.addedCharacters} new character profiles created).`
         );
       } else if (job.jobType === 'episode_plan' && job.result.episodePlans) {
@@ -126,18 +126,18 @@ export const {tx('Job', 'جاب')}sAnd{tx('Files', 'فائلیں')}View: React.F
           job.result.episodePlans,
           job.model
         );
-        set{tx('Job', 'جاب')}ActionMsg(`Applied ${count} planned episode(s) and scene shot lists to Firestore.`);
+        setJobActionMsg(`Applied ${count} planned episode(s) and scene shot lists to Firestore.`);
       } else if (job.jobType === 'story_outline' && job.result.storyBibleAddition) {
         const merged = [project.storyBible, job.result.storyBibleAddition]
           .filter(Boolean)
           .join('\n\n---\n\n');
         await updateDramaProject(project.id, { storyBible: merged });
-        set{tx('Job', 'جاب')}ActionMsg(`Appended story outline expansion to Story Bible.`);
+        setJobActionMsg(`Appended story outline expansion to Story Bible.`);
       } else if (job.episodeId) {
         const target = episodes.find((e) => e.id === job.episodeId);
         if (target) {
           await updateEpisode(project.id, target.id, {
-            ai{tx('Model', 'ماڈل')}Used: job.model,
+            aiModelUsed: job.model,
             ...(job.result.scenes ? { scenes: job.result.scenes } : {}),
             ...(job.result.urduScript ? { urduScript: job.result.urduScript } : {}),
             ...(job.result.voiceDirectionNotes
@@ -154,73 +154,73 @@ export const {tx('Job', 'جاب')}sAnd{tx('Files', 'فائلیں')}View: React.F
                 }
               : {}),
           });
-          set{tx('Job', 'جاب')}ActionMsg(`Applied ${job.jobType} output to Episode ${target.episodeNumber}.`);
+          setJobActionMsg(`Applied ${job.jobType} output to Episode ${target.episodeNumber}.`);
         }
       }
       await onRefresh();
     } catch (err) {
-      set{tx('Job', 'جاب')}ActionMsg(err instanceof Error ? err.message : 'Could not apply job output.');
+      setJobActionMsg(err instanceof Error ? err.message : 'Could not apply job output.');
     } finally {
-      setApplying{tx('Job', 'جاب')}Id(null);
+      setApplyingJobId(null);
     }
   };
 
-  const handle{tx('Retry', 'دوبارہ کوشش')}{tx('Job', 'جاب')} = async (jobId: string) => {
-    set{tx('Job', 'جاب')}ActionMsg('');
+  const handleRetryJob = async (jobId: string) => {
+    setJobActionMsg('');
     try {
-      const { job } = await retry{tx('Job', 'جاب')}(jobId);
-      await sync{tx('Job', 'جاب')}ToFirestore(job);
-      await onRefresh{tx('Job', 'جاب')}s();
-      set{tx('Job', 'جاب')}ActionMsg(`Re-queued job ${jobId} for durable background execution.`);
+      const { job } = await retryJob(jobId);
+      await syncJobToFirestore(job);
+      await onRefreshJobs();
+      setJobActionMsg(`Re-queued job ${jobId} for durable background execution.`);
     } catch (err) {
-      set{tx('Job', 'جاب')}ActionMsg(err instanceof Error ? err.message : '{tx('Retry', 'دوبارہ کوشش')} failed.');
+      setJobActionMsg(err instanceof Error ? err.message : 'Retry failed.');
     }
   };
 
-  const handle{tx('Cancel', 'منسوخ')}{tx('Job', 'جاب')} = async (jobId: string) => {
-    set{tx('Job', 'جاب')}ActionMsg('');
+  const handleCancelJob = async (jobId: string) => {
+    setJobActionMsg('');
     try {
-      const { job } = await cancel{tx('Job', 'جاب')}(jobId);
-      await sync{tx('Job', 'جاب')}ToFirestore(job);
-      await onRefresh{tx('Job', 'جاب')}s();
-      set{tx('Job', 'جاب')}ActionMsg(`{tx('Cancel', 'منسوخ')}led job ${jobId}.`);
+      const { job } = await cancelJob(jobId);
+      await syncJobToFirestore(job);
+      await onRefreshJobs();
+      setJobActionMsg(`Cancelled job ${jobId}.`);
     } catch (err) {
-      set{tx('Job', 'جاب')}ActionMsg(err instanceof Error ? err.message : '{tx('Cancel', 'منسوخ')} failed.');
+      setJobActionMsg(err instanceof Error ? err.message : 'Cancel failed.');
     }
   };
 
-  const handle{tx('Download', 'ڈاؤن لوڈ')}SingleAsset = async (asset: ProjectAsset) => {
-    set{tx('Download', 'ڈاؤن لوڈ')}ingId(asset.id);
-    set{tx('Download', 'ڈاؤن لوڈ')}Msg('');
+  const handleDownloadSingleAsset = async (asset: ProjectAsset) => {
+    setDownloadingId(asset.id);
+    setDownloadMsg('');
     try {
       const { blob } = await downloadAssetBlob(project.id, asset.id, true, asset.sha256);
-      triggerBlob{tx('Download', 'ڈاؤن لوڈ')}(blob, asset.fileName);
-      set{tx('Download', 'ڈاؤن لوڈ')}Msg(`{tx('Download', 'ڈاؤن لوڈ')}ed ${asset.fileName} (${(asset.byte{tx('Size', 'سائز')} / 1024).toFixed(1)} KB).`);
+      triggerBlobDownload(blob, asset.fileName);
+      setDownloadMsg(`Downloaded ${asset.fileName} (${(asset.byteSize / 1024).toFixed(1)} KB).`);
     } catch (err) {
-      set{tx('Download', 'ڈاؤن لوڈ')}Msg(err instanceof Error ? err.message : `Failed to download ${asset.fileName}.`);
+      setDownloadMsg(err instanceof Error ? err.message : `Failed to download ${asset.fileName}.`);
     } finally {
-      set{tx('Download', 'ڈاؤن لوڈ')}ingId(null);
+      setDownloadingId(null);
     }
   };
 
-  const handleBatchNormal{tx('Download', 'ڈاؤن لوڈ')}s = async (targetAssets: ProjectAsset[], label: string) => {
+  const handleBatchNormalDownloads = async (targetAssets: ProjectAsset[], label: string) => {
     if (targetAssets.length === 0) {
-      set{tx('Download', 'ڈاؤن لوڈ')}Msg(`No uploaded media files found for ${label}.`);
+      setDownloadMsg(`No uploaded media files found for ${label}.`);
       return;
     }
-    set{tx('Download', 'ڈاؤن لوڈ')}Msg(`{tx('Download', 'ڈاؤن لوڈ')}ing ${targetAssets.length} file(s) sequentially (${label})...`);
+    setDownloadMsg(`Downloading ${targetAssets.length} file(s) sequentially (${label})...`);
     let okCount = 0;
     for (const a of targetAssets) {
       try {
         const { blob } = await downloadAssetBlob(project.id, a.id, true, a.sha256);
-        triggerBlob{tx('Download', 'ڈاؤن لوڈ')}(blob, a.fileName);
+        triggerBlobDownload(blob, a.fileName);
         okCount += 1;
         await new Promise((r) => setTimeout(r, 250));
       } catch {
         // Continue remaining downloads cleanly
       }
     }
-    set{tx('Download', 'ڈاؤن لوڈ')}Msg(
+    setDownloadMsg(
       `Started ${okCount} of ${targetAssets.length} individual file downloads (${label}) in numeric order without nesting inside a ZIP.`
     );
   };
@@ -228,13 +228,13 @@ export const {tx('Job', 'جاب')}sAnd{tx('Files', 'فائلیں')}View: React.F
   const handleSaveToFolderPicker = async (targetAssets: ProjectAsset[]) => {
     const picker = (window as unknown as { showDirectoryPicker?: () => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker;
     if (!picker) {
-      set{tx('Download', 'ڈاؤن لوڈ')}Msg(
+      setDownloadMsg(
         'Browser directory picker (File System Access API) is unavailable in this browser or iframe context. Use individual file downloads or flat ZIP instead.'
       );
       return;
     }
     if (targetAssets.length === 0) {
-      set{tx('Download', 'ڈاؤن لوڈ')}Msg('No uploaded files available to write to folder.');
+      setDownloadMsg('No uploaded files available to write to folder.');
       return;
     }
     try {
@@ -248,21 +248,21 @@ export const {tx('Job', 'جاب')}sAnd{tx('Files', 'فائلیں')}View: React.F
         await writable.close();
         written += 1;
       }
-      set{tx('Download', 'ڈاؤن لوڈ')}Msg(`Saved ${written} individual files directly to chosen local folder.`);
+      setDownloadMsg(`Saved ${written} individual files directly to chosen local folder.`);
     } catch (err) {
-      set{tx('Download', 'ڈاؤن لوڈ')}Msg(err instanceof Error ? err.message : 'Folder save cancelled or unsupported.');
+      setDownloadMsg(err instanceof Error ? err.message : 'Folder save cancelled or unsupported.');
     }
   };
 
-  const handle{tx('Download', 'ڈاؤن لوڈ')}TextScript = (ep: Episode) => {
+  const handleDownloadTextScript = (ep: Episode) => {
     const content = `# Episode ${ep.episodeNumber}: ${ep.title}\n\n## Synopsis\n${ep.synopsis}\n\n## Urdu Dialogue\n${ep.urduScript}\n\n## Voice Direction Notes\n${ep.voiceDirectionNotes}\n`;
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-    triggerBlob{tx('Download', 'ڈاؤن لوڈ')}(blob, `Episode_${String(ep.episodeNumber).padStart(2, '0')}_Script.txt`);
+    triggerBlobDownload(blob, `Episode_${String(ep.episodeNumber).padStart(2, '0')}_Script.txt`);
   };
 
   const handleExportFlatZip = async () => {
     setExportingZip(true);
-    set{tx('Download', 'ڈاؤن لوڈ')}Msg('');
+    setDownloadMsg('');
     try {
       const activeAssets = orderedAssets.filter((a) => !a.archived);
       // Character identity references are mandatory backup material even if an
@@ -288,7 +288,7 @@ export const {tx('Job', 'جاب')}sAnd{tx('Files', 'فائلیں')}View: React.F
       if (backupAssets.size > 60) {
         throw new Error('Backup blocked: this project needs more than 60 media files. Reduce the media selection or export in smaller groups.');
       }
-      const res = await exportVerifiedZip{tx('Bundle', 'پیک')}({
+      const res = await exportVerifiedZipBundle({
         project,
         characters,
         episodes,
@@ -304,13 +304,13 @@ export const {tx('Job', 'جاب')}sAnd{tx('Files', 'فائلیں')}View: React.F
         includedSections: res.includedSections,
       });
 
-      triggerBlob{tx('Download', 'ڈاؤن لوڈ')}(res.blob, res.bundleName);
+      triggerBlobDownload(res.blob, res.bundleName);
       await onRefresh();
-      set{tx('Download', 'ڈاؤن لوڈ')}Msg(
+      setDownloadMsg(
         `Verified flat ZIP downloaded (${res.fileCount} files, no nested ZIPs, SHA-256 ${res.zipSha256.slice(0, 12)}…).`
       );
     } catch (err) {
-      set{tx('Download', 'ڈاؤن لوڈ')}Msg(err instanceof Error ? err.message : 'ZIP export failed.');
+      setDownloadMsg(err instanceof Error ? err.message : 'ZIP export failed.');
     } finally {
       setExportingZip(false);
     }
@@ -330,26 +330,26 @@ export const {tx('Job', 'جاب')}sAnd{tx('Files', 'فائلیں')}View: React.F
       mediaIncluded: false,
     };
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-    triggerBlob{tx('Download', 'ڈاؤن لوڈ')}(blob, `${project.id}-project-data-no-media.json`);
-    set{tx('Download', 'ڈاؤن لوڈ')}Msg('Project data JSON downloaded. This file contains asset metadata only; use Verified Flat ZIP to include media and character reference images.');
+    triggerBlobDownload(blob, `${project.id}-project-data-no-media.json`);
+    setDownloadMsg('Project data JSON downloaded. This file contains asset metadata only; use Verified Flat ZIP to include media and character reference images.');
   };
 
-  // Section 13: Production {tx('Job', 'جاب')}s
+  // Section 13: Production Jobs
   if (activeSection === 'jobs') {
     return (
       <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
           <div>
             <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-              {tx('13. Durable Production {tx('Job', 'جاب')}s Queue', '13۔ مستقل پروڈکشن جابز کی قطار')}
+              {tx('13. Durable Production Jobs Queue', '13۔ مستقل پروڈکشن جابز کی قطار')}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {tx('{tx('Job', 'جاب')}s persist on the server across browser reloads/closures · Pending, processing, completed, failed, and cancelled states tracked cleanly', 'جابز براؤزر بند یا ریفریش ہونے کے بعد بھی سرور پر محفوظ رہتی ہیں · زیرِ انتظار، جاری، مکمل، ناکام اور منسوخ حالتیں محفوظ رہتی ہیں')}
+              Jobs persist on the server across browser reloads/closures · Pending, processing, completed, failed, and cancelled states tracked cleanly
             </p>
           </div>
           <button
             type="button"
-            onClick={() => void onRefresh{tx('Job', 'جاب')}s()}
+            onClick={() => void onRefreshJobs()}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
           >
             <RefreshCw className="w-3.5 h-3.5" />
@@ -370,12 +370,12 @@ export const {tx('Job', 'جاب')}sAnd{tx('Files', 'فائلیں')}View: React.F
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
-                  <th className="py-2.5 pr-4 font-medium">{tx('Job', 'جاب')}</th>
-                  <th className="py-2.5 pr-4 font-medium">{tx('Model', 'ماڈل')}</th>
-                  <th className="py-2.5 pr-4 font-medium">{tx('Status', 'حالت')}</th>
-                  <th className="py-2.5 pr-4 font-medium text-right">{tx('Attempts', 'کوششیں')}</th>
-                  <th className="py-2.5 pr-4 font-medium text-right">{tx('Cost', 'لاگت')}</th>
-                  <th className="py-2.5 font-medium text-right">{tx('Actions', 'اقدامات')}</th>
+                  <th className="py-2.5 pr-4 font-medium">Job</th>
+                  <th className="py-2.5 pr-4 font-medium">Model</th>
+                  <th className="py-2.5 pr-4 font-medium">Status</th>
+                  <th className="py-2.5 pr-4 font-medium text-right">Attempts</th>
+                  <th className="py-2.5 pr-4 font-medium text-right">Cost</th>
+                  <th className="py-2.5 font-medium text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -406,7 +406,7 @@ export const {tx('Job', 'جاب')}sAnd{tx('Files', 'فائلیں')}View: React.F
                       </span>
                     </td>
                     <td className="py-3 pr-4 text-right font-mono tabular-nums">
-                      {job.attempts}/{job.max{tx('Attempts', 'کوششیں')}}
+                      {job.attempts}/{job.maxAttempts}
                     </td>
                     <td className="py-3 pr-4 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                       $0.00
@@ -415,17 +415,17 @@ export const {tx('Job', 'جاب')}sAnd{tx('Files', 'فائلیں')}View: React.F
                       {job.status === 'completed' && job.result && (
                         <button
                           type="button"
-                          onClick={() => void handleApply{tx('Job', 'جاب')}Result(job)}
-                          disabled={applying{tx('Job', 'جاب')}Id === job.id}
+                          onClick={() => void handleApplyJobResult(job)}
+                          disabled={applyingJobId === job.id}
                           className="px-2.5 py-1 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-md"
                         >
-                          {applying{tx('Job', 'جاب')}Id === job.id ? '{tx('Applying...', 'لاگو ہو رہا ہے...')}' : '{tx('Apply to Project', 'پروجیکٹ میں شامل کریں')}'}
+                          {applyingJobId === job.id ? 'Applying...' : 'Apply to Project'}
                         </button>
                       )}
                       {job.status === 'failed' && (
                         <button
                           type="button"
-                          onClick={() => void handle{tx('Retry', 'دوبارہ کوشش')}{tx('Job', 'جاب')}(job.id)}
+                          onClick={() => void handleRetryJob(job.id)}
                           className="px-2.5 py-1 text-xs font-medium text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
                         >
                           {tx('Retry', 'دوبارہ کوشش')}
@@ -434,10 +434,10 @@ export const {tx('Job', 'جاب')}sAnd{tx('Files', 'فائلیں')}View: React.F
                       {(job.status === 'pending' || job.status === 'queued' || job.status === 'processing') && (
                         <button
                           type="button"
-                          onClick={() => void handle{tx('Cancel', 'منسوخ')}{tx('Job', 'جاب')}(job.id)}
+                          onClick={() => void handleCancelJob(job.id)}
                           className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-red-700 dark:text-red-400 border border-red-200 dark:border-red-900 rounded-md"
                         >
-                          <XCircle className="w-3 h-3" /> {tx('Cancel', 'منسوخ')}
+                          <XCircle className="w-3 h-3" /> Cancel
                         </button>
                       )}
                     </td>
@@ -481,11 +481,11 @@ export const {tx('Job', 'جاب')}sAnd{tx('Files', 'فائلیں')}View: React.F
           {selectedAssetsList.length > 0 && (
             <button
               type="button"
-              onClick={() => void handleBatchNormal{tx('Download', 'ڈاؤن لوڈ')}s(selectedAssetsList, `${selectedAssetsList.length} selected`)}
+              onClick={() => void handleBatchNormalDownloads(selectedAssetsList, `${selectedAssetsList.length} selected`)}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg"
             >
-              <{tx('Download', 'ڈاؤن لوڈ')} className="w-3.5 h-3.5" />
-              {tx('Download', 'ڈاؤن لوڈ')} Selected ({selectedAssetsList.length})
+              <Download className="w-3.5 h-3.5" />
+              Download Selected ({selectedAssetsList.length})
             </button>
           )}
         </div>
@@ -517,7 +517,7 @@ export const {tx('Job', 'جاب')}sAnd{tx('Files', 'فائلیں')}View: React.F
             onChange={(e) => setSelectedEpFilter(e.target.value)}
             className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-slate-900 dark:text-slate-100"
           >
-            <option value="all">{tx('All Episodes', 'تمام اقساط')}</option>
+            <option value="all">All Episodes</option>
             {episodes.map((ep) => (
               <option key={ep.id} value={ep.id}>
                 Episode {ep.episodeNumber}: {ep.title}
@@ -534,7 +534,7 @@ export const {tx('Job', 'جاب')}sAnd{tx('Files', 'فائلیں')}View: React.F
 
         {filteredAssets.length === 0 ? (
           <p className="text-sm text-slate-500 py-8 text-center">
-            {tx('No files match this filter. Upload reference portraits, story files, MP4 clips, or WAV/MP3 audio in studio tabs.', 'اس فلٹر سے کوئی فائل نہیں ملی۔ اسٹوڈیو ٹیبز میں کرداروں کی تصاویر، کہانی کی فائلیں، MP4 کلپس یا WAV/MP3 آڈیو اپ لوڈ کریں۔')}
+            No files match this filter. Upload reference portraits, story files, MP4 clips, or WAV/MP3 audio in studio tabs.
           </p>
         ) : (
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -550,10 +550,10 @@ export const {tx('Job', 'جاب')}sAnd{tx('Files', 'فائلیں')}View: React.F
                   <div className="min-w-0">
                     <div className="font-medium text-slate-900 dark:text-slate-100 truncate">
                       {asset.fileName}{' '}
-                      {asset.archived && <span className="text-amber-700 dark:text-amber-400">({tx('Archive', 'محفوظ شدہ فہرست میں رکھیں')}d)</span>}
+                      {asset.archived && <span className="text-amber-700 dark:text-amber-400">(Archived)</span>}
                     </div>
                     <div className="font-mono text-[11px] text-slate-500">
-                      {asset.kind} · {(asset.byte{tx('Size', 'سائز')} / 1024).toFixed(1)} KB
+                      {asset.kind} · {(asset.byteSize / 1024).toFixed(1)} KB
                       {asset.episodeOrder ? ` · Ep ${asset.episodeOrder}` : ''}
                       {asset.sceneOrder ? ` Sc ${asset.sceneOrder}` : ''}
                       {' · '}SHA-256 {asset.sha256.slice(0, 12)}…
@@ -565,28 +565,28 @@ export const {tx('Job', 'جاب')}sAnd{tx('Files', 'فائلیں')}View: React.F
                   <button
                     type="button"
                     disabled={downloadingId === asset.id}
-                    onClick={() => void handle{tx('Download', 'ڈاؤن لوڈ')}SingleAsset(asset)}
+                    onClick={() => void handleDownloadSingleAsset(asset)}
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg"
                   >
-                    <{tx('Download', 'ڈاؤن لوڈ')} className="w-3.5 h-3.5" />
+                    <Download className="w-3.5 h-3.5" />
                     {tx('Download', 'ڈاؤن لوڈ')}
                   </button>
                   <button
                     type="button"
                     onClick={async () => {
-                      await toggleAsset{tx('Archive', 'محفوظ شدہ فہرست میں رکھیں')}d(project.id, asset.id, !asset.archived);
+                      await toggleAssetArchived(project.id, asset.id, !asset.archived);
                       await onRefresh();
                     }}
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-200"
                   >
-                    <{tx('Archive', 'محفوظ شدہ فہرست میں رکھیں')} className="w-3.5 h-3.5" />
-                    {asset.archived ? '{tx('Restore', 'بحال کریں')}' : '{tx('Archive', 'محفوظ شدہ فہرست میں رکھیں')}'}
+                    <Archive className="w-3.5 h-3.5" />
+                    {asset.archived ? 'Restore' : 'Archive'}
                   </button>
                   {asset.archived && (
                     <button
                       type="button"
                       onClick={async () => {
-                        await delete{tx('Archive', 'محفوظ شدہ فہرست میں رکھیں')}dAsset(project.id, asset.id);
+                        await deleteArchivedAsset(project.id, asset.id);
                         await onRefresh();
                       }}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-red-200 dark:border-red-900 rounded-lg text-red-700 dark:text-red-400"
@@ -604,7 +604,7 @@ export const {tx('Job', 'جاب')}sAnd{tx('Files', 'فائلیں')}View: React.F
     );
   }
 
-  // Section 15: {tx('Download', 'ڈاؤن لوڈ')}s (Direct MP4/WAV/Script {tx('Download', 'ڈاؤن لوڈ')}s + Optional Flat ZIP)
+  // Section 15: Downloads (Direct MP4/WAV/Script Downloads + Optional Flat ZIP)
   const videoAssets = orderedAssets.filter((a) => !a.archived && a.kind === 'manual_video');
   const allActiveMedia = orderedAssets.filter((a) => !a.archived);
 
@@ -614,10 +614,10 @@ export const {tx('Job', 'جاب')}sAnd{tx('Files', 'فائلیں')}View: React.F
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
           <div>
             <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-              15. Direct Clip {tx('Download', 'ڈاؤن لوڈ')}s & Optional Flat ZIP Export
+              {tx('15. Direct Clip Downloads & Optional Flat ZIP Export', '15۔ کلپس ڈاؤن لوڈ اور اختیاری ZIP ایکسپورٹ')}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {tx('Download', 'ڈاؤن لوڈ')} normal individual MP4 clips & scripts directly in chronological order (no nested ZIP-inside-ZIP archives)
+              Download normal individual MP4 clips & scripts directly in chronological order (no nested ZIP-inside-ZIP archives)
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -626,7 +626,7 @@ export const {tx('Job', 'جاب')}sAnd{tx('Files', 'فائلیں')}View: React.F
               onClick={handleBackupJson}
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg"
             >
-              <{tx('Download', 'ڈاؤن لوڈ')} className="w-3.5 h-3.5" />
+              <Download className="w-3.5 h-3.5" />
               {tx('Project Data JSON (No Media)', 'پروجیکٹ ڈیٹا JSON (میڈیا کے بغیر)')}
             </button>
             <button
@@ -644,7 +644,7 @@ export const {tx('Job', 'جاب')}sAnd{tx('Files', 'فائلیں')}View: React.F
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg disabled:opacity-50"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
-              {exportingZip ? '{tx('Verifying Flat ZIP...', 'ZIP کی تصدیق ہو رہی ہے...')}' : '{tx('Optional Flat ZIP Pack', 'اختیاری ZIP پیک')}'}
+              {exportingZip ? 'Verifying Flat ZIP...' : 'Optional Flat ZIP Pack'}
             </button>
           </div>
         </div>
@@ -656,34 +656,34 @@ export const {tx('Job', 'جاب')}sAnd{tx('Files', 'فائلیں')}View: React.F
           </div>
         )}
 
-        {/* Batch {tx('Download', 'ڈاؤن لوڈ')} Controls */}
+        {/* Batch Download Controls */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
           <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
-            <div className="font-semibold text-slate-900 dark:text-slate-100">{tx('Whole Drama Video Clips', 'پورے ڈرامے کے ویڈیو کلپس')}</div>
+            <div className="font-semibold text-slate-900 dark:text-slate-100">Whole Drama Video Clips</div>
             <p className="text-slate-500 dark:text-slate-400">
               {videoAssets.length} uploaded MP4/WebM clip(s) ordered Ep 01 → Scene 01 → Clip 001.
             </p>
             <button
               type="button"
-              onClick={() => void handleBatchNormal{tx('Download', 'ڈاؤن لوڈ')}s(videoAssets, 'whole drama MP4s')}
+              onClick={() => void handleBatchNormalDownloads(videoAssets, 'whole drama MP4s')}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg"
             >
-              <{tx('Download', 'ڈاؤن لوڈ')} className="w-3.5 h-3.5" />
-              {tx('Download', 'ڈاؤن لوڈ')} All Drama Clips
+              <Download className="w-3.5 h-3.5" />
+              {tx('Download All Drama Clips', 'ڈرامے کے تمام کلپس ڈاؤن لوڈ کریں')}
             </button>
           </div>
 
           <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
-            <div className="font-semibold text-slate-900 dark:text-slate-100">{tx('Episode Scripts (TXT)', 'اقساط کے اسکرپٹس (TXT)')}</div>
+            <div className="font-semibold text-slate-900 dark:text-slate-100">Episode Scripts (TXT)</div>
             <p className="text-slate-500 dark:text-slate-400">
-              {tx('Download', 'ڈاؤن لوڈ')} UTF-8 Urdu & voice-cue scripts episode by episode.
+              Download UTF-8 Urdu & voice-cue scripts episode by episode.
             </p>
             <div className="flex flex-wrap gap-1.5">
               {episodes.map((ep) => (
                 <button
                   key={ep.id}
                   type="button"
-                  onClick={() => handle{tx('Download', 'ڈاؤن لوڈ')}TextScript(ep)}
+                  onClick={() => handleDownloadTextScript(ep)}
                   className="inline-flex items-center gap-1 px-2.5 py-1 border border-slate-200 dark:border-slate-700 rounded-md hover:bg-slate-50 dark:hover:bg-slate-800"
                 >
                   <FileText className="w-3 h-3" /> Ep {String(ep.episodeNumber).padStart(2, '0')}
@@ -694,9 +694,9 @@ export const {tx('Job', 'جاب')}sAnd{tx('Files', 'فائلیں')}View: React.F
           </div>
 
           <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
-            <div className="font-semibold text-slate-900 dark:text-slate-100">{tx('Per-Episode Clip Batch', 'ہر قسط کے کلپس')}</div>
+            <div className="font-semibold text-slate-900 dark:text-slate-100">Per-Episode Clip Batch</div>
             <p className="text-slate-500 dark:text-slate-400">
-              {tx('Download', 'ڈاؤن لوڈ')} all MP4/audio files for a single episode in sequence.
+              Download all MP4/audio files for a single episode in sequence.
             </p>
             <div className="flex flex-wrap gap-1.5">
               {episodes.map((ep) => {
@@ -705,10 +705,10 @@ export const {tx('Job', 'جاب')}sAnd{tx('Files', 'فائلیں')}View: React.F
                   <button
                     key={ep.id}
                     type="button"
-                    onClick={() => void handleBatchNormal{tx('Download', 'ڈاؤن لوڈ')}s(epMedia, `Episode ${ep.episodeNumber}`)}
+                    onClick={() => void handleBatchNormalDownloads(epMedia, `Episode ${ep.episodeNumber}`)}
                     className="inline-flex items-center gap-1 px-2.5 py-1 border border-slate-200 dark:border-slate-700 rounded-md"
                   >
-                    <{tx('Download', 'ڈاؤن لوڈ')} className="w-3 h-3" /> Ep {ep.episodeNumber} ({epMedia.length})
+                    <Download className="w-3 h-3" /> Ep {ep.episodeNumber} ({epMedia.length})
                   </button>
                 );
               })}
@@ -719,11 +719,11 @@ export const {tx('Job', 'جاب')}sAnd{tx('Files', 'فائلیں')}View: React.F
         {/* Individual Clip & Media Table */}
         <div className="space-y-2">
           <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-            {tx('Individual Uploaded Media {tx('Files', 'فائلیں')}', 'الگ الگ اپ لوڈ شدہ میڈیا فائلیں')} ({allActiveMedia.length})
+            Individual Uploaded Media Files ({allActiveMedia.length})
           </h3>
           {allActiveMedia.length === 0 ? (
             <p className="text-xs text-slate-500 py-4">
-              No uploaded MP4, audio, or portrait files yet. Every file uploaded appears here with its own direct {tx('Download', 'ڈاؤن لوڈ')} button.
+              No uploaded MP4, audio, or portrait files yet. Every file uploaded appears here with its own direct Download button.
             </p>
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl px-4">
@@ -732,17 +732,17 @@ export const {tx('Job', 'جاب')}sAnd{tx('Files', 'فائلیں')}View: React.F
                   <div>
                     <div className="font-mono font-semibold text-slate-900 dark:text-slate-100">{a.fileName}</div>
                     <div className="text-[11px] text-slate-500 tabular-nums">
-                      {a.kind} · {(a.byte{tx('Size', 'سائز')} / 1024).toFixed(1)} KB
+                      {a.kind} · {(a.byteSize / 1024).toFixed(1)} KB
                     </div>
                   </div>
                   <button
                     type="button"
-                    onClick={() => void handle{tx('Download', 'ڈاؤن لوڈ')}SingleAsset(a)}
+                    onClick={() => void handleDownloadSingleAsset(a)}
                     disabled={downloadingId === a.id}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg"
                   >
-                    <{tx('Download', 'ڈاؤن لوڈ')} className="w-3.5 h-3.5" />
-                    {downloadingId === a.id ? '{tx('Download', 'ڈاؤن لوڈ')}ing...' : '{tx('Download', 'ڈاؤن لوڈ')} File'}
+                    <Download className="w-3.5 h-3.5" />
+                    {downloadingId === a.id ? 'Downloading...' : 'Download File'}
                   </button>
                 </div>
               ))}
@@ -760,11 +760,11 @@ export const {tx('Job', 'جاب')}sAnd{tx('Files', 'فائلیں')}View: React.F
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
-                    <th className="py-2 pr-4 font-medium">{tx('Bundle', 'پیک')}</th>
-                    <th className="py-2 pr-4 font-medium text-right">{tx('Files', 'فائلیں')}</th>
-                    <th className="py-2 pr-4 font-medium text-right">{tx('Size', 'سائز')}</th>
+                    <th className="py-2 pr-4 font-medium">Bundle</th>
+                    <th className="py-2 pr-4 font-medium text-right">Files</th>
+                    <th className="py-2 pr-4 font-medium text-right">Size</th>
                     <th className="py-2 pr-4 font-medium">SHA-256</th>
-                    <th className="py-2 font-medium">{tx('Status', 'حالت')}</th>
+                    <th className="py-2 font-medium">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">

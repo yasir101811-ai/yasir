@@ -100,7 +100,7 @@ await assert.rejects(async () => verifyBrowserProjectPack(await makeZip(
 
 await assert.rejects(async () => verifyBrowserProjectPack(await makeZip(
   bytes, undefined, snapshot.assets,
-  [{ ...snapshot.characters[0], additionalRefAssetHashes: [] }],
+  [{ ...snapshot.characters[0], additionalRefAssetHashes: [] } as typeof snapshot.characters[number] & { additionalRefAssetHashes: unknown }],
 )), /اضافی ریفرنس hashes کا ریکارڈ درست نہیں/);
 
 await assert.rejects(async () => verifyBrowserProjectPack(await makeZip(

@@ -29,7 +29,7 @@ try {
  await assert.rejects(persist({request:{...request,sceneId:'../bad'},audio}),/identity metadata/);
  await assert.rejects(persist({request,audio:{...audio,model:'unverified-model' as typeof audio.model}}),/Gemini WAV/);
  await assert.rejects(persist({request,audio:{...audio,bytes:Buffer.alloc(MAX_TTS_AUDIO_BYTES+1)}}),/size/);
- assert.throws(()=>createOwnerScopedSpeechAssetPersister({baseDir:root,ownerId:'../bad'}),/owner ID/);
+ assert.throws(()=>createOwnerScopedSpeechAssetPersister({baseDir:root,ownerId:'../bad',verifyProjectOwner:()=>true}),/owner ID/);
  const deniedDir=path.join(root,'denied'); fs.mkdirSync(deniedDir);
  const denied=createOwnerScopedSpeechAssetPersister({baseDir:deniedDir,ownerId:'user_123',verifyProjectOwner:()=>false,createAssetId:()=> 'never_written'});
  await assert.rejects(denied({request,audio}),/ownership could not be verified/);

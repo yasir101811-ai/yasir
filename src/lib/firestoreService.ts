@@ -17,6 +17,7 @@ import {
 import { auth, db, handleFirestoreError, OperationType } from './firebase';
 import { assertTextWithinLimit, MAX_ORIGINAL_STORY_CHARS, MAX_STORY_BIBLE_CHARS } from './storyInputLimits';
 import { assertProjectMediaCanBeDuplicated } from './projectDuplicateSafety';
+import { deleteManualAsset } from './api';
 import type {
   CharacterProfile,
   DramaProject,
@@ -344,11 +345,25 @@ export async function deleteDramaProjectSafely(projectId: string): Promise<void>
   if (!uid) throw new Error('Authentication required.');
   const path = `projects/${projectId}`;
   try {
-    // Delete episodes and unlocked characters first (locked chars must be unlocked before delete in rules)
-    const [charsSnap, epsSnap] = await Promise.all([
+    // Remove owned media binaries through the authenticated server endpoint before
+    // deleting their Firestore metadata. If any file cannot be verified/deleted,
+    // stop and keep the project document so the user can retry safely.
+    const [charsSnap, epsSnap, assetsSnap] = await Promise.all([
       getDocs(query(collection(db, `projects/${projectId}/characters`), where('ownerId', '==', uid))),
       getDocs(query(collection(db, `projects/${projectId}/episodes`), where('ownerId', '==', uid))),
+      getDocs(query(collection(db, `projects/${projectId}/assets`), where('ownerId', '==', uid))),
     ]);
+
+    for (const assetDoc of assetsSnap.docs) {
+      const asset = assetDoc.data() as ProjectAsset;
+      // The API validates owner/project/asset metadata and refuses unsafe paths.
+      await deleteManualAsset(projectId, asset.id);
+      // Firestore rules allow asset deletion only after it has been archived.
+      if (asset.archived !== true) {
+        await updateDoc(assetDoc.ref, { archived: true });
+      }
+      await deleteDoc(assetDoc.ref);
+    }
 
     const batch = writeBatch(db);
     for (const d of charsSnap.docs) {

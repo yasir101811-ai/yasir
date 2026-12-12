@@ -493,12 +493,12 @@ export const DashboardAndDramasView: React.FC<Props> = ({
                 className="text-left p-4 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-600 transition-colors space-y-1"
               >
                 <div className="font-semibold text-slate-900 dark:text-slate-100">
-                  Step 1 · Original Story Input
+                  {isUrdu ? 'مرحلہ 1 · اصل کہانی' : 'Step 1 · Original Story Input'}
                 </div>
                 <div className="text-slate-600 dark:text-slate-400">
                   {activeProject?.originalStory
                     ? `${activeProject.originalStory.length.toLocaleString()} characters preserved (${activeProject.storySourceType || 'pasted'}).`
-                    : 'Paste Urdu/English story text or upload TXT / DOCX / PDF.'}
+                    : (isUrdu ? 'اردو یا انگریزی کہانی یہاں لکھیں یا TXT / DOCX / PDF اپ لوڈ کریں۔' : 'Paste Urdu/English story text or upload TXT / DOCX / PDF.')}
                 </div>
               </button>
               <button
@@ -507,12 +507,12 @@ export const DashboardAndDramasView: React.FC<Props> = ({
                 className="text-left p-4 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-600 transition-colors space-y-1"
               >
                 <div className="font-semibold text-slate-900 dark:text-slate-100">
-                  Step 2 · Story Analysis & Characters
+                  {isUrdu ? 'مرحلہ 2 · کہانی کا تجزیہ اور کردار' : 'Step 2 · Story Analysis & Characters'}
                 </div>
                 <div className="text-slate-600 dark:text-slate-400">
                   {activeProject?.storyAnalysis
                     ? `${activeProject.storyAnalysis.events?.length || 0} chronological events · ${characters.length} characters`
-                    : `Run free-tier analysis or add Story Bible manually (${completedJobsCount} completed jobs).`}
+                    : (isUrdu ? `مفت درجے کا تجزیہ چلائیں یا اسٹوری بائبل خود شامل کریں (${completedJobsCount} مکمل جابز)۔` : `Run free-tier analysis or add Story Bible manually (${completedJobsCount} completed jobs).`)}
                 </div>
               </button>
               <button
@@ -521,12 +521,12 @@ export const DashboardAndDramasView: React.FC<Props> = ({
                 className="text-left p-4 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-600 transition-colors space-y-1"
               >
                 <div className="font-semibold text-slate-900 dark:text-slate-100">
-                  Step 3 · Episodes, Clips & Downloads
+                  {isUrdu ? 'مرحلہ 3 · اقساط، کلپس اور ڈاؤن لوڈز' : 'Step 3 · Episodes, Clips & Downloads'}
                 </div>
                 <div className="text-slate-600 dark:text-slate-400">
                   {episodes.length > 0
-                    ? `${episodes.length} episodes ready · Individual MP4 & optional flat ZIP downloads.`
-                    : 'Plan episodes by count, target duration, or story chapters.'}
+                    ? (isUrdu ? `${episodes.length} اقساط تیار ہیں · الگ MP4 اور اختیاری ZIP ڈاؤن لوڈ دستیاب ہیں۔` : `${episodes.length} episodes ready · Individual MP4 & optional flat ZIP downloads.`)
+                    : (isUrdu ? 'اقساط کی تعداد، دورانیہ یا کہانی کے ابواب کے مطابق منصوبہ بنائیں۔' : 'Plan episodes by count, target duration, or story chapters.')}
                 </div>
               </button>
             </div>
@@ -596,7 +596,7 @@ export const DashboardAndDramasView: React.FC<Props> = ({
 
         <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
           <span>
-            Showing {visibleProjects.length} of {projects.length} drama project(s)
+            {isUrdu ? `${projects.length} میں سے ${visibleProjects.length} ڈرامہ پروجیکٹس دکھائے جا رہے ہیں` : `Showing ${visibleProjects.length} of ${projects.length} drama project(s)`}
           </span>
           <label className="inline-flex items-center gap-2 cursor-pointer">
             <input
@@ -637,14 +637,14 @@ export const DashboardAndDramasView: React.FC<Props> = ({
                           disabled={busyId === p.id}
                           className="px-3 py-1.5 text-xs font-medium text-white bg-slate-900 dark:bg-amber-400 dark:text-slate-950 rounded-lg"
                         >
-                          Save
+                          {isUrdu ? 'محفوظ کریں' : 'Save'}
                         </button>
                         <button
                           type="button"
                           onClick={() => setRenamingId(null)}
                           className="px-3 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-lg"
                         >
-                          Cancel
+                          {isUrdu ? 'منسوخ کریں' : 'Cancel'}
                         </button>
                       </div>
                     ) : (
@@ -658,12 +658,12 @@ export const DashboardAndDramasView: React.FC<Props> = ({
                         </button>
                         {isSelected && (
                           <span className="font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                            [ACTIVE]
+                            [{isUrdu ? 'فعال' : 'ACTIVE'}]
                           </span>
                         )}
                         {p.status === 'archived' && (
                           <span className="font-mono text-[11px] text-amber-700 dark:text-amber-400">
-                            [ARCHIVED]
+                            [{isUrdu ? 'آرکائیو شدہ' : 'ARCHIVED'}]
                           </span>
                         )}
                       </div>
@@ -676,9 +676,9 @@ export const DashboardAndDramasView: React.FC<Props> = ({
                       <span>·</span>
                       <span>{p.language}</span>
                       <span>·</span>
-                      <span className="tabular-nums">{p.characterCount || 0} chars</span>
+                      <span className="tabular-nums">{p.characterCount || 0} {isUrdu ? 'حروف' : 'chars'}</span>
                       <span>·</span>
-                      <span className="tabular-nums">{p.episodeCount || 0} eps</span>
+                      <span className="tabular-nums">{p.episodeCount || 0} {isUrdu ? 'اقساط' : 'eps'}</span>
                       <span>·</span>
                       <span>ID: {p.id}</span>
                     </div>
@@ -691,7 +691,7 @@ export const DashboardAndDramasView: React.FC<Props> = ({
                         onClick={() => onSelectProject(p.id)}
                         className="px-3 py-1.5 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg hover:bg-slate-800 dark:hover:bg-amber-300"
                       >
-                        Open
+                        {isUrdu ? 'کھولیں' : 'Open'}
                       </button>
                     )}
                     <button
@@ -703,7 +703,7 @@ export const DashboardAndDramasView: React.FC<Props> = ({
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
-                      Rename
+                      {isUrdu ? 'نام تبدیل کریں' : 'Rename'}
                     </button>
                     <button
                       type="button"
@@ -712,7 +712,7 @@ export const DashboardAndDramasView: React.FC<Props> = ({
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
                     >
                       <Copy className="w-3.5 h-3.5" />
-                      Duplicate
+                      {isUrdu ? 'نقل بنائیں' : 'Duplicate'}
                     </button>
                     <button
                       type="button"
@@ -722,11 +722,11 @@ export const DashboardAndDramasView: React.FC<Props> = ({
                     >
                       {p.status === 'archived' ? (
                         <>
-                          <RotateCcw className="w-3.5 h-3.5" /> Restore
+                          <><RotateCcw className="w-3.5 h-3.5" /> {isUrdu ? 'بحال کریں' : 'Restore'}</>
                         </>
                       ) : (
                         <>
-                          <Archive className="w-3.5 h-3.5" /> Archive
+                          <><Archive className="w-3.5 h-3.5" /> {isUrdu ? 'آرکائیو کریں' : 'Archive'}</>
                         </>
                       )}
                     </button>
@@ -739,7 +739,7 @@ export const DashboardAndDramasView: React.FC<Props> = ({
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-red-700 dark:text-red-400 border border-red-200 dark:border-red-900/60 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                      Delete
+                      {isUrdu ? 'حذف کریں' : 'Delete'}
                     </button>
                   </div>
                 </div>
@@ -758,14 +758,14 @@ export const DashboardAndDramasView: React.FC<Props> = ({
         >
           <div className="w-full max-w-md rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4">
             <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-              Confirm Permanent Project Deletion
+              {isUrdu ? 'پروجیکٹ مستقل حذف کرنے کی تصدیق' : 'Confirm Permanent Project Deletion'}
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              This will permanently remove <strong className="text-slate-900 dark:text-slate-100">{confirmDeleteProj.title}</strong>, its character database, and its episode scripts. Export a JSON backup first if you want a local copy.
+              {isUrdu ? <>اس عمل سے <strong className="text-slate-900 dark:text-slate-100">{confirmDeleteProj.title}</strong>، اس کے کرداروں کا ڈیٹا اور اقساط کے اسکرپٹس مستقل حذف ہو جائیں گے۔ مقامی نقل درکار ہو تو پہلے JSON بیک اپ ایکسپورٹ کریں۔</> : <>This will permanently remove <strong className="text-slate-900 dark:text-slate-100">{confirmDeleteProj.title}</strong>, its character database, and its episode scripts. Export a JSON backup first if you want a local copy.</>}
             </p>
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Type project title to confirm: <span className="font-mono">{confirmDeleteProj.title}</span>
+                {isUrdu ? 'تصدیق کے لیے پروجیکٹ کا نام لکھیں:' : 'Type project title to confirm:'} <span className="font-mono">{confirmDeleteProj.title}</span>
               </label>
               <input
                 type="text"
@@ -780,7 +780,7 @@ export const DashboardAndDramasView: React.FC<Props> = ({
                 onClick={() => setConfirmDeleteProj(null)}
                 className="px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg"
               >
-                Cancel
+                {isUrdu ? 'منسوخ کریں' : 'Cancel'}
               </button>
               <button
                 type="button"
@@ -788,7 +788,7 @@ export const DashboardAndDramasView: React.FC<Props> = ({
                 onClick={() => void handleDeleteConfirmed()}
                 className="px-4 py-2 text-xs font-medium text-white bg-red-700 rounded-lg hover:bg-red-800 disabled:opacity-40"
               >
-                {busyId === confirmDeleteProj.id ? 'Deleting...' : 'Delete Forever'}
+                {busyId === confirmDeleteProj.id ? (isUrdu ? 'حذف ہو رہا ہے...' : 'Deleting...') : (isUrdu ? 'ہمیشہ کے لیے حذف کریں' : 'Delete Forever')}
               </button>
             </div>
           </div>

@@ -537,7 +537,7 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
                 }}
                 className="px-3 py-1.5 text-xs font-medium bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
               >
-                Add
+                {isUrdu ? 'شامل کریں' : 'Add'}
               </button>
             </div>
             <ul className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">

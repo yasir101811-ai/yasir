@@ -52,7 +52,7 @@ try {
   assert.equal(tts.configured, true);
   assert.equal(tts.connected, false);
   assert.match(tts.statusMessage, /no compatible Urdu generation test/i);
-  assert.match(tts.modelOrEndpoint, /gemini-3\.8-flash-tts/);
+  assert.equal(tts.modelOrEndpoint, 'http://127.0.0.1:9002', 'a configured local endpoint takes precedence over the Gemini candidate');
 
   console.log('Provider registry tests passed (unavailable, configured-but-unverified, and no-key diagnostic states).');
 } finally {

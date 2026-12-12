@@ -20,7 +20,7 @@ export function assertCharacterReferenceSet(value: CharacterReferenceSet): void 
     throw new Error('Primary character reference hash must be a valid SHA-256 value for a registered asset.');
   }
 
-  const ids = value.additionalRefAssetIds ?? [];
+  const ids = value.additionalRefAssetIds === undefined ? [] : value.additionalRefAssetIds;
   if (!Array.isArray(ids) || ids.length > 6 ||
       ids.some((id) => typeof id !== 'string' || id.length === 0 || id.length > 128)) {
     throw new Error('Additional character reference asset IDs are invalid.');
@@ -32,7 +32,7 @@ export function assertCharacterReferenceSet(value: CharacterReferenceSet): void 
     throw new Error('Primary character reference cannot also be an additional reference.');
   }
 
-  const hashes = value.additionalRefAssetHashes ?? {};
+  const hashes = value.additionalRefAssetHashes === undefined ? {} : value.additionalRefAssetHashes;
   if (!hashes || typeof hashes !== 'object' || Array.isArray(hashes)) {
     throw new Error('Additional character reference hashes must be a valid record.');
   }

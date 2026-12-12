@@ -616,17 +616,6 @@ export async function updateCharacterProfile(
       updates.referenceAssetHash !== undefined ||
       updates.additionalRefAssetIds !== undefined ||
       updates.additionalRefAssetHashes !== undefined;
-    if (referenceFieldsChanged) {
-      const current = await getDoc(doc(db, `projects/${projectId}/characters`, characterId));
-      if (!current.exists()) throw new Error('Character profile no longer exists.');
-      const existing = current.data() as CharacterProfile;
-      assertCharacterReferenceSet({
-        referenceAssetId: updates.referenceAssetId ?? existing.referenceAssetId,
-        referenceAssetHash: updates.referenceAssetHash ?? existing.referenceAssetHash,
-        additionalRefAssetIds: updates.additionalRefAssetIds ?? existing.additionalRefAssetIds,
-        additionalRefAssetHashes: updates.additionalRefAssetHashes ?? existing.additionalRefAssetHashes,
-      });
-    }
     const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
     if (updates.name !== undefined) payload.name = updates.name.trim().slice(0, 100);
     if (updates.role !== undefined) payload.role = updates.role.trim().slice(0, 100);
@@ -670,7 +659,25 @@ export async function updateCharacterProfile(
     if (updates.continuityLocked !== undefined) payload.continuityLocked = updates.continuityLocked;
     if (updates.rightsAuthorized !== undefined) payload.rightsAuthorized = updates.rightsAuthorized;
 
-    await updateDoc(doc(db, `projects/${projectId}/characters`, characterId), payload);
+    const characterRef = doc(db, `projects/${projectId}/characters`, characterId);
+    if (referenceFieldsChanged) {
+      // Validate against the latest profile and write in the same transaction,
+      // preventing concurrent edits from leaving stale or mismatched references.
+      await runTransaction(db, async (transaction) => {
+        const current = await transaction.get(characterRef);
+        if (!current.exists()) throw new Error('Character profile no longer exists.');
+        const existing = current.data() as CharacterProfile;
+        assertCharacterReferenceSet({
+          referenceAssetId: updates.referenceAssetId !== undefined ? updates.referenceAssetId : existing.referenceAssetId,
+          referenceAssetHash: updates.referenceAssetHash !== undefined ? updates.referenceAssetHash : existing.referenceAssetHash,
+          additionalRefAssetIds: updates.additionalRefAssetIds !== undefined ? updates.additionalRefAssetIds : existing.additionalRefAssetIds,
+          additionalRefAssetHashes: updates.additionalRefAssetHashes !== undefined ? updates.additionalRefAssetHashes : existing.additionalRefAssetHashes,
+        });
+        transaction.update(characterRef, payload);
+      });
+    } else {
+      await updateDoc(characterRef, payload);
+    }
   } catch (err) {
     // Keep deterministic character-reference validation feedback readable in the UI.
     // Only genuine Firestore/network failures should be wrapped with operation metadata.

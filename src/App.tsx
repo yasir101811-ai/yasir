@@ -1034,7 +1034,7 @@ export default function App() {
         onConfirm={() => void handleConfirmJob()}
       />
 
-      <OfflineIndicator />
+      <OfflineIndicator lang={lang} />
     </div>
   );
 }

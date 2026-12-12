@@ -555,7 +555,7 @@ async function startServer() {
           syntheticDisclosureLabel?: string;
           scenes: Array<Record<string, unknown>>;
         }>;
-        includeAssets?: Array<{ assetId: string; fileName: string; folder?: string }>;
+        includeAssets?: Array<{ assetId: string; fileName: string; folder?: string; kind?: string; mimeType?: string; byteSize?: number; sha256?: string; characterId?: string; episodeId?: string; rightsAuthorized?: boolean; archived?: boolean; sourceType?: string; dramaOrder?: number; episodeOrder?: number; sceneOrder?: number; clipOrder?: number; durationSeconds?: number }>;
       };
 
       if (!project || !isValidSafeId(project.id)) {
@@ -656,6 +656,7 @@ async function startServer() {
             project,
             characters: characters ?? [],
             episodes: safeEpisodes,
+            assets: (includeAssets ?? []).map((asset) => ({ ...asset })),
             mediaRestoreNote: 'Media binaries are stored as separate ZIP entries and verified by MANIFEST.sha256.json. Asset IDs must be remapped on restore.',
           },
           null,

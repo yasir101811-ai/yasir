@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createOwnerScopedSpeechAssetPersister } from './speechAssetStorage.ts';
 import { readRegularAssetFile } from '../assetFilesystem.ts';
+import { MAX_TTS_AUDIO_BYTES } from './ttsProvider.ts';
 function wav(): Buffer {
  const b=Buffer.alloc(46); b.write('RIFF',0,'ascii'); b.writeUInt32LE(38,4); b.write('WAVE',8,'ascii');
  b.write('fmt ',12,'ascii'); b.writeUInt32LE(16,16); b.writeUInt16LE(1,20); b.writeUInt16LE(1,22);
@@ -24,9 +25,12 @@ try {
  assert.equal(meta.permanentCharacterCode,'CHAR_001'); assert.equal(meta.voiceProfileRevision,3);
  assert.equal(meta.speakerIdentityKey,'a'.repeat(64)); assert.equal(meta.byteSize,audio.bytes.length);
  assert.match(meta.sha256,/^[a-f0-9]{64}$/); assert.equal(meta.mimeType,'audio/wav');
- await assert.rejects(persist({request,audio:{...audio,bytes:Buffer.from('bad')}}),/WAV|base64/);
+ await assert.rejects(persist({request,audio:{...audio,bytes:Buffer.from('bad')}}),/WAV|base64|size/);
+ await assert.rejects(persist({request:{...request,sceneId:'../bad'},audio}),/identity metadata/);
+ await assert.rejects(persist({request,audio:{...audio,model:'unverified-model' as typeof audio.model}}),/Gemini WAV/);
+ await assert.rejects(persist({request,audio:{...audio,bytes:Buffer.alloc(MAX_TTS_AUDIO_BYTES+1)}}),/size/);
  assert.throws(()=>createOwnerScopedSpeechAssetPersister({baseDir:root,ownerId:'../bad'}),/owner ID/);
  const bad=createOwnerScopedSpeechAssetPersister({baseDir:root,ownerId:'user_123',createAssetId:()=> '../bad'});
  await assert.rejects(bad({request,audio}),/invalid ID/);
- console.log('Owner-scoped verified speech asset persistence tests passed.');
+ console.log('Owner-scoped speech asset tests passed: WAV structure, size, model, metadata and path validation.');
 } finally { fs.rmSync(root,{recursive:true,force:true}); }

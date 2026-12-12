@@ -43,6 +43,10 @@ try {
     () => deleteOwnedAssetFiles({ baseDir: root, ownerId: owner, projectId: '../outside', assetId: asset }),
     /Invalid asset ownership/
   );
+  assert.throws(
+    () => deleteOwnedAssetFiles({ baseDir: root, ownerId: '../outside', projectId: project, assetId: asset }),
+    /Invalid asset ownership/
+  );
 
   const symlinkAsset = 'asset_link';
   const symlinkPath = path.join(dir, `${symlinkAsset}.bin`);

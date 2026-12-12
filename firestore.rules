@@ -344,7 +344,7 @@ service cloud.firestore {
             'wardrobeContinuity', 'speakingStyle', 'relationships', 'characterDevelopment',
             'voiceProfileName', 'voiceTone', 'voiceDeliveryStyle', 'voiceProviderRef', 'voiceConsentVerified',
             'referenceAssetId', 'referenceAssetHash', 'referenceImageName', 'additionalRefAssetIds',
-            'continuityLocked', 'rightsAuthorized', 'updatedAt'
+            'additionalRefAssetHashes', 'continuityLocked', 'rightsAuthorized', 'updatedAt'
           ]);
         allow delete: if isProjectOwner(projectId) && isValidId(characterId) && !existing().continuityLocked;
       }

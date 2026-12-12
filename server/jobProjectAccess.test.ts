@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { getAuthorizedUserJob } from './jobProjectAccess.ts';
+import { getAuthorizedUserJob, runAuthorizedUserJobAction } from './jobProjectAccess.ts';
 
 const job = { id: 'job_1', projectId: 'project_1', status: 'queued' };
 
@@ -45,3 +45,43 @@ for (const operation of ['read', 'retry', 'cancel'] as const) {
 }
 
 console.log('Owner-scoped job access tests passed (5 scenarios).');
+
+
+{
+  const calls: string[] = [];
+  const result = await runAuthorizedUserJobAction(
+    'user-a',
+    'job_1',
+    async () => { calls.push('lookup'); return job; },
+    async () => { calls.push('ownership'); return false; },
+    async () => { calls.push('mutation'); return 'changed'; },
+  );
+  assert.deepEqual(result, { ok: false, reason: 'denied' });
+  assert.deepEqual(calls, ['lookup', 'ownership'], 'unauthorized action must not run');
+}
+
+{
+  const calls: string[] = [];
+  const result = await runAuthorizedUserJobAction(
+    'user-a',
+    'job_1',
+    async () => { calls.push('lookup'); return job; },
+    async () => { calls.push('ownership'); return true; },
+    async (authorizedJob) => { calls.push('mutation'); return authorizedJob.id; },
+  );
+  assert.deepEqual(result, { ok: true, job, value: 'job_1' });
+  assert.deepEqual(calls, ['lookup', 'ownership', 'mutation'], 'action must run strictly after ownership check');
+}
+
+{
+  let actionCalls = 0;
+  const result = await runAuthorizedUserJobAction(
+    'user-a',
+    'missing',
+    async () => null,
+    async () => true,
+    async () => { actionCalls += 1; return undefined; },
+  );
+  assert.deepEqual(result, { ok: false, reason: 'not_found' });
+  assert.equal(actionCalls, 0, 'missing job must never reach action');
+}

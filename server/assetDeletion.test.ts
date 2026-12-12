@@ -63,6 +63,20 @@ try {
   assert.equal(fs.readFileSync(targetPath, 'utf8'), 'do not remove target');
   assert.equal(fs.lstatSync(symlinkPath).isSymbolicLink(), true);
 
+  // lstat must also detect a dangling link; existsSync follows it and returns false.
+  const danglingAsset = 'asset_dangling';
+  const danglingPath = path.join(dir, `${danglingAsset}.bin`);
+  fs.symlinkSync(path.join(dir, 'missing-target.bin'), danglingPath);
+  fs.writeFileSync(path.join(dir, `${danglingAsset}.meta.json`), JSON.stringify({
+    ownerId: owner, projectId: project, assetId: danglingAsset,
+  }));
+  assert.throws(
+    () => deleteOwnedAssetFiles({ baseDir: root, ownerId: owner, projectId: project, assetId: danglingAsset }),
+    /regular file/
+  );
+  assert.equal(fs.lstatSync(danglingPath).isSymbolicLink(), true);
+  assert.equal(fs.existsSync(path.join(dir, `${danglingAsset}.meta.json`)), true);
+
   const outside = path.join(root, 'outside');
   fs.mkdirSync(outside);
   const outsideAsset = 'asset_outside';

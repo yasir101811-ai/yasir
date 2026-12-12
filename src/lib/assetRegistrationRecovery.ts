@@ -9,6 +9,7 @@ export type AssetRegistrationIdentity = {
   sha256: string;
   rightsAuthorized: boolean;
   archived: boolean;
+  sourceType?: 'manual_upload' | 'sample_demo' | 'ai_generated';
 };
 
 /**
@@ -31,5 +32,6 @@ export function isEquivalentRegisteredAsset(
     value.byteSize === expected.byteSize &&
     value.sha256 === expected.sha256 &&
     value.rightsAuthorized === expected.rightsAuthorized &&
-    value.archived === expected.archived;
+    value.archived === expected.archived &&
+    value.sourceType === expected.sourceType;
 }

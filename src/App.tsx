@@ -126,6 +126,7 @@ export default function App() {
   const [authError, setAuthError] = useState('');
   const projectListRequestRef = useRef(0);
   const projectDataRequestRef = useRef(0);
+  const projectJobsRequestRef = useRef(0);
 
   // Appearance & Language Preferences
   const [theme, setTheme] = useState<'light' | 'dark'>(() =>
@@ -273,21 +274,35 @@ export default function App() {
   }, [activeProject, selectedEpisodeId, capabilities?.dailyUsed]);
 
   const refreshJobs = useCallback(async () => {
-    if (!activeProject || !auth.currentUser) return;
+    const uid = auth.currentUser?.uid;
+    if (!activeProject || !uid) return;
+    const projectId = activeProject.id;
+    const requestId = ++projectJobsRequestRef.current;
     try {
       const [{ jobs: serverJobs }, caps] = await Promise.all([
-        fetchProjectJobs(activeProject.id),
+        fetchProjectJobs(projectId),
         fetchCapabilities().catch(() => null),
       ]);
+      // Ignore late polling responses after a project switch or newer poll.
+      if (requestId !== projectJobsRequestRef.current || auth.currentUser?.uid !== uid) return;
       setJobs(serverJobs);
       if (caps) setCapabilities(caps);
       for (const j of serverJobs.slice(0, 12)) {
+        if (requestId !== projectJobsRequestRef.current || auth.currentUser?.uid !== uid) return;
         await syncJobToFirestore(j).catch(() => null);
       }
     } catch {
       // Ignore transient poll hiccup
     }
   }, [activeProject]);
+
+  useEffect(() => {
+    return () => {
+      // Invalidate in-flight reads as soon as the selected project or user changes.
+      projectDataRequestRef.current += 1;
+      projectJobsRequestRef.current += 1;
+    };
+  }, [activeProject?.id, user?.uid]);
 
   useEffect(() => {
     if (activeProject && user) {

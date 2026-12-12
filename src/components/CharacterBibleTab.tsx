@@ -466,7 +466,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
                 className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700"
               >
                 <Wand2 className="w-3.5 h-3.5" />
-                Expand Outline (Free Tier)
+                {isUrdu ? 'کہانی کا خاکہ بڑھائیں (مفت سہولت)' : 'Expand Outline (Free Tier)'}
               </button>
               <button
                 type="button"
@@ -483,7 +483,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
             <div className="lg:col-span-2 space-y-4">
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                  Logline
+                  {isUrdu ? 'کہانی کا خلاصہ' : 'Logline'}
                 </label>
                 <input
                   type="text"
@@ -504,7 +504,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
                   value={storyBible}
                   onChange={(e) => setStoryBible(e.target.value)}
                   maxLength={50000}
-                  placeholder="Document recurring settings, family dynamics, cultural nuances, visual palette, and continuity rules..."
+                  placeholder={isUrdu ? 'بار بار آنے والے مقامات، خاندانی تعلقات، ثقافتی پہلو، بصری انداز اور تسلسل کے اصول درج کریں...' : 'Document recurring settings, family dynamics, cultural nuances, visual palette, and continuity rules...'}
                   className="font-urdu w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-sm text-slate-900 dark:text-slate-100 leading-relaxed"
                 />
               </div>
@@ -519,7 +519,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
                   rows={4}
                   value={outlineNotes}
                   onChange={(e) => setOutlineNotes(e.target.value)}
-                  placeholder="Optional: e.g., Focus on Lahore haveli inheritance conflict and Act 2 cliffhanger."
+                  placeholder={isUrdu ? 'اختیاری: مثلاً لاہور کی حویلی کی وراثت کا تنازع اور دوسرے ایکٹ کا سنسنی خیز اختتام نمایاں کریں۔' : 'Optional: e.g., Focus on Lahore haveli inheritance conflict and Act 2 cliffhanger.'}
                   className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
                 />
               </div>
@@ -577,7 +577,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
                   type="text"
                   value={locTime}
                   onChange={(e) => setLocTime(e.target.value)}
-                  placeholder="Day/Night"
+                  placeholder={isUrdu ? 'دن/رات' : 'Day/Night'}
                   className="w-24 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100"
                 />
                 <button
@@ -650,7 +650,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
               >
                 {characters.map((c) => (
                   <option key={c.id} value={c.id}>
-                    [{c.permanentCharacterCode}] {c.name} {c.continuityLocked ? '(Locked)' : '(Unlocked)'}
+                    [{c.permanentCharacterCode}] {c.name} {c.continuityLocked ? (isUrdu ? '(لاک)' : '(Locked)') : (isUrdu ? '(اَن لاک)' : '(Unlocked)')}
                   </option>
                 ))}
               </select>
@@ -1060,7 +1060,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
                             </>
                           )}
                           <span>·</span>
-                          <span>Voice: {c.voiceProfileName} ({c.voiceDeliveryStyle || 'calm'})</span>
+                          <span>{isUrdu ? 'آواز:' : 'Voice:'} {c.voiceProfileName} ({c.voiceDeliveryStyle || 'calm'})</span>
                         </div>
                       </div>
 
@@ -1080,7 +1080,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
                             </>
                           ) : (
                             <>
-                              <Unlock className="w-3.5 h-3.5" /> Unlocked
+                              <Unlock className="w-3.5 h-3.5" /> {isUrdu ? 'اَن لاک' : 'Unlocked'}
                             </>
                           )}
                         </button>
@@ -1112,7 +1112,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
                               );
                               await onRefresh();
                             }}
-                            aria-label={`Delete ${c.name}`}
+                            aria-label={isUrdu ? `${c.name} کو حذف کریں` : `Delete ${c.name}`}
                             className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-red-700 dark:hover:text-red-400"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1130,12 +1130,12 @@ export const CharacterBibleTab: React.FC<Props> = ({
                       </div>
                       <div>
                         <span className="font-medium text-slate-800 dark:text-slate-200">{isUrdu ? 'لباس اور تعلقات: ' : 'Costume & Relationships: '}</span>
-                        {[c.wardrobeContinuity, c.relationships].filter(Boolean).join(' · ') || 'Not recorded'}
+                        {[c.wardrobeContinuity, c.relationships].filter(Boolean).join(' · ') || (isUrdu ? 'درج نہیں' : 'Not recorded')}
                       </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono text-slate-500 dark:text-slate-400 pt-1">
-                      <span>Voice Ref: {c.voiceProviderRef || 'human-actor-direct'}</span>
+                      <span>{isUrdu ? 'آواز کا حوالہ:' : 'Voice Ref:'} {c.voiceProviderRef || 'human-actor-direct'}</span>
                       {c.referenceAssetHash && (
                         <>
                           <span>·</span>

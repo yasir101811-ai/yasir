@@ -1434,7 +1434,7 @@ const VoiceRowEditor: React.FC<{
         >
           {VOICE_STYLES.map((st) => (
             <option key={st} value={st}>
-              {isUrdu ? ({ calm: 'پرسکون', emotional: 'جذباتی', angry: 'غصے والا', sad: 'اداس', happy: 'خوش', dramatic: 'ڈرامائی' }[st] || st) : st}
+              {isUrdu ? ({ calm: 'پرسکون', emotional: 'جذباتی', angry: 'غصے والا', sad: 'اداس', happy: 'خوش', dramatic: 'ڈرامائی', young: 'نوجوان', mature: 'بالغ', elderly: 'عمر رسیدہ' }[st] || st) : st}
             </option>
           ))}
         </select>

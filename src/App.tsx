@@ -271,9 +271,8 @@ export default function App() {
     if (eps.length > 0 && (!selectedEpisodeId || !eps.some((e) => e.id === selectedEpisodeId))) {
       setSelectedEpisodeId(eps[0].id);
     }
-    const totalBytes = ast.reduce((s, a) => s + (a.byteSize || 0), 0);
     await ensureUserProfile().catch(() => null);
-  }, [activeProject, selectedEpisodeId, capabilities?.dailyUsed]);
+  }, [activeProject, selectedEpisodeId]);
 
   const refreshJobs = useCallback(async () => {
     const uid = auth.currentUser?.uid;

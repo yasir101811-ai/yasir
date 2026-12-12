@@ -19,6 +19,7 @@ import { assertTextWithinLimit, MAX_ORIGINAL_STORY_CHARS, MAX_STORY_BIBLE_CHARS 
 import { assertProjectMediaCanBeDuplicated } from './projectDuplicateSafety';
 import { deleteManualAsset } from './api';
 import { assertCharacterReferenceSet } from './characterReferenceIntegrity';
+import { assertEpisodeSceneReferenceBindings } from './episodeSceneIntegrity';
 import type {
   CharacterProfile,
   DramaProject,
@@ -763,6 +764,9 @@ export async function updateEpisode(
   updates: Partial<Episode>
 ): Promise<void> {
   const path = `projects/${projectId}/episodes/${episodeId}`;
+  // Validate identity snapshots before the Firestore write. Keep validation outside
+  // the Firestore catch so actionable integrity errors are not masked.
+  if (updates.scenes !== undefined) assertEpisodeSceneReferenceBindings(updates.scenes);
   try {
     const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
     if (updates.episodeNumber !== undefined) {

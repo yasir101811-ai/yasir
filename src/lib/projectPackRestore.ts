@@ -135,7 +135,11 @@ function validateSnapshotCharacterContinuity(
         const characterHashes = character.additionalRefAssetHashes && typeof character.additionalRefAssetHashes === 'object'
           && !Array.isArray(character.additionalRefAssetHashes)
           ? character.additionalRefAssetHashes as Record<string, unknown> : {};
-        for (const id of normalizedIds(character.additionalRefAssetIds, code)) {
+        const expectedAdditionalIds = normalizedIds(character.additionalRefAssetIds, code);
+        if (Object.keys(bindingHashes).some((id) => !expectedAdditionalIds.includes(id))) {
+          throw new Error(`ZIP میں ${code} کے سین میں غیر متعلقہ اضافی ریفرنس hash موجود ہے۔`);
+        }
+        for (const id of expectedAdditionalIds) {
           if (!same(bindingHashes[id], characterHashes[id])) {
             throw new Error(`ZIP میں ${code} کی اضافی سین ریفرنس تصویر مستقل لائبریری سے مختلف ہے۔`);
           }

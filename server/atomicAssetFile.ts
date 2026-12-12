@@ -9,7 +9,10 @@ import crypto from 'node:crypto';
  */
 export function writeNewFileAtomic(destination: string, bytes: Buffer): void {
   const directory = path.dirname(destination);
-  fs.mkdirSync(directory, { recursive: true });
+  const directoryStat = fs.lstatSync(directory);
+  if (!directoryStat.isDirectory() || directoryStat.isSymbolicLink()) {
+    throw new Error('Asset destination directory must be a real directory, not a symlink or special file.');
+  }
   const temporary = path.join(
     directory,
     `.tmp-${path.basename(destination)}-${process.pid}-${crypto.randomBytes(8).toString('hex')}`,

@@ -62,6 +62,21 @@ try {
   );
   assert.equal(fs.readFileSync(targetPath, 'utf8'), 'do not remove target');
   assert.equal(fs.lstatSync(symlinkPath).isSymbolicLink(), true);
+
+  const outside = path.join(root, 'outside');
+  fs.mkdirSync(outside);
+  const outsideAsset = 'asset_outside';
+  fs.writeFileSync(path.join(outside, `${outsideAsset}.bin`), 'outside protected');
+  fs.writeFileSync(path.join(outside, `${outsideAsset}.meta.json`), JSON.stringify({
+    ownerId: owner, projectId: project, assetId: outsideAsset,
+  }));
+  const symlinkOwner = 'user_link';
+  fs.symlinkSync(outside, path.join(root, symlinkOwner), 'dir');
+  assert.throws(
+    () => deleteOwnedAssetFiles({ baseDir: root, ownerId: symlinkOwner, projectId: project, assetId: outsideAsset }),
+    /real directory/
+  );
+  assert.equal(fs.readFileSync(path.join(outside, `${outsideAsset}.bin`), 'utf8'), 'outside protected');
 } finally {
   fs.rmSync(root, { recursive: true, force: true });
 }

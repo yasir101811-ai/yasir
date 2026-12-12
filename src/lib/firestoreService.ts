@@ -270,6 +270,7 @@ export async function duplicateDramaProject(sourceProject: DramaProject): Promis
         referenceAssetHash: c.referenceAssetHash,
         referenceImageName: c.referenceImageName,
         additionalRefAssetIds: c.additionalRefAssetIds,
+        additionalRefAssetHashes: c.additionalRefAssetHashes,
         continuityLocked: c.continuityLocked,
         rightsAuthorized: c.rightsAuthorized,
       },

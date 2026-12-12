@@ -132,11 +132,7 @@ service cloud.firestore {
         && (!('referenceAssetHash' in data) || (data.referenceAssetHash is string && data.referenceAssetHash.size() <= 128))
         && (!('referenceImageName' in data) || (data.referenceImageName is string && data.referenceImageName.size() <= 255))
         && (!('additionalRefAssetIds' in data) || (data.additionalRefAssetIds is list && data.additionalRefAssetIds.size() <= 6 && (data.additionalRefAssetIds.size() == 0 || data.additionalRefAssetIds[0] is string)))
-        && (!('additionalRefAssetHashes' in data) || (
-          data.additionalRefAssetHashes is map
-          && data.additionalRefAssetHashes.keys().size() <= 6
-          && data.additionalRefAssetHashes.keys().hasOnly(data.additionalRefAssetIds)
-        ))
+        && (!('additionalRefAssetHashes' in data) || data.additionalRefAssetHashes is map)
         && data.continuityLocked is bool
         && data.rightsAuthorized is bool;
     }
@@ -340,13 +336,7 @@ service cloud.firestore {
                   && incoming().additionalRefAssetIds.hasAll(existing().additionalRefAssetIds)
                 )
               )
-              && (
-                !('additionalRefAssetHashes' in existing())
-                || (
-                  'additionalRefAssetHashes' in incoming()
-                  && incoming().additionalRefAssetHashes.keys().hasAll(existing().additionalRefAssetHashes.keys())
-                )
-              )
+
             )
           )
           && incoming().diff(existing()).affectedKeys().hasOnly([

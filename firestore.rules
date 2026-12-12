@@ -343,7 +343,7 @@ service cloud.firestore {
             'name', 'role', 'ageRange', 'appearanceNotes',
             'facialFeatures', 'hairstyle', 'hairColour', 'bodyBuild', 'identifyingTraits',
             'wardrobeContinuity', 'speakingStyle', 'relationships', 'characterDevelopment',
-            'voiceProfileName', 'voiceTone', 'voiceDeliveryStyle', 'voiceProviderRef', 'voiceConsentVerified',
+            'voiceProfileName', 'voiceProfileId', 'voiceProfileRevision', 'voiceTone', 'voiceDeliveryStyle', 'voiceProviderRef', 'voiceConsentVerified',
             'referenceAssetId', 'referenceAssetHash', 'referenceImageName', 'additionalRefAssetIds',
             'additionalRefAssetHashes', 'continuityLocked', 'rightsAuthorized', 'updatedAt'
           ]);

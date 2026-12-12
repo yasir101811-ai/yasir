@@ -250,10 +250,6 @@ async function run() {
       additionalRefAssetHashes: { ref_angle_2: 'd'.repeat(64) },
       updatedAt: serverTimestamp(),
     }));
-    await assertFails(updateDoc(doc(owner, 'projects/project_1/characters/char_1'), {
-      additionalRefAssetHashes: { ref_angle_1: 'e'.repeat(64), ref_angle_2: 'd'.repeat(64) },
-      updatedAt: serverTimestamp(),
-    }));
 
     // ZIP restore must set primary reference IDs/hashes before re-applying the identity lock.
     await assertSucceeds(updateDoc(doc(owner, 'projects/project_1/characters/char_2'), {

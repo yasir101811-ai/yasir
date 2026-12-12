@@ -159,7 +159,7 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
           : `Extracted ${res.wordCount.toLocaleString()} words (${res.sourceType.toUpperCase()}). Review the extracted text below and click "Save Original Story" before analyzing.`
       );
     } catch (err) {
-      setExtractError(err instanceof Error ? err.message : 'Story extraction failed.');
+      setExtractError(err instanceof Error ? err.message : (isUrdu ? 'کہانی سے متن حاصل نہیں ہو سکا۔' : 'Story extraction failed.'));
     } finally {
       setExtracting(false);
     }
@@ -167,7 +167,7 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
 
   const handleSaveOriginalStory = async () => {
     if (!storyDraft.trim()) {
-      setStoryStatusMsg('Please write, paste, or extract your original story first.');
+      setStoryStatusMsg(isUrdu ? 'پہلے اپنی اصل کہانی لکھیں، پیسٹ کریں یا فائل سے متن حاصل کریں۔' : 'Please write, paste, or extract your original story first.');
       return;
     }
     setSavingStory(true);
@@ -205,12 +205,16 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
       await updateDramaProject(project.id, { storyAnalysis: next });
       await onRefresh();
       setAnalysisMsg(
-        reviewed
-          ? 'Story analysis reviewed and approved. Proceed to Character Library or Episode Planning.'
-          : 'Story analysis draft saved to Firestore.'
+        isUrdu
+          ? (reviewed
+            ? 'کہانی کا تجزیہ دیکھ کر منظور کر لیا گیا ہے۔ اب کرداروں کی لائبریری یا اقساط کی منصوبہ بندی پر جائیں۔'
+            : 'کہانی کے تجزیے کا مسودہ Firestore میں محفوظ ہو گیا ہے۔')
+          : (reviewed
+            ? 'Story analysis reviewed and approved. Proceed to Character Library or Episode Planning.'
+            : 'Story analysis draft saved to Firestore.')
       );
     } catch (err) {
-      setAnalysisMsg(err instanceof Error ? err.message : 'Could not save analysis.');
+      setAnalysisMsg(err instanceof Error ? err.message : (isUrdu ? 'تجزیہ محفوظ نہیں ہو سکا۔' : 'Could not save analysis.'));
     } finally {
       setSavingAnalysis(false);
     }

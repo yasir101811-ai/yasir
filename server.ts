@@ -10,7 +10,7 @@ import { initializeApp as initializeAdminApp, getApps as getAdminApps, getApp as
 import { getAuth as getAdminAuth } from 'firebase-admin/auth';
 import { getFirestore as getAdminFirestore } from 'firebase-admin/firestore';
 import { verifyProjectOwnership } from './server/projectOwnership.ts';
-import { getAuthorizedUserJob } from './server/jobProjectAccess.ts';
+import { getAuthorizedUserJob, runAuthorizedUserJobAction } from './server/jobProjectAccess.ts';
 import {
   FREE_MODE_DAILY_LIMIT,
   FREE_TIER_MODELS,
@@ -425,16 +425,16 @@ async function startServer() {
     try {
       // Check the user-scoped job and its current Firestore project owner
       // before retryUserJob can reserve quota or mutate the persisted job.
-      const access = await getAuthorizedUserJob(
+      const result = await runAuthorizedUserJobAction(
         req.uid!, req.params.id, getUserJob,
         (projectId) => ensureProjectOwner(req, res, projectId),
+        () => retryUserJob(req.uid!, req.params.id),
       );
-      if (!access.ok) {
-        if (access.reason === 'not_found') res.status(404).json({ error: 'Job not found.' });
+      if (!result.ok) {
+        if (result.reason === 'not_found') res.status(404).json({ error: 'Job not found.' });
         return;
       }
-      const job = await retryUserJob(req.uid!, req.params.id);
-      res.json({ job, usage: getUserUsage(req.uid!) });
+      res.json({ job: result.value, usage: getUserUsage(req.uid!) });
     } catch (err) {
       res.status(400).json({ error: err instanceof Error ? err.message : 'Retry failed.' });
     }
@@ -448,16 +448,16 @@ async function startServer() {
     try {
       // Verify Firestore ownership before cancelUserJob changes job state or
       // releases any quota reservations.
-      const access = await getAuthorizedUserJob(
+      const result = await runAuthorizedUserJobAction(
         req.uid!, req.params.id, getUserJob,
         (projectId) => ensureProjectOwner(req, res, projectId),
+        () => cancelUserJob(req.uid!, req.params.id),
       );
-      if (!access.ok) {
-        if (access.reason === 'not_found') res.status(404).json({ error: 'Job not found.' });
+      if (!result.ok) {
+        if (result.reason === 'not_found') res.status(404).json({ error: 'Job not found.' });
         return;
       }
-      const job = await cancelUserJob(req.uid!, req.params.id);
-      res.json({ job });
+      res.json({ job: result.value });
     } catch (err) {
       res.status(400).json({ error: err instanceof Error ? err.message : 'Cancel failed.' });
     }

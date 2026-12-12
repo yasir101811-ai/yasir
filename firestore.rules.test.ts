@@ -89,6 +89,7 @@ async function seedLockedCharacter(ownerId: string) {
       referenceAssetHash: 'a'.repeat(64),
       referenceImageName: 'amina-reference.png',
       additionalRefAssetIds: ['ref_angle_1'],
+      additionalRefAssetHashes: { ref_angle_1: 'c'.repeat(64) },
       continuityLocked: true,
       rightsAuthorized: true,
       createdAt: new Date(),
@@ -248,10 +249,12 @@ async function run() {
     }));
     await assertSucceeds(updateDoc(doc(owner, 'projects/project_1/characters/char_1'), {
       additionalRefAssetIds: ['ref_angle_1', 'ref_angle_2'],
+      additionalRefAssetHashes: { ref_angle_1: 'c'.repeat(64), ref_angle_2: 'd'.repeat(64) },
       updatedAt: serverTimestamp(),
     }));
     await assertFails(updateDoc(doc(owner, 'projects/project_1/characters/char_1'), {
       additionalRefAssetIds: ['ref_angle_2'],
+      additionalRefAssetHashes: { ref_angle_2: 'd'.repeat(64) },
       updatedAt: serverTimestamp(),
     }));
 

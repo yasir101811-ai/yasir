@@ -199,13 +199,16 @@ export default function App() {
   }, []);
 
   const loadProjects = useCallback(async () => {
-    if (!auth.currentUser) return;
+    const uid = auth.currentUser?.uid;
+    if (!uid) return;
     setLoadingProjects(true);
     try {
       const [list, caps] = await Promise.all([
         listUserProjects(),
         fetchCapabilities().catch(() => null),
       ]);
+      // Ignore results from a session that was signed out or replaced while loading.
+      if (auth.currentUser?.uid !== uid) return;
       setProjects(list);
       if (caps) {
         setCapabilities(caps);
@@ -242,13 +245,17 @@ export default function App() {
   const activeProject = projects.find((p) => p.id === selectedProjectId) ?? null;
 
   const refreshProjectData = useCallback(async () => {
-    if (!activeProject || !auth.currentUser) return;
+    const uid = auth.currentUser?.uid;
+    if (!activeProject || !uid) return;
+    const projectId = activeProject.id;
     const [chars, eps, ast, exps] = await Promise.all([
-      listProjectCharacters(activeProject.id),
-      listProjectEpisodes(activeProject.id),
-      listProjectAssets(activeProject.id),
-      listProjectExports(activeProject.id),
+      listProjectCharacters(projectId),
+      listProjectEpisodes(projectId),
+      listProjectAssets(projectId),
+      listProjectExports(projectId),
     ]);
+    // A late Firestore response must not repopulate another user's signed-out UI.
+    if (auth.currentUser?.uid !== uid) return;
     setCharacters(chars);
     setEpisodes(eps);
     setAssets(ast);

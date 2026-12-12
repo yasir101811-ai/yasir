@@ -2,6 +2,7 @@ import React from 'react';
 import { Lock } from 'lucide-react';
 
 interface Props {
+  lang?: 'en' | 'ur';
   featureName: string;
   unavailableMessage?: string;
   freeAlternative: string;
@@ -10,8 +11,9 @@ interface Props {
 }
 
 export const PaidFeatureNotice: React.FC<Props> = ({
+  lang = 'en',
   featureName,
-  unavailableMessage = 'This feature is unavailable in Free Mode.',
+  unavailableMessage,
   freeAlternative,
   actionLabel,
   onAction,
@@ -24,10 +26,10 @@ export const PaidFeatureNotice: React.FC<Props> = ({
           <span>{featureName}</span>
         </div>
         <p className="text-xs font-medium text-amber-800 dark:text-amber-300">
-          {unavailableMessage}
+          {unavailableMessage || (lang === 'ur' ? 'یہ سہولت مفت موڈ میں دستیاب نہیں۔' : 'This feature is unavailable in Free Mode.')}
         </p>
         <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-          Free alternative: {freeAlternative}
+          {lang === 'ur' ? 'مفت متبادل: ' : 'Free alternative: '}{freeAlternative}
         </p>
       </div>
       {actionLabel && onAction && (

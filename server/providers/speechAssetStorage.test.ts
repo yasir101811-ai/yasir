@@ -38,5 +38,24 @@ try {
  await assert.rejects(unavailable({request,audio}),/ownership could not be verified/);
  const bad=createOwnerScopedSpeechAssetPersister({baseDir:root,ownerId:'user_123',verifyProjectOwner:()=>true,createAssetId:()=> '../bad'});
  await assert.rejects(bad({request,audio}),/invalid ID/);
- console.log('Owner-scoped speech asset tests passed: WAV structure, size, model, metadata and path validation.');
+ 
+ // Existing asset IDs must never overwrite user data. A metadata collision after
+ // the binary publish must roll back only the newly written binary.
+ const collisionDir=path.join(root,'assets','user_123','project_1');
+ fs.mkdirSync(collisionDir,{recursive:true});
+ const existingBinary=Buffer.from('keep existing asset');
+ fs.writeFileSync(path.join(collisionDir,'speech_collision.bin'),existingBinary);
+ const binaryCollision=createOwnerScopedSpeechAssetPersister({baseDir:root,ownerId:'user_123',verifyProjectOwner:()=>true,createAssetId:()=> 'speech_collision'});
+ await assert.rejects(binaryCollision({request,audio}),/EEXIST/);
+ assert.deepEqual(fs.readFileSync(path.join(collisionDir,'speech_collision.bin')),existingBinary);
+ assert.equal(fs.existsSync(path.join(collisionDir,'speech_collision.meta.json')),false);
+
+ const existingMetadata=Buffer.from(JSON.stringify({assetId:'speech_meta_collision',ownerId:'user_123',projectId:'project_1',preserve:true}));
+ fs.writeFileSync(path.join(collisionDir,'speech_meta_collision.meta.json'),existingMetadata);
+ const metadataCollision=createOwnerScopedSpeechAssetPersister({baseDir:root,ownerId:'user_123',verifyProjectOwner:()=>true,createAssetId:()=> 'speech_meta_collision'});
+ await assert.rejects(metadataCollision({request,audio}),/EEXIST/);
+ assert.equal(fs.existsSync(path.join(collisionDir,'speech_meta_collision.bin')),false);
+ assert.deepEqual(fs.readFileSync(path.join(collisionDir,'speech_meta_collision.meta.json')),existingMetadata);
+
+console.log('Owner-scoped speech asset tests passed: WAV structure, size, model, metadata and path validation.');
 } finally { fs.rmSync(root,{recursive:true,force:true}); }

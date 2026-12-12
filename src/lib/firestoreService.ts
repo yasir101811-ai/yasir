@@ -354,69 +354,79 @@ export async function restoreProjectFromBackup(backup: {
     syntheticDisclosureRequired: Boolean(p.syntheticDisclosureRequired),
   });
 
-  if (p.storyAnalysis || p.locations) {
-    await updateDramaProject(restored.id, {
-      ...(p.storyAnalysis ? { storyAnalysis: p.storyAnalysis } : {}),
-      ...(p.locations ? { locations: p.locations } : {}),
-    });
-  }
+  try {
+    if (p.storyAnalysis || p.locations) {
+      await updateDramaProject(restored.id, {
+        ...(p.storyAnalysis ? { storyAnalysis: p.storyAnalysis } : {}),
+        ...(p.locations ? { locations: p.locations } : {}),
+      });
+    }
 
-  const chars = backup.characters || [];
-  for (let i = 0; i < chars.length; i++) {
-    const c = chars[i];
-    await createCharacterProfile(
-      restored.id,
-      {
-        permanentCharacterCode: c.permanentCharacterCode || `CHAR-${String(i + 1).padStart(3, '0')}`,
-        name: c.name || `Character ${i + 1}`,
-        role: c.role || 'Supporting',
-        ageRange: c.ageRange,
-        appearanceNotes: c.appearanceNotes,
-        facialFeatures: c.facialFeatures,
-        hairstyle: c.hairstyle,
-        hairColour: c.hairColour,
-        bodyBuild: c.bodyBuild,
-        identifyingTraits: c.identifyingTraits,
-        wardrobeContinuity: c.wardrobeContinuity,
-        speakingStyle: c.speakingStyle,
-        relationships: c.relationships,
-        characterDevelopment: c.characterDevelopment,
-        voiceProfileName: c.voiceProfileName || `${c.name || 'Char'}-Voice`,
-        voiceTone: c.voiceTone,
-        voiceDeliveryStyle: c.voiceDeliveryStyle,
-        voiceProviderRef: c.voiceProviderRef,
-        voiceConsentVerified: c.voiceConsentVerified,
-        continuityLocked: Boolean(c.continuityLocked),
-        rightsAuthorized: Boolean(c.rightsAuthorized),
-      },
-      i + 1
-    );
-  }
+    const chars = backup.characters || [];
+    for (let i = 0; i < chars.length; i++) {
+      const c = chars[i];
+      await createCharacterProfile(
+        restored.id,
+        {
+          permanentCharacterCode: c.permanentCharacterCode || `CHAR-${String(i + 1).padStart(3, '0')}`,
+          name: c.name || `Character ${i + 1}`,
+          role: c.role || 'Supporting',
+          ageRange: c.ageRange,
+          appearanceNotes: c.appearanceNotes,
+          facialFeatures: c.facialFeatures,
+          hairstyle: c.hairstyle,
+          hairColour: c.hairColour,
+          bodyBuild: c.bodyBuild,
+          identifyingTraits: c.identifyingTraits,
+          wardrobeContinuity: c.wardrobeContinuity,
+          speakingStyle: c.speakingStyle,
+          relationships: c.relationships,
+          characterDevelopment: c.characterDevelopment,
+          voiceProfileName: c.voiceProfileName || `${c.name || 'Char'}-Voice`,
+          voiceTone: c.voiceTone,
+          voiceDeliveryStyle: c.voiceDeliveryStyle,
+          voiceProviderRef: c.voiceProviderRef,
+          voiceConsentVerified: c.voiceConsentVerified,
+          continuityLocked: Boolean(c.continuityLocked),
+          rightsAuthorized: Boolean(c.rightsAuthorized),
+        },
+        i + 1
+      );
+    }
 
-  const eps = backup.episodes || [];
-  for (let i = 0; i < eps.length; i++) {
-    const ep = eps[i];
-    const createdEp = await createEpisode(
-      restored.id,
-      {
-        episodeNumber: ep.episodeNumber || i + 1,
-        title: ep.title || `Episode ${i + 1}`,
-        synopsis: ep.synopsis || '',
-        targetDurationMinutes: ep.targetDurationMinutes,
-        storyDivisionSummary: ep.storyDivisionSummary,
-      },
-      i + 1
-    );
-    await updateEpisode(restored.id, createdEp.id, {
-      urduScript: ep.urduScript || '',
-      voiceDirectionNotes: ep.voiceDirectionNotes || '',
-      scenes: ep.scenes || [],
-      reviewStatus: ep.reviewStatus || 'draft',
-      status: ep.status || 'planning',
-    });
-  }
+    const eps = backup.episodes || [];
+    for (let i = 0; i < eps.length; i++) {
+      const ep = eps[i];
+      const createdEp = await createEpisode(
+        restored.id,
+        {
+          episodeNumber: ep.episodeNumber || i + 1,
+          title: ep.title || `Episode ${i + 1}`,
+          synopsis: ep.synopsis || '',
+          targetDurationMinutes: ep.targetDurationMinutes,
+          storyDivisionSummary: ep.storyDivisionSummary,
+        },
+        i + 1
+      );
+      await updateEpisode(restored.id, createdEp.id, {
+        urduScript: ep.urduScript || '',
+        voiceDirectionNotes: ep.voiceDirectionNotes || '',
+        scenes: ep.scenes || [],
+        reviewStatus: ep.reviewStatus || 'draft',
+        status: ep.status || 'planning',
+      });
+    }
 
-  return restored;
+    return restored;
+  } catch (error) {
+    try {
+      await deleteDramaProjectSafely(restored.id);
+    } catch (cleanupError) {
+      const detail = cleanupError instanceof Error ? cleanupError.message : String(cleanupError);
+      throw new Error(`Restore failed and partial project cleanup also failed: ${detail}`);
+    }
+    throw error;
+  }
 }
 
 export async function listProjectCharacters(projectId: string): Promise<CharacterProfile[]> {

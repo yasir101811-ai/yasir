@@ -1,4 +1,5 @@
-export const MAX_AUTOMATED_STORY_CHARS = 100000;
+export const MAX_AUTOMATED_STORY_CHARS = 180000;
+export const MAX_EPISODE_PLAN_CHARS = 100000;
 
 export interface StoryLimitPayload {
   originalStory?: string;
@@ -37,7 +38,12 @@ export function getAutomaticStoryLimitError(
   payload: StoryLimitPayload
 ): string | null {
   const totalChars = getAutomaticStoryTextLength(jobType, payload);
-  if (totalChars <= MAX_AUTOMATED_STORY_CHARS) return null;
+  const maximum = jobType === 'full_story_analysis'
+    ? MAX_AUTOMATED_STORY_CHARS
+    : jobType === 'episode_plan'
+      ? MAX_EPISODE_PLAN_CHARS
+      : MAX_AUTOMATED_STORY_CHARS;
+  if (totalChars <= maximum) return null;
 
-  return `Automatic story processing currently supports at most ${MAX_AUTOMATED_STORY_CHARS.toLocaleString()} combined source characters for this operation. This request contains ${totalChars.toLocaleString()} characters and was not queued. The app will not silently analyze only part of your story; use the manual workflow until safe long-story processing is available.`;
+  return `Automatic story processing currently supports at most ${maximum.toLocaleString()} combined source characters for this operation. This request contains ${totalChars.toLocaleString()} characters and was not queued. The app will not silently analyze only part of your story; shorten the source or split it into separate projects.`;
 }

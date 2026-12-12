@@ -1,3 +1,14 @@
+## Latest verification — 2026-12-12 (strict Free Mode container health assertions)
+
+- Tested commit: `71514f5ba2c5ec12cdb1bc194a2bcdb52e97abb8` on `audit/production-readiness-2026-12-11`.
+- GitHub Actions run [48992358996](https://github.com/yasir101811-ai/yasir/actions/runs/48992358996) completed with conclusion **success**: all **52 substantive workflow steps passed, 0 failed** (the GitHub job display includes an additional final bookkeeping step).
+- The running Docker container health smoke test now asserts `ok: true`, the expected API service name, `freeMode: true`, `paidFeaturesEnabled: false`, and a non-empty model allowlist. Docker image build and this runtime assertion both passed.
+- This remains repository CI only. It does not verify live AI-provider entitlement, automated image/video generation, Urdu TTS, lip-sync, authenticated Chrome acceptance, or durable hosting across redeploys.
+- PR #1 remains open and Draft; `main` remains untouched. No merge, deployment, billing activation, or paid service use occurred.
+- Release state remains **NOT READY FOR PRODUCTION**.
+
+---
+
 ## Latest verification — 2026-12-12 (Docker container health smoke test)
 
 - Tested commit: `5c55d9c1af9e26c74fdf5d4c33aec003ff225797` on `audit/production-readiness-2026-12-11`.

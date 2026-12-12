@@ -5,6 +5,27 @@ Release state: **NOT READY FOR PRODUCTION**
 Operating constraint: **Strict Free Mode** — no paid API usage, billing activation, credit card, or Firebase Blaze upgrade.
 Delivery target: **Chrome browser only** on desktop/laptop and mobile. No PWA install flow, APK, or desktop installer.
 
+## Latest verification — 2026-12-12 (project media deletion safety)
+
+- Tested commit: `215ceb71ea8c5b7a54daed8e60b7205928c7a578` on `audit/production-readiness-2026-12-11`.
+- GitHub Actions run [48943953148](https://github.com/yasir101811-ai/yasir/actions/runs/48943953148) completed with conclusion **success**: **47/47 workflow steps passed, 0 failed**.
+- The run includes TypeScript, API response and Google sign-in error tests, Firestore Rules lint and emulator tests, story-analysis/chunk-worker/quota/recovery tests, character identity/reference integrity, ZIP restore/media integrity, duplicate-project safety, owner-verified asset deletion, storage path and single-instance safeguards, browser production build, Docker image build, and a running-container `/api/health` smoke test.
+- Firestore Emulator tests now verify asset records cannot be deleted before owner archiving, other users cannot archive/delete the asset, and the owner can delete the record after archiving.
+- Project deletion now removes each media binary through the authenticated owner-verified API before deleting its Firestore asset record; a failed file verification/deletion stops project deletion so the project remains available for retry.
+- This is repository CI verification only. It does not publish a live website or verify authenticated Chrome acceptance, the user's live Firebase configuration, actual AI provider entitlement, or durable free hosting.
+- PR #1 remains open and Draft; `main` remains untouched. No merge, deployment, billing activation, or paid service use occurred.
+- Automated image/video generation, Urdu TTS, and lip-sync providers remain unconnected. Current media workflow uses prompts/scripts and manual uploads.
+- Release state remains **NOT READY FOR PRODUCTION** until the external release gates below are completed.
+
+---
+
+# Dastaan Studio — Current Verified Status
+
+Last updated: 2026-12-12
+Release state: **NOT READY FOR PRODUCTION**
+Operating constraint: **Strict Free Mode** — no paid API usage, billing activation, credit card, or Firebase Blaze upgrade.
+Delivery target: **Chrome browser only** on desktop/laptop and mobile. No PWA install flow, APK, or desktop installer.
+
 ## Latest verification — 2026-12-12 (API response parser CI)
 
 - Branch: `audit/production-readiness-2026-12-11`.

@@ -7,37 +7,46 @@ Delivery target: **Chrome browser only** on desktop/laptop and mobile. No PWA in
 
 ## Current active checkpoint (2026-12-12)
 
-- Active branch: `audit/production-readiness-2026-12-11`; current head: `bc920796bf52911007c459b96e17a01fabdcb5e4`.
+- Active branch: `audit/production-readiness-2026-12-11`; verified head: `eff8942f1fea85c8e681e10b033407fbd00d0932`.
 - Draft PR #1 remains open. `main` is untouched. No deployment has been performed.
-- Latest PR CI run for the current head is not yet confirmed; the latest observed run `48926041866` was still initializing on an earlier head. Do not mark the current head green until its own run completes. Earlier runs on superseded commits are not proof for this head.
-- CI now avoids redundant push checks on the audit branch (PR checks remain enabled; main push checks remain enabled) and uses a PR-number concurrency group to cancel superseded checks.
-- Added `server/assetDeletion.ts` as a separately tested owner-verified media deletion helper. It validates owner/project/asset identifiers, confirms owner/project/asset metadata, refuses missing metadata and symlinked/special files, and now refuses symlinked storage directories. `server/assetDeletion.test.ts` covers absent/idempotent deletion, successful deletion, owner mismatch, missing metadata, traversal identifiers, file symlinks, and directory symlinks. CI runs `npm run test:asset-deletion`.
-- ZIP Restore now checks the declared expanded size from ZIP central-directory metadata before extracting entries. JSZip's eager CRC pre-scan is disabled because it can decompress entries before those limits are applied; each extracted file is still verified against the SHA-256 manifest.
-- Added a browser test with a highly compressible entry larger than the 35 MiB per-file limit; it must be rejected before entry extraction.
-- ZIP Restore failure cleanup now attempts to remove uploaded media through an authenticated, owner-metadata-verified DELETE endpoint, remove corresponding Firestore asset records, and delete the partially restored project. If cleanup itself fails, the UI reports the cleanup error. The underlying restore routine also removes a partially created project if character/episode restoration fails before returning its ID.
-- The authenticated asset DELETE endpoint refuses invalid IDs, missing ownership metadata, and owner/project/asset mismatches; it is idempotent when both files are already absent.
-- Recent implementation commits (in branch order): `e4cd3c7` expanded ZIP size precheck; `64a639c` defer CRC scanning until after size checks; `28c5a91` oversized ZIP-entry test; `6ac190a` owner-verified asset deletion endpoint; `e9dc3a2` client deletion request; `75ae1dd` rollback partial Firestore project restore; `749929c` restore UI media/project cleanup; `1493f43` cleanup guard; `cb967a1` isolated owner-verified asset deletion helper; `8b3b3bc` deletion tests; `53408fc` CI concurrency and duplicate-run reduction; `5d18b9c` reject symlinked storage directories; `2f13657` raise full-story analysis limit to 180k while retaining 100k episode-plan limit; `9820eb9` exercise 180k worker integration; `bc92079` update planning-test evidence.
-- No live browser acceptance has yet been demonstrated. CI is repository-level evidence only.
-- The earlier sections below contain historical checkpoint notes from 2026-12-11; where they conflict with this current checkpoint or later commits, this section takes precedence.
+- Latest PR CI run `48929670579` completed successfully on this exact head. All 40 workflow steps passed, including TypeScript, story/worker/quota recovery suites, Firestore emulator rules, character identity/export checks, ZIP restore validation, asset deletion tests, browser production build, Docker image build, and a running-container `/api/health` smoke test. This proves repository/container CI only; it is not a live deployment or authenticated browser acceptance.
+- ZIP restore rejects unsafe paths, nested ZIPs, oversized expanded entries before decompression, unmanifested files, and SHA-256 mismatches. Restore cleanup attempts authenticated media deletion, Firestore asset-record cleanup, and partial-project deletion; cleanup failures are surfaced.
+- Owner-verified media deletion validates IDs and ownership metadata, refuses unsafe/symlinked paths, and is idempotent when files are already absent. Unit tests and HTTP status-mapping tests pass.
+- Full-story analysis is wired through a persisted sequential worker for source text up to 180,000 characters, with at most 16 chunks, per-attempt quota reservations, ordered merge, and recovery tests. Episode planning remains a single request capped at 100,000 combined source characters. Semantic continuity quality from a real provider remains unverified.
+- Character profiles retain permanent IDs, locked visual identity fields, reference asset IDs/hashes, and scene bindings. Tests verify application/security-rule continuity safeguards; they do not prove generated media will preserve the same face.
+- No live browser acceptance has been demonstrated. The available CI does not sign in to the user's Firebase account or exercise desktop/mobile Chrome interactively.
 
-## Remaining work — ordered
+## Remaining release blockers — external access or explicit decisions required
 
-1. Complete Push and PR CI on `1493f43`; fix any actual failures and rerun.
-2. Add focused automated coverage for the authenticated asset deletion route and the ZIP restore cleanup path, including ownership mismatch, missing metadata, already-absent files, and cleanup failure reporting.
-3. Re-check ZIP parser metadata assumptions against the installed JSZip version; retain pre-decompression size enforcement and SHA-256 verification.
-4. Run a complete authenticated browser acceptance pass in Chrome desktop and mobile for sign-in, story import (TXT/DOCX/PDF), exact story preservation, project save/reload, character reference persistence, episode editing, media upload/download, JSON restore, ZIP restore and failure rollback.
-5. Confirm actual free-tier Gemini entitlement with the user's existing credentials only; never activate billing. Provider access is still unverified until a real successful request.
-6. Verify whether a truly free HTTPS host with durable persistent storage is available. Do not use ephemeral storage, paid hosting, paid APIs, or Firebase Blaze.
-7. Verify Firebase Admin credentials, authorized HTTPS domain, deployed Firestore rules, persistent-volume restart and backup behavior on the chosen host.
-8. Only after all release gates pass, ask for explicit approval before changing the Draft PR, merging, or deploying.
+1. **Live authenticated browser acceptance:** sign-in, story import (TXT/DOCX/PDF), exact text preservation, save/reload, character references, episode editing, media upload/download, JSON/ZIP restore, and rollback must be tested in desktop and mobile Chrome using the user's authorized Firebase account.
+2. **AI provider access:** actual free-tier Gemini entitlement must be tested with the user's existing credentials only. The app's model allowlist is not provider entitlement. Do not activate billing or paid fallbacks.
+3. **Free production hosting:** select and verify a genuinely free HTTPS host with durable persistent storage. No suitable host/storage combination has been verified; ephemeral storage is not acceptable.
+4. **Live Firebase configuration:** verify Admin credentials, authorized HTTPS domain, deployed Firestore rules, persistent-volume restart, and backup/restore on the selected host.
+5. **AI media providers:** automated image/video generation, Urdu TTS, and lip-sync are not connected to verified providers. Current production workflow is prompt/script preparation plus manual MP4/WAV/MP3 upload.
+6. **Release authorization:** PR #1 remains Draft and unmerged. Do not merge or deploy without explicit user approval after the above gates pass.
 
 ## Non-negotiable limitations
 
-- Automated video generation, image generation, Urdu TTS, and lip-sync are not connected to verified providers. Current video/audio workflow is manual upload plus prompts/scripts.
-- Character identity fields, persistent references, IDs, hashes, and scene bindings are protected and tested in application logic/security rules. This does **not** prove that generated video/image outputs preserve the same face or appearance across episodes; no reference-conditioned generation provider has been integrated and tested.
-- The app is not production-ready or live-deployed. Do not claim otherwise.
-- Full-story analysis is now configured for up to 180,000 characters through the persisted 16-chunk worker, with per-chunk quota reservations and recovery; single-call episode planning remains capped at 100,000 combined characters. A deterministic JobStore integration test now exercises an exact 180,000-character Urdu source through chunk planning, worker calls, merge, and quota settlement. The new 180k integration test is awaiting CI confirmation; real provider entitlement and authenticated browser acceptance remain unverified.
-- Jobs/quota/media currently rely on local storage safeguards and a single server process; durable redeploy behavior and cross-file transaction guarantees are not established.
+- Strict zero-cost mode remains in force. No paid APIs, subscriptions, billing activation, credit card, paid hosting, or Firebase Blaze.
+- Automated video/image generation, Urdu TTS, and lip-sync are not available until compatible providers are connected and tested within the free-cost constraint. Never imply these are already working.
+- Character identity locks and reference hashes protect stored profiles and planning payloads; visual identity consistency in generated video is not proven without a reference-conditioned generation provider and end-to-end tests.
+- Jobs, quota, and media use local storage safeguards and a single server process. Durable redeploy behavior, cross-file transactions, and multi-instance operation are not established.
+- No live website URL exists yet. The successful Docker smoke test runs only inside GitHub Actions and does not publish the app.
+- The app is not production-ready until all external release gates above are verified.
+
+## Verified CI evidence
+
+- Workflow: `Browser App Checks`
+- Run: https://github.com/yasir101811-ai/yasir/actions/runs/48929670579
+- Commit: `eff8942f1fea85c8e681e10b033407fbd00d0932`
+- Result: **40/40 workflow steps successful**, including Docker build and container health smoke test.
+- Draft PR: https://github.com/yasir101811-ai/yasir/pull/1
+
+## Change-control
+
+- Keep all work on `audit/production-readiness-2026-12-11`.
+- Keep `main` untouched until release gates pass.
+- Keep PR #1 Draft; merging and deployment require explicit user approval.
 
 
 Last updated: 2026-12-11 (deployment container smoke test verified)

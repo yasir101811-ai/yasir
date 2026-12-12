@@ -1,9 +1,11 @@
-import { Router, type Request, type RequestHandler, type Response } from 'express';
+import { Router, type NextFunction, type Request, type RequestHandler, type Response } from 'express';
 import { getAuthorizedUserJob, runAuthorizedUserJobAction } from './jobProjectAccess.ts';
 import type { PersistedJob } from './jobStore.ts';
 
-interface AuthenticatedJobRequest extends Request {
-  uid?: string;
+function asyncRoute(handler: (req: Request, res: Response) => Promise<void>): RequestHandler {
+  return (req, res, next: NextFunction) => {
+    void handler(req, res).catch(next);
+  };
 }
 
 export interface JobRoutesDependencies {
@@ -22,7 +24,7 @@ const SAFE_ID = /^[a-zA-Z0-9_-]{1,128}$/;
 export function createJobRouter(deps: JobRoutesDependencies) {
   const router = Router();
 
-  router.get('/', deps.requireAuth, async (req: AuthenticatedJobRequest, res) => {
+  router.get('/', deps.requireAuth, asyncRoute(async (req: Request, res) => {
     const projectId = typeof req.query.projectId === 'string' ? req.query.projectId : undefined;
     if (projectId && !SAFE_ID.test(projectId)) {
       res.status(400).json({ error: 'Invalid projectId filter.' });
@@ -38,9 +40,9 @@ export function createJobRouter(deps: JobRoutesDependencies) {
       }
     }
     res.json({ jobs, usage: deps.getUserUsage(uid) });
-  });
+  }));
 
-  router.get('/:id', deps.requireAuth, async (req: AuthenticatedJobRequest, res) => {
+  router.get('/:id', deps.requireAuth, asyncRoute(async (req: Request, res) => {
     if (!SAFE_ID.test(req.params.id)) {
       res.status(400).json({ error: 'Invalid job ID.' });
       return;
@@ -55,9 +57,9 @@ export function createJobRouter(deps: JobRoutesDependencies) {
       return;
     }
     res.json({ job: access.job });
-  });
+  }));
 
-  router.post('/:id/retry', deps.requireAuth, async (req: AuthenticatedJobRequest, res) => {
+  router.post('/:id/retry', deps.requireAuth, asyncRoute(async (req: Request, res) => {
     if (!SAFE_ID.test(req.params.id)) {
       res.status(400).json({ error: 'Invalid job ID.' });
       return;
@@ -77,9 +79,9 @@ export function createJobRouter(deps: JobRoutesDependencies) {
     } catch (err) {
       res.status(400).json({ error: err instanceof Error ? err.message : 'Retry failed.' });
     }
-  });
+  }));
 
-  router.post('/:id/cancel', deps.requireAuth, async (req: AuthenticatedJobRequest, res) => {
+  router.post('/:id/cancel', deps.requireAuth, asyncRoute(async (req: Request, res) => {
     if (!SAFE_ID.test(req.params.id)) {
       res.status(400).json({ error: 'Invalid job ID.' });
       return;
@@ -99,7 +101,7 @@ export function createJobRouter(deps: JobRoutesDependencies) {
     } catch (err) {
       res.status(400).json({ error: err instanceof Error ? err.message : 'Cancel failed.' });
     }
-  });
+  }));
 
   return router;
 }

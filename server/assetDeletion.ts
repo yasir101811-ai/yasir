@@ -20,7 +20,8 @@ export function deleteOwnedAssetFiles(input: {
   assetId: string;
 }): AssetDeletionResult {
   const { baseDir, ownerId, projectId, assetId } = input;
-  if (!ownerId || !/^[a-zA-Z0-9_-]{1,128}$/.test(projectId) ||
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(ownerId) ||
+      !/^[a-zA-Z0-9_-]{1,128}$/.test(projectId) ||
       !/^[a-zA-Z0-9_-]{1,128}$/.test(assetId)) {
     throw new Error('Invalid asset ownership or identifier.');
   }

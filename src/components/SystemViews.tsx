@@ -49,22 +49,22 @@ export const SystemViews: React.FC<Props> = ({
       const serverRes = await fetchDiagnostics();
       const clientChecks: DiagnosticCheckResult[] = [
         {
-          name: '{tx('Firestore Database Connection Config', 'فائر اسٹور ڈیٹابیس کنکشن کی ترتیب')}',
+          name: 'Firestore Database Connection Config',
           status: FIREBASE_DB_META.projectId ? 'pass' : 'fail',
-          detail: `{tx('Configured Firestore project', 'ترتیب شدہ Firestore پروجیکٹ')} ${FIREBASE_DB_META.projectId} / DB ${FIREBASE_DB_META.databaseId} (Shared-Quota Free Tier).`,
-          affectedFeature: '{tx('Projects, Characters, Story Bible & Episodes Persistence', 'پروجیکٹس، کردار، اسٹوری بائبل اور اقساط کا محفوظ رہنا')}',
+          detail: `Configured Firestore project ${FIREBASE_DB_META.projectId} / DB ${FIREBASE_DB_META.databaseId} (Shared-Quota Free Tier).`,
+          affectedFeature: 'Projects, Characters, Story Bible & Episodes Persistence',
         },
         {
-          name: '{tx('Browser Folder Picker (File System Access API)', 'براؤزر فولڈر منتخب کرنے کی سہولت (File System Access API)')}',
+          name: 'Browser Folder Picker (File System Access API)',
           status:
             typeof (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker === 'function'
               ? 'pass'
               : 'warn',
           detail:
             typeof (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker === 'function'
-              ? '{tx('showDirectoryPicker is available for direct local folder saving.', 'براہِ راست مقامی فولڈر میں محفوظ کرنے کے لیے showDirectoryPicker دستیاب ہے۔')}'
-              : '{tx('Direct folder picker is unavailable in this browser/iframe context; individual MP4 & flat ZIP downloads work normally.', 'اس براؤزر/iframe میں براہِ راست فولڈر منتخب کرنے کی سہولت دستیاب نہیں؛ الگ MP4 اور ZIP ڈاؤن لوڈ معمول کے مطابق کام کرتے ہیں۔')}',
-          affectedFeature: '{tx('Optional Save-to-Folder Action', 'اختیاری فولڈر میں محفوظ کرنے کی سہولت')}',
+              ? 'showDirectoryPicker is available for direct local folder saving.'
+              : 'Direct folder picker is unavailable in this browser/iframe context; individual MP4 & flat ZIP downloads work normally.',
+          affectedFeature: 'Optional Save-to-Folder Action',
         },
       ];
       setDiagChecks([...serverRes.checks, ...clientChecks]);
@@ -102,10 +102,10 @@ export const SystemViews: React.FC<Props> = ({
         <div className="border-b border-slate-200 dark:border-slate-800 pb-4">
           <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <Cpu className="w-5 h-5" />
-            {tx('16. Provider-Independent Media & AI Architecture', '16۔ فراہم کنندہ سے آزاد میڈیا اور AI نظام')}
+            16. Provider-Independent Media & AI Architecture
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            {tx('Swap or connect free local open-source providers via environment configuration without altering studio workflows. Paid providers remain blocked.', 'اسٹوڈیو کے طریقۂ کار بدلے بغیر ماحول کی ترتیبات سے مفت مقامی اوپن سورس فراہم کنندگان تبدیل یا منسلک کریں۔ بامعاوضہ فراہم کنندگان بند رہیں گے۔')}
+            {tx('Swap or connect free local open-source providers via environment configuration without altering studio workflows. Paid providers remain blocked.', 'اسٹوڈیو کا طریقۂ کار بدلے بغیر مفت مقامی اوپن سورس فراہم کنندگان تبدیل یا منسلک کریں۔ بامعاوضہ فراہم کنندگان بند رہیں گے۔')}
           </p>
         </div>
 
@@ -137,10 +137,10 @@ export const SystemViews: React.FC<Props> = ({
                 }`}
               >
                 {p.connected
-                  ? '{tx('VERIFIED CONNECTED', 'تصدیق شدہ منسلک')}'
+                  ? tx('VERIFIED CONNECTED', 'تصدیق شدہ منسلک')
                   : p.configured
-                    ? '{tx('CONFIGURED · NOT VERIFIED', 'ترتیب موجود · تصدیق نہیں ہوئی')}'
-                    : '{tx('NOT CONFIGURED', 'ترتیب موجود نہیں')}'}
+                    ? tx('CONFIGURED · NOT VERIFIED', 'ترتیب موجود · تصدیق نہیں ہوئی')
+                    : tx('NOT CONFIGURED', 'ترتیب موجود نہیں')}
               </span>
             </div>
           ))}
@@ -175,7 +175,7 @@ export const SystemViews: React.FC<Props> = ({
               </div>
               <div>{tx('Policy Allowlist (not proof of access):', 'پالیسی کی اجازت یافتہ فہرست (رسائی کا ثبوت نہیں):')} <span className="font-mono">gemini-4-hydrogen, local-llm</span></div>
               <div>{tx('Actual model access must be verified for this project in Live Diagnostics. A listed model is not a promise of free availability.', 'اس پروجیکٹ میں ماڈل کی حقیقی رسائی لائیو تشخیص سے جانچنا ضروری ہے۔ فہرست میں نام ہونا مفت دستیابی کی ضمانت نہیں۔')}</div>
-              <div>Paid Models: Hard-blocked with &ldquo;This feature is unavailable in Free Mode.&rdquo;</div>
+              <div>{tx('Paid Models: Hard-blocked with “This feature is unavailable in Free Mode.”', 'بامعاوضہ ماڈلز بند ہیں؛ یہ سہولت فری موڈ میں دستیاب نہیں۔')}</div>
               <div>Quota: {capabilities ? `${capabilities.dailyUsed}/${capabilities.dailyLimit} used/reserved today` : 'Tracked daily'}</div>
             </div>
           </div>
@@ -204,7 +204,7 @@ export const SystemViews: React.FC<Props> = ({
                         : 'text-amber-700 dark:text-amber-400'
                     }`}
                   >
-                    {feat.availableInFreeMode ? '{tx('FREE TIER', 'مفت درجہ')}' : '{tx('DISABLED IN FREE MODE', 'فری موڈ میں بند')}'}
+                    {feat.availableInFreeMode ? tx('FREE TIER', 'مفت درجہ') : tx('DISABLED IN FREE MODE', 'فری موڈ میں بند')}
                   </span>
                 </div>
               ))}
@@ -237,7 +237,7 @@ export const SystemViews: React.FC<Props> = ({
                   className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg"
                 >
                   <Clipboard className="w-3.5 h-3.5" />
-                  {copiedDiag ? '{tx('Copied JSON', 'JSON نقل ہو گیا')}' : '{tx('Copy Diagnostics', 'تشخیصی معلومات نقل کریں')}'}
+                  {copiedDiag ? tx('Copied JSON', 'JSON نقل ہو گیا') : tx('Copy Diagnostics', 'تشخیصی معلومات نقل کریں')}
                 </button>
                 <button
                   type="button"
@@ -256,7 +256,7 @@ export const SystemViews: React.FC<Props> = ({
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${runningDiag ? 'animate-spin' : ''}`} />
-              {runningDiag ? '{tx('Running Live Probes...', 'براہِ راست جانچ جاری ہے...')}' : '{tx('Run Live Diagnostics', 'براہِ راست تشخیص چلائیں')}'}
+              {runningDiag ? tx('Running Live Probes...', 'براہِ راست جانچ جاری ہے...') : tx('Run Live Diagnostics', 'براہِ راست تشخیص چلائیں')}
             </button>
           </div>
         </div>
@@ -269,7 +269,7 @@ export const SystemViews: React.FC<Props> = ({
 
         {!diagChecks ? (
           <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-            Click &ldquo;{tx('Run Live Diagnostics', 'براہِ راست تشخیص چلائیں')}&rdquo; to verify real connectivity for auth, Firestore, storage, free-tier Gemini API, providers, and ZIP export.
+            {tx('Click “Run Live Diagnostics” to verify real connectivity for auth, Firestore, storage, free-tier Gemini API, providers, and ZIP export.', 'توثیق، Firestore، اسٹوریج، مفت Gemini API، فراہم کنندگان اور ZIP ایکسپورٹ کا حقیقی رابطہ جانچنے کے لیے ’براہِ راست تشخیص چلائیں‘ دبائیں۔')}
           </div>
         ) : (
           <div className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -313,7 +313,7 @@ export const SystemViews: React.FC<Props> = ({
     );
   }
 
-  // Section 19: Application Settings (Dark/{tx('Light Mode', 'لائٹ موڈ')} + English/Urdu RTL UI)
+  // Section 19: Application Settings (Dark/Light Mode + English/Urdu RTL UI)
   return (
     <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-6">
       <div className="border-b border-slate-200 dark:border-slate-800 pb-4">
@@ -331,7 +331,7 @@ export const SystemViews: React.FC<Props> = ({
             {tx('Studio Theme', 'اسٹوڈیو تھیم')}
           </div>
           <p className="text-slate-600 dark:text-slate-400">
-            {tx('Switch between crisp Editorial {tx('Light Mode', 'لائٹ موڈ')} and Low-Glare Studio {tx('Dark Mode', 'ڈارک موڈ')}.', 'روشن ایڈیٹوریل موڈ اور آنکھوں پر کم دباؤ والے ڈارک موڈ کے درمیان تبدیل کریں۔')}
+            {tx('Switch between crisp Editorial Light Mode and Low-Glare Studio Dark Mode.', 'روشن ایڈیٹوریل موڈ اور آنکھوں پر کم دباؤ والے ڈارک موڈ کے درمیان تبدیل کریں۔')}
           </p>
           <div className="flex gap-3">
             <button
@@ -366,7 +366,7 @@ export const SystemViews: React.FC<Props> = ({
             {tx('Interface Language & Direction (RTL / LTR)', 'انٹرفیس کی زبان اور سمت (RTL / LTR)')}
           </div>
           <p className="text-slate-600 dark:text-slate-400">
-            {tx('Toggle full Studio navigation between {tx('English (LTR)', 'English (LTR)')} and Urdu (RTL). Both modes support full Urdu Nastaliq-ready script editing.', 'اسٹوڈیو نیویگیشن کو انگریزی (LTR) اور اردو (RTL) میں تبدیل کریں۔ دونوں طریقوں میں اردو رسم الخط کی تدوین ممکن ہے۔')}
+            {tx('Toggle full Studio navigation between English (LTR) and Urdu (RTL). Both modes support full Urdu Nastaliq-ready script editing.', 'اسٹوڈیو نیویگیشن کو انگریزی (LTR) اور اردو (RTL) میں تبدیل کریں۔ دونوں طریقوں میں اردو رسم الخط کی تدوین ممکن ہے۔')}
           </p>
           <div className="flex gap-3">
             <button
@@ -379,7 +379,7 @@ export const SystemViews: React.FC<Props> = ({
               }`}
             >
               <Globe className="w-4 h-4" />
-              {tx('English (LTR)', 'English (LTR)')}
+              English (LTR)
             </button>
             <button
               type="button"

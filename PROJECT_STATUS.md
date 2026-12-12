@@ -5,47 +5,46 @@ Release state: **NOT READY FOR PRODUCTION**
 Operating constraint: **Strict Free Mode** — no paid API usage, billing activation, credit card, or Firebase Blaze upgrade.
 Delivery target: **Chrome browser only** on desktop/laptop and mobile. No PWA install flow, APK, or desktop installer.
 
-## Current active checkpoint (2026-12-12)
+## Current verified checkpoint
 
-- Active branch: `audit/production-readiness-2026-12-11`; verified head: `eff8942f1fea85c8e681e10b033407fbd00d0932`.
-- Draft PR #1 remains open. `main` is untouched. No deployment has been performed.
-- Latest PR CI run `48929670579` completed successfully on this exact head. All 40 workflow steps passed, including TypeScript, story/worker/quota recovery suites, Firestore emulator rules, character identity/export checks, ZIP restore validation, asset deletion tests, browser production build, Docker image build, and a running-container `/api/health` smoke test. This proves repository/container CI only; it is not a live deployment or authenticated browser acceptance.
-- ZIP restore rejects unsafe paths, nested ZIPs, oversized expanded entries before decompression, unmanifested files, and SHA-256 mismatches. Restore cleanup attempts authenticated media deletion, Firestore asset-record cleanup, and partial-project deletion; cleanup failures are surfaced.
-- Owner-verified media deletion validates IDs and ownership metadata, refuses unsafe/symlinked paths, and is idempotent when files are already absent. Unit tests and HTTP status-mapping tests pass.
-- Full-story analysis is wired through a persisted sequential worker for source text up to 180,000 characters, with at most 16 chunks, per-attempt quota reservations, ordered merge, and recovery tests. Episode planning remains a single request capped at 100,000 combined source characters. Semantic continuity quality from a real provider remains unverified.
-- Character profiles retain permanent IDs, locked visual identity fields, reference asset IDs/hashes, and scene bindings. Tests verify application/security-rule continuity safeguards; they do not prove generated media will preserve the same face.
-- No live browser acceptance has been demonstrated. The available CI does not sign in to the user's Firebase account or exercise desktop/mobile Chrome interactively.
+- Active branch: `audit/production-readiness-2026-12-11`; verified code head before this documentation refresh: `754136d60926238d84ac681413e1a00a0581e256`.
+- Draft PR #1 remains open and unmerged. `main` is untouched. No deployment has been performed.
+- CI run `48930991468` passed on that exact code head: all 40 workflow steps succeeded, including TypeScript, story analysis/worker/quota/recovery tests, Firestore Emulator security rules, character reference/identity continuity, export integrity, ZIP restore validation, owner-verified asset deletion and HTTP mapping, production browser build, Docker image build, and a running-container `/api/health` smoke test.
+- ZIP restore verifies paths, expanded sizes before decompression, manifest coverage, SHA-256, project metadata, and media. Failure cleanup attempts owner-verified media deletion, Firestore asset metadata deletion, and partial-project deletion; cleanup failures are reported.
+- ZIP restore now temporarily creates restored characters unlocked, rebinds verified primary/additional reference assets and hashes, then reapplies the original identity lock. Firestore Emulator tests cover primary-reference restoration before locking and reject changing the primary reference after lock.
+- Additional character reference SHA-256 metadata is now persisted by the client service and permitted by Firestore rules. Locked character additional reference IDs remain append-only. Client and server reference-binding code validate hashes before use.
+- Full-story AI analysis is integrated through a persisted sequential worker for up to 180,000 characters (up to 16 chunks) with per-attempt quota reservations, ordered merge, and recovery tests. Single-call episode planning remains capped at 100,000 combined source characters. Real-provider semantic continuity is not established.
+- Stored character identity uses permanent IDs, locked face/hair/age/build traits, reference IDs/hashes, and per-scene bindings. Tests protect stored identity; they do not prove that generated media will preserve a face.
+- Repository CI is not live browser acceptance. No authenticated desktop/mobile Chrome pass has been demonstrated.
 
 ## Remaining release blockers — external access or explicit decisions required
 
-1. **Live authenticated browser acceptance:** sign-in, story import (TXT/DOCX/PDF), exact text preservation, save/reload, character references, episode editing, media upload/download, JSON/ZIP restore, and rollback must be tested in desktop and mobile Chrome using the user's authorized Firebase account.
-2. **AI provider access:** actual free-tier Gemini entitlement must be tested with the user's existing credentials only. The app's model allowlist is not provider entitlement. Do not activate billing or paid fallbacks.
-3. **Free production hosting:** select and verify a genuinely free HTTPS host with durable persistent storage. No suitable host/storage combination has been verified; ephemeral storage is not acceptable.
-4. **Live Firebase configuration:** verify Admin credentials, authorized HTTPS domain, deployed Firestore rules, persistent-volume restart, and backup/restore on the selected host.
-5. **AI media providers:** automated image/video generation, Urdu TTS, and lip-sync are not connected to verified providers. Current production workflow is prompt/script preparation plus manual MP4/WAV/MP3 upload.
-6. **Release authorization:** PR #1 remains Draft and unmerged. Do not merge or deploy without explicit user approval after the above gates pass.
+1. **Authenticated browser acceptance:** Sign-in, TXT/DOCX/PDF import, exact text preservation, save/reload, character references, episode editing, media upload/download, JSON/ZIP restore, and rollback must be tested in Chrome desktop and mobile using the user's authorized Firebase account.
+2. **AI provider entitlement:** Actual free-tier Gemini access must be tested with the user's existing credentials only. The app's model allowlist is not proof of account access. Do not activate billing or paid fallbacks.
+3. **Free durable hosting:** No host has been selected and verified that satisfies zero-cost, HTTPS, durable storage, and the app's local persistent-storage requirements. Ephemeral storage is not acceptable.
+4. **Live Firebase configuration:** Admin credentials, authorized HTTPS domain, deployed Firestore rules, persistent-volume restart, and backup/restore remain unverified.
+5. **Automated media generation:** Image/video generation, Urdu TTS, and lip-sync providers are not connected. Current workflow uses prompts/scripts plus manual MP4/WAV/MP3 uploads.
+6. **Release authorization:** Keep PR #1 Draft and unmerged. Do not merge or deploy without explicit user approval after all external gates pass.
 
 ## Non-negotiable limitations
 
-- Strict zero-cost mode remains in force. No paid APIs, subscriptions, billing activation, credit card, paid hosting, or Firebase Blaze.
-- Automated video/image generation, Urdu TTS, and lip-sync are not available until compatible providers are connected and tested within the free-cost constraint. Never imply these are already working.
-- Character identity locks and reference hashes protect stored profiles and planning payloads; visual identity consistency in generated video is not proven without a reference-conditioned generation provider and end-to-end tests.
-- Jobs, quota, and media use local storage safeguards and a single server process. Durable redeploy behavior, cross-file transactions, and multi-instance operation are not established.
-- No live website URL exists yet. The successful Docker smoke test runs only inside GitHub Actions and does not publish the app.
-- The app is not production-ready until all external release gates above are verified.
+- Strict zero-cost mode remains in force: no paid APIs, subscriptions, billing activation, credit card, paid hosting, or Firebase Blaze.
+- Jobs, quota, and media currently use local storage safeguards and one server process. Durable redeploy behavior, cross-file transactions, and multi-instance operation are not established.
+- No live website URL exists. Docker smoke testing ran only inside GitHub Actions and did not publish the service.
+- The app is not production-ready until the external release gates above are verified.
 
 ## Verified CI evidence
 
 - Workflow: `Browser App Checks`
-- Run: https://github.com/yasir101811-ai/yasir/actions/runs/48929670579
-- Commit: `eff8942f1fea85c8e681e10b033407fbd00d0932`
-- Result: **40/40 workflow steps successful**, including Docker build and container health smoke test.
+- Run: https://github.com/yasir101811-ai/yasir/actions/runs/48930991468
+- Tested commit: `754136d60926238d84ac681413e1a00a0581e256`
+- Result: **40/40 workflow steps successful**, including Docker build and running-container health check.
 - Draft PR: https://github.com/yasir101811-ai/yasir/pull/1
 
 ## Change-control
 
-- Keep all work on `audit/production-readiness-2026-12-11`.
-- Keep `main` untouched until release gates pass.
+- Keep work on `audit/production-readiness-2026-12-11`.
+- Keep `main` untouched until all release gates pass.
 - Keep PR #1 Draft; merging and deployment require explicit user approval.
 
 

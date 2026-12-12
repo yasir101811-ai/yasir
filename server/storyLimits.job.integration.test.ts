@@ -43,12 +43,32 @@ try {
     /not queued/
   );
 
+  await assert.rejects(
+    jobs.enqueueJob({
+      ownerId,
+      projectId: 'oversized-episode-plan-project',
+      jobType: 'episode_plan',
+      model: 'local-llm',
+      idempotencyKey: 'oversized-episode-plan-rejected',
+      payload: {
+        projectTitle: 'Oversized episode planning safety test',
+        genre: 'Drama',
+        language: 'Urdu',
+        logline: 'Long source safety test',
+        storyBible: '',
+        originalStory: 'E'.repeat(100001),
+        characters: [],
+      },
+    }),
+    /not queued/
+  );
+
   assert.equal((await jobs.listUserJobs(ownerId)).length, 0);
   assert.equal(quota.getUserUsage(ownerId).used, 0);
   assert.equal(quota.getUserUsage(ownerId).reserved, 0);
   assert.equal(providerCalls, 0);
 
-  console.log('Over-180k story job integration test passed: rejected before persistence, quota reservation, or provider call.');
+  console.log('Over-180k analysis and over-100k episode-plan integration tests passed: rejected before persistence, quota reservation, or provider call.');
 } finally {
   globalThis.fetch = originalFetch;
   if (originalLocalUrl === undefined) delete process.env.LOCAL_LLM_BASE_URL;

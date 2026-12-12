@@ -35,6 +35,7 @@ import { verifyBrowserProjectPack } from '../lib/projectPackRestore';
 
 interface Props {
   mode: 'dashboard' | 'dramas';
+  lang: 'en' | 'ur';
   projects: DramaProject[];
   activeProject: DramaProject | null;
   characters: CharacterProfile[];
@@ -49,6 +50,7 @@ interface Props {
 
 export const DashboardAndDramasView: React.FC<Props> = ({
   mode,
+  lang,
   projects,
   activeProject,
   characters,
@@ -60,6 +62,7 @@ export const DashboardAndDramasView: React.FC<Props> = ({
   onNavigateSection,
   onReloadProjects,
 }) => {
+  const isUrdu = lang === 'ur';
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameText, setRenameText] = useState('');
   const [confirmDeleteProj, setConfirmDeleteProj] = useState<DramaProject | null>(null);
@@ -417,12 +420,12 @@ export const DashboardAndDramasView: React.FC<Props> = ({
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
               <div>
                 <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
-                  {activeProject ? activeProject.title : 'Dastaan Studio Overview'}
+                  {activeProject ? activeProject.title : (isUrdu ? 'داستان اسٹوڈیو کا جائزہ' : 'Dastaan Studio Overview')}
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   {activeProject
                     ? `${activeProject.genre} · ${activeProject.language} · Original Story ${activeProject.originalStory ? 'Preserved' : 'Not submitted yet'}`
-                    : 'Create or select a drama project to manage stories, characters, episodes, and clip downloads.'}
+                    : (isUrdu ? 'کہانیوں، کرداروں، اقساط اور کلپس کے لیے ڈرامہ پروجیکٹ بنائیں یا منتخب کریں۔' : 'Create or select a drama project to manage stories, characters, episodes, and clip downloads.')}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
@@ -431,14 +434,14 @@ export const DashboardAndDramasView: React.FC<Props> = ({
                   onClick={() => onNavigateSection('story-submit')}
                   className="px-3.5 py-2 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg hover:bg-slate-800 dark:hover:bg-amber-300"
                 >
-                  Submit / Edit Story
+                  {isUrdu ? 'کہانی جمع یا ترمیم کریں' : 'Submit / Edit Story'}
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigateSection('downloads')}
                   className="px-3.5 py-2 text-xs font-medium text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700"
                 >
-                  Open Downloads
+                  {isUrdu ? 'ڈاؤن لوڈز کھولیں' : 'Open Downloads'}
                 </button>
               </div>
             </div>
@@ -446,7 +449,7 @@ export const DashboardAndDramasView: React.FC<Props> = ({
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60">
                 <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                  <span>Dramas</span>
+                  <span>{isUrdu ? 'ڈرامے' : 'Dramas'}</span>
                   <BookOpen className="w-4 h-4" />
                 </div>
                 <div className="text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100 mt-1">
@@ -455,7 +458,7 @@ export const DashboardAndDramasView: React.FC<Props> = ({
               </div>
               <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60">
                 <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                  <span>Characters</span>
+                  <span>{isUrdu ? 'کردار' : 'Characters'}</span>
                   <Users className="w-4 h-4" />
                 </div>
                 <div className="text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100 mt-1">
@@ -464,7 +467,7 @@ export const DashboardAndDramasView: React.FC<Props> = ({
               </div>
               <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60">
                 <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                  <span>Episodes / Scenes</span>
+                  <span>{isUrdu ? 'اقساط / مناظر' : 'Episodes / Scenes'}</span>
                   <Film className="w-4 h-4" />
                 </div>
                 <div className="text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100 mt-1">
@@ -473,7 +476,7 @@ export const DashboardAndDramasView: React.FC<Props> = ({
               </div>
               <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60">
                 <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                  <span>Planned Clips / Assets</span>
+                  <span>{isUrdu ? 'منصوبہ بند کلپس / فائلیں' : 'Planned Clips / Assets'}</span>
                   <FolderOpen className="w-4 h-4" />
                 </div>
                 <div className="text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100 mt-1">
@@ -536,16 +539,16 @@ export const DashboardAndDramasView: React.FC<Props> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
           <div>
             <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-              My Drama Projects (Isolated Workspaces)
+              {isUrdu ? 'میرے ڈرامہ پروجیکٹس (الگ ورک اسپیس)' : 'My Drama Projects (Isolated Workspaces)'}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Each drama keeps its own Story Bible, characters, voices, episodes, media files, and exports
+              {isUrdu ? 'ہر ڈرامے کی کہانی، کردار، آوازیں، اقساط، میڈیا فائلیں اور ایکسپورٹس الگ محفوظ رہتے ہیں۔' : 'Each drama keeps its own Story Bible, characters, voices, episodes, media files, and exports'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer">
               <Upload className="w-3.5 h-3.5" />
-              <span>Restore JSON Backup</span>
+              <span>{isUrdu ? 'JSON بیک اپ بحال کریں' : 'Restore JSON Backup'}</span>
               <input
                 type="file"
                 accept="application/json"
@@ -559,7 +562,7 @@ export const DashboardAndDramasView: React.FC<Props> = ({
             </label>
             <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-white bg-slate-900 dark:bg-amber-400 dark:text-slate-950 rounded-lg hover:opacity-90 cursor-pointer">
               <Archive className="w-3.5 h-3.5" />
-              <span>Restore Verified ZIP</span>
+              <span>{isUrdu ? 'تصدیق شدہ ZIP بحال کریں' : 'Restore Verified ZIP'}</span>
               <input
                 type="file"
                 accept=".zip,application/zip"
@@ -578,7 +581,7 @@ export const DashboardAndDramasView: React.FC<Props> = ({
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40"
             >
               <FolderOpen className="w-3.5 h-3.5" />
-              Export Active Drama Backup
+              {isUrdu ? 'موجودہ ڈرامے کا بیک اپ ایکسپورٹ کریں' : 'Export Active Drama Backup'}
             </button>
             <button
               type="button"
@@ -586,7 +589,7 @@ export const DashboardAndDramasView: React.FC<Props> = ({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg hover:bg-slate-800 dark:hover:bg-amber-300"
             >
               <FolderPlus className="w-3.5 h-3.5" />
-              Create New Drama
+              {isUrdu ? 'نیا ڈرامہ بنائیں' : 'Create New Drama'}
             </button>
           </div>
         </div>
@@ -602,13 +605,13 @@ export const DashboardAndDramasView: React.FC<Props> = ({
               onChange={(e) => setShowArchived(e.target.checked)}
               className="rounded border-slate-300 dark:border-slate-700"
             />
-            <span>Include archived dramas</span>
+            <span>{isUrdu ? 'آرکائیو شدہ ڈرامے بھی دکھائیں' : 'Include archived dramas'}</span>
           </label>
         </div>
 
         {visibleProjects.length === 0 ? (
           <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-            No drama projects in this view yet.
+            {isUrdu ? 'اس فہرست میں ابھی کوئی ڈرامہ پروجیکٹ موجود نہیں۔' : 'No drama projects in this view yet.'}
           </div>
         ) : (
           <div className="divide-y divide-slate-200 dark:divide-slate-800">

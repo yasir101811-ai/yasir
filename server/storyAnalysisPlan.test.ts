@@ -54,9 +54,9 @@ assert.throws(
   /empty/,
 );
 
-// The editor's 180,000-character source capacity can be represented by a
-// lossless plan within the bounded 16-call planning ceiling. This is a planning
-// test only; enqueue/worker integration remains deliberately disabled.
+// The editor's 180,000-character source capacity is represented by a
+// lossless plan within the bounded 16-call execution ceiling. The JobStore
+// integration suite exercises this same size through quota and worker execution.
 const editorMaximumStory = ('ابتدائی منظر۔\n\n' + 'Story continuity detail. '.repeat(7200) + '\n\nآخری منظر۔').slice(0, 180000);
 const editorMaximumPlan = createStoryAnalysisPlan('job_editor_180k', editorMaximumStory);
 assert.ok(editorMaximumPlan.chunks.length > 1);

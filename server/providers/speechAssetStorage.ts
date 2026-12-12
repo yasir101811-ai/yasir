@@ -18,13 +18,16 @@ export interface SpeechAssetMetadata {
   sceneId?: string; language: string; model: string; createdAt: string;
 }
 export interface SpeechAssetPersistenceOptions {
-  baseDir: string; ownerId: string; createAssetId?: () => string;
+  baseDir: string; ownerId: string;
+  verifyProjectOwner(ownerId: string, projectId: string): Promise<boolean> | boolean;
+  createAssetId?: () => string;
 }
 
 /** Writes only bounded, verified Gemini WAV output into the owner/project-scoped asset store. */
 export function createOwnerScopedSpeechAssetPersister(options: SpeechAssetPersistenceOptions) {
   if (!options || typeof options.baseDir !== 'string' || !path.isAbsolute(options.baseDir)
-    || typeof options.ownerId !== 'string' || !SAFE_ID.test(options.ownerId)) {
+    || typeof options.ownerId !== 'string' || !SAFE_ID.test(options.ownerId)
+    || typeof options.verifyProjectOwner !== 'function') {
     throw new Error('A valid absolute data directory and authenticated owner ID are required.');
   }
   const createAssetId = options.createAssetId ?? (() => 'speech_' + crypto.randomBytes(12).toString('hex'));
@@ -50,6 +53,9 @@ export function createOwnerScopedSpeechAssetPersister(options: SpeechAssetPersis
     if (typeof assetId !== 'string' || !SAFE_ID.test(assetId)) {
       throw new Error('Speech asset ID generator returned an invalid ID.');
     }
+    let isOwner = false;
+    try { isOwner = await options.verifyProjectOwner(options.ownerId, request.projectId); } catch { /* fail closed */ }
+    if (isOwner !== true) throw new Error('Project ownership could not be verified; speech asset persistence denied.');
     const assetsRoot = path.join(options.baseDir, 'assets');
     const projectDir = ensureRealDirectoryTree(assetsRoot, options.ownerId, request.projectId);
     const filePath = path.join(projectDir, assetId + '.bin');

@@ -236,48 +236,36 @@ async function run() {
     await assertFails(updateDoc(codeReservation, { characterId: 'char_3' }));
     await assertFails(deleteDoc(codeReservation));
     await assertFails(getDoc(doc(otherVerifiedUser, 'projects/project_1/characterCodes/CHAR-002')));
-    console.log('rules-test: before narrative update');
     await assertSucceeds(updateDoc(doc(owner, 'projects/project_1/characters/char_1'), {
       characterDevelopment: 'Learns to trust her family',
       updatedAt: serverTimestamp(),
     }));
-    console.log('rules-test: after narrative update');
-    console.log('rules-test: before append reference');
     await assertSucceeds(updateDoc(doc(owner, 'projects/project_1/characters/char_1'), {
       additionalRefAssetIds: ['ref_angle_1', 'ref_angle_2'],
       additionalRefAssetHashes: { ref_angle_1: 'c'.repeat(64), ref_angle_2: 'd'.repeat(64) },
       updatedAt: serverTimestamp(),
     }));
-    console.log('rules-test: after append reference');
-    console.log('rules-test: before remove reference');
     await assertFails(updateDoc(doc(owner, 'projects/project_1/characters/char_1'), {
       additionalRefAssetIds: ['ref_angle_2'],
       additionalRefAssetHashes: { ref_angle_2: 'd'.repeat(64) },
       updatedAt: serverTimestamp(),
     }));
-    console.log('rules-test: after remove reference');
 
     // ZIP restore must set primary reference IDs/hashes before re-applying the identity lock.
-    console.log('rules-test: before restored primary reference');
     await assertSucceeds(updateDoc(doc(owner, 'projects/project_1/characters/char_2'), {
       referenceAssetId: 'restored_primary',
       referenceAssetHash: 'b'.repeat(64),
       referenceImageName: 'restored-reference.png',
       updatedAt: serverTimestamp(),
     }));
-    console.log('rules-test: after restored primary reference');
-    console.log('rules-test: before re-lock restored character');
     await assertSucceeds(updateDoc(doc(owner, 'projects/project_1/characters/char_2'), {
       continuityLocked: true,
       updatedAt: serverTimestamp(),
     }));
-    console.log('rules-test: after re-lock restored character');
-    console.log('rules-test: before primary reference tamper rejection');
     await assertFails(updateDoc(doc(owner, 'projects/project_1/characters/char_2'), {
       referenceAssetId: 'changed_primary',
       updatedAt: serverTimestamp(),
     }));
-    console.log('rules-test: after primary reference tamper rejection');
 
     await assertSucceeds(setDoc(
       doc(owner, 'projects/project_2'),

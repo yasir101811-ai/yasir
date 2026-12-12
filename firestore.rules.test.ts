@@ -271,6 +271,23 @@ async function run() {
       updatedAt: serverTimestamp(),
     }));
 
+    // Voice profile fields are accepted on unlocked characters and validated.
+    await assertSucceeds(updateDoc(doc(owner, 'projects/project_1/characters/char_2'), {
+      voiceProfileId: 'voice_char_2', voiceProfileRevision: 1, updatedAt: serverTimestamp(),
+    }));
+    await assertSucceeds(updateDoc(doc(owner, 'projects/project_1/characters/char_2'), {
+      voiceProfileRevision: 2, voiceTone: 'Gentle', updatedAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(doc(owner, 'projects/project_1/characters/char_2'), {
+      voiceProfileId: 'invalid id', updatedAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(doc(owner, 'projects/project_1/characters/char_2'), {
+      voiceProfileRevision: 0, updatedAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(doc(owner, 'projects/project_1/characters/char_1'), {
+      voiceProfileId: 'voice_char_1', voiceProfileRevision: 1, updatedAt: serverTimestamp(),
+    }));
+
     // ZIP restore must set primary reference IDs/hashes before re-applying the identity lock.
     await assertSucceeds(updateDoc(doc(owner, 'projects/project_1/characters/char_2'), {
       referenceAssetId: 'restored_primary',

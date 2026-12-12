@@ -957,6 +957,7 @@ export default function App() {
                   </div>
                 ) : activeSection === 'story-submit' || activeSection === 'story-analysis' ? (
                   <StorySubmissionAndAnalysisView
+                    lang={lang}
                     mode={activeSection === 'story-submit' ? 'submit' : 'analysis'}
                     project={activeProject}
                     onRefresh={refreshProjectData}

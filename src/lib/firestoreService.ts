@@ -33,7 +33,10 @@ function makeSafeId(prefix: string): string {
   return `${prefix}_${rand}`;
 }
 
-export async function ensureUserProfile(storageBytesUsed = 0, dailyFreeAiCalls = 0) {
+export async function ensureUserProfile(
+  storageBytesUsed?: number,
+  dailyFreeAiCalls?: number
+) {
   const user = auth.currentUser;
   if (!user) return;
   const path = `users/${user.uid}`;
@@ -47,19 +50,20 @@ export async function ensureUserProfile(storageBytesUsed = 0, dailyFreeAiCalls =
         email: (user.email || 'creator@example.com').slice(0, 254),
         displayName: (user.displayName || user.email?.split('@')[0] || 'Studio Creator').slice(0, 120),
         role: 'creator',
-        dailyFreeAiCalls,
+        dailyFreeAiCalls: dailyFreeAiCalls ?? 0,
         dailyQuotaDate: today,
-        storageBytesUsed,
+        storageBytesUsed: storageBytesUsed ?? 0,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
     } else {
-      await updateDoc(ref, {
-        dailyFreeAiCalls,
-        dailyQuotaDate: today,
-        storageBytesUsed,
-        updatedAt: serverTimestamp(),
-      });
+      const updates: Record<string, unknown> = { updatedAt: serverTimestamp() };
+      if (dailyFreeAiCalls !== undefined) {
+        updates.dailyFreeAiCalls = dailyFreeAiCalls;
+        updates.dailyQuotaDate = today;
+      }
+      if (storageBytesUsed !== undefined) updates.storageBytesUsed = storageBytesUsed;
+      await updateDoc(ref, updates);
     }
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);

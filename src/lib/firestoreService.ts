@@ -33,36 +33,33 @@ function makeSafeId(prefix: string): string {
   return `${prefix}_${rand}`;
 }
 
-export async function ensureUserProfile(
-  storageBytesUsed?: number,
-  dailyFreeAiCalls?: number
-) {
+export async function ensureUserProfile() {
   const user = auth.currentUser;
   if (!user) return;
   const path = `users/${user.uid}`;
-  const today = new Date().toISOString().slice(0, 10);
   try {
     const ref = doc(db, 'users', user.uid);
     const snap = await getDoc(ref);
     if (!snap.exists()) {
+      // Quota and storage counters are server-owned. Never seed them from
+      // client-provided values, because Firestore rules require zero on create.
       await setDoc(ref, {
         uid: user.uid,
         email: (user.email || 'creator@example.com').slice(0, 254),
         displayName: (user.displayName || user.email?.split('@')[0] || 'Studio Creator').slice(0, 120),
         role: 'creator',
-        dailyFreeAiCalls: dailyFreeAiCalls ?? 0,
-        dailyQuotaDate: today,
-        storageBytesUsed: storageBytesUsed ?? 0,
+        dailyFreeAiCalls: 0,
+        dailyQuotaDate: new Date().toISOString().slice(0, 10),
+        storageBytesUsed: 0,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
     } else {
+      // Firestore rules intentionally permit only displayName and updatedAt
+      // to be changed by the signed-in browser. Usage counters stay server-owned.
+      const displayName = (user.displayName || user.email?.split('@')[0] || 'Studio Creator').slice(0, 120);
       const updates: Record<string, unknown> = { updatedAt: serverTimestamp() };
-      if (dailyFreeAiCalls !== undefined) {
-        updates.dailyFreeAiCalls = dailyFreeAiCalls;
-        updates.dailyQuotaDate = today;
-      }
-      if (storageBytesUsed !== undefined) updates.storageBytesUsed = storageBytesUsed;
+      if (snap.data().displayName !== displayName) updates.displayName = displayName;
       await updateDoc(ref, updates);
     }
   } catch (err) {

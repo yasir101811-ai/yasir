@@ -1060,7 +1060,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
                             </>
                           )}
                           <span>·</span>
-                          <span>{isUrdu ? 'آواز:' : 'Voice:'} {c.voiceProfileName} ({c.voiceDeliveryStyle || 'calm'})</span>
+                          <span>{isUrdu ? 'آواز:' : 'Voice:'} {c.voiceProfileName} ({isUrdu ? ({ calm: 'پرسکون', emotional: 'جذباتی', angry: 'غصے والا', sad: 'اداس', happy: 'خوش', dramatic: 'ڈرامائی', young: 'نوجوان', mature: 'بالغ', elderly: 'عمر رسیدہ' }[c.voiceDeliveryStyle || 'calm'] || c.voiceDeliveryStyle || 'پرسکون') : (c.voiceDeliveryStyle || 'calm')})</span>
                         </div>
                       </div>
 
@@ -1204,7 +1204,7 @@ const IdentityDetailEditor: React.FC<{
           </div>
           <div className="flex flex-col gap-1.5">
             <label className="text-center px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 cursor-pointer">
-              Upload Primary Ref
+              {isUrdu ? 'بنیادی حوالہ تصویر اپ لوڈ کریں' : 'Upload Primary Ref'}
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
@@ -1216,7 +1216,7 @@ const IdentityDetailEditor: React.FC<{
               />
             </label>
             <label className="text-center px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 cursor-pointer">
-              + Add Angle Ref
+              {isUrdu ? '+ زاویے کی تصویر شامل کریں' : '+ Add Angle Ref'}
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
@@ -1242,14 +1242,14 @@ const IdentityDetailEditor: React.FC<{
                     ) : (
                       <div
                         role={previewErrors[assetId] ? 'alert' : undefined}
-                        title={previewErrors[assetId] || 'Loading reference image'}
+                        title={previewErrors[assetId] || (isUrdu ? 'حوالہ تصویر لوڈ ہو رہی ہے' : 'Loading reference image')}
                         className={`h-full flex items-center justify-center p-1 text-center text-[9px] ${previewErrors[assetId] ? 'text-red-700 dark:text-red-300' : 'text-slate-500'}`}
                       >
-                        {previewErrors[assetId] ? 'Image error' : 'Loading'}
+                        {previewErrors[assetId] ? (isUrdu ? 'تصویر میں خرابی' : 'Image error') : (isUrdu ? 'لوڈ ہو رہی ہے' : 'Loading')}
                       </div>
                     )}
                   </div>
-                  <div className="text-[9px] text-center text-slate-500">Angle {index + 1}</div>
+                  <div className="text-[9px] text-center text-slate-500">{isUrdu ? 'زاویہ' : 'Angle'} {index + 1}</div>
                 </div>
               ))}
             </div>
@@ -1385,7 +1385,7 @@ const IdentityDetailEditor: React.FC<{
                 className="w-24 h-24 rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden bg-slate-100 dark:bg-slate-800 flex items-center justify-center"
               >
                 {previews[aid] ? (
-                  <img src={previews[aid]} alt="Angle ref" className="w-full h-full object-cover" />
+                  <img src={previews[aid]} alt={isUrdu ? 'اضافی زاویے کی حوالہ تصویر' : 'Angle ref'} className="w-full h-full object-cover" />
                 ) : (
                   <span className="font-mono text-[10px] text-slate-500">{aid}</span>
                 )}
@@ -1474,7 +1474,7 @@ const VoiceRowEditor: React.FC<{
           }}
           className="px-3 py-1.5 font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg"
         >
-          {saving ? '...' : (isUrdu ? 'محفوظ کریں' : 'Save')}
+          {saving ? (isUrdu ? '...' : '...') : (isUrdu ? 'محفوظ کریں' : 'Save')}
         </button>
       </div>
     </div>

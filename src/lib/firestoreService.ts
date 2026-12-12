@@ -333,11 +333,14 @@ export async function deleteDramaProjectSafely(projectId: string): Promise<void>
   }
 }
 
-export async function restoreProjectFromBackup(backup: {
-  project: DramaProject;
-  characters?: CharacterProfile[];
-  episodes?: Episode[];
-}): Promise<DramaProject> {
+export async function restoreProjectFromBackup(
+  backup: {
+    project: DramaProject;
+    characters?: CharacterProfile[];
+    episodes?: Episode[];
+  },
+  options: { deferCharacterIdentityLocks?: boolean } = {}
+): Promise<DramaProject> {
   const p = backup.project;
   const restored = await createDramaProject({
     title: `${p.title} (Restored)`,
@@ -387,7 +390,9 @@ export async function restoreProjectFromBackup(backup: {
           voiceDeliveryStyle: c.voiceDeliveryStyle,
           voiceProviderRef: c.voiceProviderRef,
           voiceConsentVerified: c.voiceConsentVerified,
-          continuityLocked: Boolean(c.continuityLocked),
+          // ZIP restore temporarily leaves identity unlocked so verified
+          // reference binaries can be rebound before the original lock is re-applied.
+          continuityLocked: options.deferCharacterIdentityLocks ? false : Boolean(c.continuityLocked),
           rightsAuthorized: Boolean(c.rightsAuthorized),
         },
         i + 1

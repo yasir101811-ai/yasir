@@ -45,5 +45,6 @@ export function getAutomaticStoryLimitError(
       : MAX_AUTOMATED_STORY_CHARS;
   if (totalChars <= maximum) return null;
 
-  return `Automatic story processing currently supports at most ${maximum.toLocaleString()} combined source characters for this operation. This request contains ${totalChars.toLocaleString()} characters and was not queued. The app will not silently analyze only part of your story; shorten the source or split it into separate projects.`;
+  const sourceLabel = jobType === 'episode_plan' ? 'combined source' : 'source';
+  return `Automatic story processing currently supports at most ${maximum.toLocaleString()} ${sourceLabel} characters for this operation. This request contains ${totalChars.toLocaleString()} characters and was not queued. The app will not silently analyze only part of your story; shorten the source or split it into separate projects.`;
 }

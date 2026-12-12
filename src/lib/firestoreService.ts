@@ -463,6 +463,14 @@ export async function createCharacterProfile(
     .replace(/[^A-Z0-9-]/g, '')
     .slice(0, 32);
 
+  const additionalRefAssetIds = (input.additionalRefAssetIds || []).slice(0, 6);
+  const additionalRefAssetHashes = input.additionalRefAssetHashes || {};
+  for (const [assetId, hash] of Object.entries(additionalRefAssetHashes)) {
+    if (!additionalRefAssetIds.includes(assetId) || !/^[a-f0-9]{64}$/i.test(hash)) {
+      throw new Error('Additional character reference hashes must match a saved reference asset ID and be valid SHA-256 values.');
+    }
+  }
+
   const docData: CharacterProfile = {
     id,
     projectId,
@@ -489,7 +497,8 @@ export async function createCharacterProfile(
     referenceAssetId: (input.referenceAssetId || '').slice(0, 128),
     referenceAssetHash: (input.referenceAssetHash || '').slice(0, 128),
     referenceImageName: (input.referenceImageName || '').slice(0, 255),
-    additionalRefAssetIds: (input.additionalRefAssetIds || []).slice(0, 6),
+    additionalRefAssetIds,
+    ...(Object.keys(additionalRefAssetHashes).length ? { additionalRefAssetHashes } : {}),
     continuityLocked: Boolean(input.continuityLocked),
     rightsAuthorized: Boolean(input.rightsAuthorized),
   };

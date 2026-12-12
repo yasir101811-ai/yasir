@@ -1,3 +1,16 @@
+## Latest verification — 2026-12-12 (Docker container health smoke test)
+
+- Tested commit: `5c55d9c1af9e26c74fdf5d4c33aec003ff225797` on `audit/production-readiness-2026-12-11`.
+- GitHub Actions run [48969840018](https://github.com/yasir101811-ai/yasir/actions/runs/48969840018) completed with conclusion **success**: **46/46 workflow steps passed, 0 failed**.
+- This run verifies TypeScript, API response parsing, Google Sign-In error guidance, Firestore Rules lint and emulator tests, story limits/chunking/analysis worker/recovery/quota tests, character reference and identity integrity, ZIP export/restore and media safety, asset filesystem/deletion safeguards, storage path/single-instance/durability diagnostics, browser production build, Docker image build, and a running-container `/api/health` smoke test.
+- The latest UI localization commit also updates Jobs & Files job, retry, cancel, and download feedback in Urdu.
+- This is repository CI verification only. It does not publish a live website or verify authenticated Chrome acceptance, live Firebase configuration, actual AI provider entitlement, or durable free hosting.
+- PR #1 remains open and Draft; `main` remains untouched. No merge, deployment, billing activation, or paid service use occurred.
+- Automated image/video generation, Urdu TTS, and lip-sync providers remain unconnected. Current media workflow uses prompts/scripts and manual uploads.
+- Release state remains **NOT READY FOR PRODUCTION** until the external release gates below are completed.
+
+---
+
 # Dastaan Studio — Current Verified Status
 
 Last updated: 2026-12-12

@@ -97,6 +97,19 @@ await assert.rejects(async () => verifyBrowserProjectPack(await makeZip(
   }] }] }],
 )), /مستقل کردار لائبریری میں موجود نہیں/);
 
+
+await assert.rejects(async () => verifyBrowserProjectPack(await makeZip(
+  bytes, undefined, snapshot.assets,
+  [{ ...snapshot.characters[0], additionalRefAssetHashes: [] }],
+)), /اضافی ریفرنس hashes کا ریکارڈ درست نہیں/);
+
+await assert.rejects(async () => verifyBrowserProjectPack(await makeZip(
+  bytes, undefined, snapshot.assets, snapshot.characters,
+  [{ id: 'old_ep_1', episodeNumber: 1, scenes: [{ sceneNumber: 1, characterReferenceBindings: [{
+    ...matchingSceneBinding, additionalRefAssetHashes: [],
+  }] }] }],
+)), /سین کے اضافی ریفرنس hashes کا ریکارڈ درست نہیں/);
+
 const modified = new TextEncoder().encode('modified media');
 await assert.rejects(async () => verifyBrowserProjectPack(await makeZip(modified)), /SHA-256|media file|میڈیا فائل/i);
 await assert.rejects(async () => verifyBrowserProjectPack(await makeZip(bytes, '../escape.txt')), /unsafe|غیر محفوظ/i);

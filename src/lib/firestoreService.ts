@@ -788,7 +788,7 @@ export async function applyFullAnalysisResults(
   });
 
   let addedCharacters = 0;
-  const existingCodes = new Set(existingCharacters.map((c) => c.permanentCharacterCode));
+  const existingCodes = new Set(existingCharacters.map((c) => c.permanentCharacterCode.toUpperCase()));
   const existingNames = new Set(existingCharacters.map((c) => c.name.trim().toLowerCase()));
 
   for (const ch of result.extractedCharacters || []) {
@@ -829,6 +829,10 @@ export async function applyFullAnalysisResults(
       },
       existingCharacters.length + addedCharacters
     );
+    // Keep the in-memory indexes in sync so repeated names/codes in this same
+    // analysis result are skipped before another Firestore write is attempted.
+    existingCodes.add(code);
+    existingNames.add(rawName.toLowerCase());
   }
 
   return { addedCharacters };

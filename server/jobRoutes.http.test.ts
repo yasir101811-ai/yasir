@@ -18,6 +18,7 @@ async function withServer(
   ensureProjectOwner: (req: Request, res: Response, projectId: unknown) => Promise<boolean>,
   actions: { retry: () => Promise<PersistedJob>; cancel: () => Promise<PersistedJob> },
   run: (baseUrl: string) => Promise<void>,
+  listJobs: (uid: string, projectId?: string) => Promise<PersistedJob[]> = async () => [job],
 ) {
   const app = express();
   app.use(express.json());
@@ -25,7 +26,7 @@ async function withServer(
     requireAuth: (req, _res, next) => { (req as Request & { uid?: string }).uid = 'user-a'; next(); },
     getUid: (req) => (req as Request & { uid?: string }).uid!,
     ensureProjectOwner,
-    listUserJobs: async () => [job],
+    listUserJobs: listJobs,
     getUserJob: async (uid, id) => uid === job.ownerId && id === job.id ? job : null,
     retryUserJob: actions.retry,
     cancelUserJob: actions.cancel,
@@ -91,4 +92,49 @@ async function withServer(
   assert.deepEqual(calls, ['retry', 'cancel']);
 }
 
-console.log('Job HTTP route integration tests passed (3 scenarios; read/retry/cancel, denied ownership, Firestore outage, valid owner, missing job).');
+
+{
+  let listCalls = 0;
+  await withServer(async (_req, res) => { res.status(403).json({ error: 'project denied' }); return false; },
+    { retry: async () => job, cancel: async () => job },
+    async (base) => {
+      const response = await fetch(base + '/?projectId=project_1');
+      assert.equal(response.status, 403);
+      assert.deepEqual(await response.json(), { error: 'project denied' });
+    },
+    async () => { listCalls++; return [job]; });
+  assert.equal(listCalls, 0, 'project-filtered job listing must verify ownership before reading jobs');
+}
+
+{
+  let ownershipChecks = 0;
+  let listCalls = 0;
+  const secondJob = { ...job, id: 'job_2', projectId: 'project_2' } as PersistedJob;
+  await withServer(async (_req, res, projectId) => {
+    ownershipChecks++;
+    if (projectId === 'project_2') {
+      res.status(503).json({ error: 'ownership unavailable' });
+      return false;
+    }
+    return true;
+  }, { retry: async () => job, cancel: async () => job },
+  async (base) => {
+    const response = await fetch(base + '/');
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: 'ownership unavailable' });
+  }, async () => { listCalls++; return [job, secondJob]; });
+  assert.equal(listCalls, 1);
+  assert.equal(ownershipChecks, 2, 'unfiltered listing must verify each distinct project before returning any jobs');
+}
+
+{
+  await withServer(async () => true, { retry: async () => job, cancel: async () => job },
+    async (base) => {
+      const badProject = await fetch(base + '/?projectId=bad%2Fid');
+      assert.equal(badProject.status, 400);
+      const badJob = await fetch(base + '/bad%2Fid');
+      assert.equal(badJob.status, 400);
+    });
+}
+
+console.log('Job HTTP route integration tests passed (6 scenarios; read/retry/cancel, owner denial, Firestore outage, valid owner, listing ownership, invalid IDs, missing job).');

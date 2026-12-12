@@ -1,3 +1,15 @@
+## Latest verification — 2026-12-12 (CI #1417: health endpoint privacy)
+
+- Tested commit: `55342bd7303b965f7a0bbf8516654accd8f979e6` on `audit/production-readiness-2026-12-11`.
+- GitHub Actions run [49006935613](https://github.com/yasir101811-ai/yasir/actions/runs/49006935613) completed with conclusion **success**: **62/62 workflow steps passed, 0 failed**.
+- The run includes TypeScript, Gemini TTS adapter and speech-contract tests (mocked; no live provider request), story analysis/chunk worker/quota/recovery tests, Firestore Rules lint and emulator tests, character identity/reference safeguards, ZIP restore/media integrity, project/job/export HTTP authorization, storage safety diagnostics, Browser Build, Docker image build, and a running-container `/api/health` smoke test.
+- The public health response is restricted to operational status and non-sensitive Free Mode policy; Gemini key presence and Firebase/Firestore identity details are not exposed.
+- This is repository CI verification only. It does not verify live AI provider entitlement, real Urdu TTS generation, automated image/video generation, lip-sync, authenticated Chrome acceptance, or durable storage across host replacement/redeploy.
+- PR #1 remains open and Draft; `main` remains untouched. No merge, deployment, billing activation, or paid service use occurred.
+- Release state remains **NOT READY FOR PRODUCTION**.
+
+---
+
 ## Latest verification — 2026-12-12 (CI #1383: TTS adapter + Docker health)
 
 - Tested commit: `bbfdaa68811c13d3a6f501285c93a7257883826f` on `audit/production-readiness-2026-12-11`.

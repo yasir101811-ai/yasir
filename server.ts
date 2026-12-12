@@ -10,7 +10,6 @@ import { initializeApp as initializeAdminApp, getApps as getAdminApps, getApp as
 import { getAuth as getAdminAuth } from 'firebase-admin/auth';
 import { getFirestore as getAdminFirestore } from 'firebase-admin/firestore';
 import { verifyProjectOwnership } from './server/projectOwnership.ts';
-import { getAuthorizedUserJob, runAuthorizedUserJobAction } from './server/jobProjectAccess.ts';
 import {
   FREE_MODE_DAILY_LIMIT,
   FREE_TIER_MODELS,
@@ -34,6 +33,7 @@ import { writeNewFileAtomic } from './server/atomicAssetFile.ts';
 import { ensureRealDirectoryTree, readRegularAssetFile } from './server/assetFilesystem.ts';
 import { deleteOwnedAssetFiles } from './server/assetDeletion.ts';
 import { getAssetDeletionHttpStatus } from './server/assetDeletionHttp.ts';
+import { createJobRouter } from './server/jobRoutes.ts';
 import { getProviderMatrix, probeGeminiTextAccess } from './server/providers/providerRegistry.ts';
 import { resolveAppPort } from './server/listenPort.ts';
 import { resolveDataDirectory } from './server/storagePaths.ts';
@@ -382,86 +382,16 @@ async function startServer() {
     }
   });
 
-  app.get('/api/jobs', requireAuth, async (req: AuthenticatedRequest, res) => {
-    const projectId = typeof req.query.projectId === 'string' ? req.query.projectId : undefined;
-    if (projectId && !isValidSafeId(projectId)) {
-      res.status(400).json({ error: 'Invalid projectId filter.' });
-      return;
-    }
-    if (projectId && !await ensureProjectOwner(req, res, projectId)) return;
-    const jobs = await listUserJobs(req.uid!, projectId);
-    // Unfiltered job lists can span multiple projects; verify every distinct
-    // project before exposing any job metadata.
-    if (!projectId) {
-      const projectIds = [...new Set(jobs.map((job) => job.projectId))];
-      for (const id of projectIds) {
-        if (!await ensureProjectOwner(req, res, id)) return;
-      }
-    }
-    res.json({ jobs, usage: getUserUsage(req.uid!) });
-  });
-
-  app.get('/api/jobs/:id', requireAuth, async (req: AuthenticatedRequest, res) => {
-    if (!isValidSafeId(req.params.id)) {
-      res.status(400).json({ error: 'Invalid job ID.' });
-      return;
-    }
-    const access = await getAuthorizedUserJob(
-      req.uid!, req.params.id, getUserJob,
-      (projectId) => ensureProjectOwner(req, res, projectId),
-    );
-    if (!access.ok) {
-      if (access.reason === 'not_found') res.status(404).json({ error: 'Job not found.' });
-      return;
-    }
-    res.json({ job: access.job });
-  });
-
-  app.post('/api/jobs/:id/retry', requireAuth, async (req: AuthenticatedRequest, res) => {
-    if (!isValidSafeId(req.params.id)) {
-      res.status(400).json({ error: 'Invalid job ID.' });
-      return;
-    }
-    try {
-      // Check the user-scoped job and its current Firestore project owner
-      // before retryUserJob can reserve quota or mutate the persisted job.
-      const result = await runAuthorizedUserJobAction(
-        req.uid!, req.params.id, getUserJob,
-        (projectId) => ensureProjectOwner(req, res, projectId),
-        () => retryUserJob(req.uid!, req.params.id),
-      );
-      if (!result.ok) {
-        if (result.reason === 'not_found') res.status(404).json({ error: 'Job not found.' });
-        return;
-      }
-      res.json({ job: result.value, usage: getUserUsage(req.uid!) });
-    } catch (err) {
-      res.status(400).json({ error: err instanceof Error ? err.message : 'Retry failed.' });
-    }
-  });
-
-  app.post('/api/jobs/:id/cancel', requireAuth, async (req: AuthenticatedRequest, res) => {
-    if (!isValidSafeId(req.params.id)) {
-      res.status(400).json({ error: 'Invalid job ID.' });
-      return;
-    }
-    try {
-      // Verify Firestore ownership before cancelUserJob changes job state or
-      // releases any quota reservations.
-      const result = await runAuthorizedUserJobAction(
-        req.uid!, req.params.id, getUserJob,
-        (projectId) => ensureProjectOwner(req, res, projectId),
-        () => cancelUserJob(req.uid!, req.params.id),
-      );
-      if (!result.ok) {
-        if (result.reason === 'not_found') res.status(404).json({ error: 'Job not found.' });
-        return;
-      }
-      res.json({ job: result.value });
-    } catch (err) {
-      res.status(400).json({ error: err instanceof Error ? err.message : 'Cancel failed.' });
-    }
-  });
+  app.use('/api/jobs', createJobRouter({
+    requireAuth,
+    getUid: (req) => (req as AuthenticatedRequest).uid!,
+    ensureProjectOwner: (req, res, projectId) => ensureProjectOwner(req as AuthenticatedRequest, res, projectId),
+    listUserJobs,
+    getUserJob,
+    retryUserJob,
+    cancelUserJob,
+    getUserUsage,
+  }));
 
   // Persistent Manual Asset Upload (character refs, manual MP4/WebM clips, WAV/MP3 audio, story files)
   app.post('/api/assets/upload', requireAuth, async (req: AuthenticatedRequest, res) => {

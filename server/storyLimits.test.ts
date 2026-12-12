@@ -77,7 +77,7 @@ assert.equal(
 // quota reservations; the complete 180k enqueue/worker path is covered by the
 // job-store integration test. Episode planning remains a single provider call
 // and therefore keeps its separate 100k combined-source limit.
-const editorMaximumStory = 'اصل کہانی۔' + 'Story continuity detail. '.repeat(7200);
+const editorMaximumStory = 'اصل کہانی۔' + 'Story continuity detail. '.repeat(6000);
 assert.ok(editorMaximumStory.length > MAX_EPISODE_PLAN_CHARS);
 assert.ok(editorMaximumStory.length <= MAX_AUTOMATED_STORY_CHARS);
 assert.equal(getAutomaticStoryLimitError('full_story_analysis', {

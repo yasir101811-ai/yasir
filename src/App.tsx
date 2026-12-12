@@ -182,10 +182,19 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (u) => {
-      setUser(u);
-      setAuthReady(true);
-    });
+    const unsub = onAuthStateChanged(
+      auth,
+      (u) => {
+        setAuthError('');
+        setUser(u);
+        setAuthReady(true);
+      },
+      (err) => {
+        setUser(null);
+        setAuthError(err instanceof Error ? err.message : 'Firebase authentication state could not be loaded.');
+        setAuthReady(true);
+      }
+    );
     return unsub;
   }, []);
 

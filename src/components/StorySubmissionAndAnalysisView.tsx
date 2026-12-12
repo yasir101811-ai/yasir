@@ -21,6 +21,7 @@ import { registerProjectAsset, updateDramaProject } from '../lib/firestoreServic
 
 interface Props {
   mode: 'submit' | 'analysis';
+  lang: 'en' | 'ur';
   project: DramaProject;
   onRefresh: () => Promise<void>;
   onRequestAiJob: (jobType: JobType, model: FreeTierModel, userNotes?: string, overrides?: { originalStory?: string }) => void;
@@ -29,11 +30,13 @@ interface Props {
 
 export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
   mode,
+  lang,
   project,
   onRefresh,
   onRequestAiJob,
   onNavigateSection,
 }) => {
+  const isUrdu = lang === 'ur';
   const draftKey = `dastaan_story_draft_${project.id}`;
   const [storyMethod, setStoryMethod] = useState<'paste' | 'upload'>('paste');
   const [storyDraft, setStoryDraft] = useState(project.originalStory || '');
@@ -224,10 +227,10 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
             <div>
               <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-                Original Drama Story Submission
+                {isUrdu ? 'اصل ڈرامے کی کہانی جمع کروائیں' : 'Original Drama Story Submission'}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Your complete original story is preserved untouched. Dastaan Studio never rewrites or invents a different story.
+                {isUrdu ? 'آپ کی مکمل اصل کہانی بغیر تبدیلی محفوظ رہتی ہے۔ داستان اسٹوڈیو اسے دوبارہ نہیں لکھتا اور نہ ہی نئی کہانی گھڑتا ہے۔' : 'Your complete original story is preserved untouched. Dastaan Studio never rewrites or invents a different story.'}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -240,7 +243,7 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
                     : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
                 }`}
               >
-                Option A · Write / Paste Text
+                {isUrdu ? 'آپشن A · لکھیں / پیسٹ کریں' : 'Option A · Write / Paste Text'}
               </button>
               <button
                 type="button"
@@ -251,7 +254,7 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
                     : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
                 }`}
               >
-                Option B · Upload TXT / DOCX / PDF
+                {isUrdu ? 'آپشن B · TXT / DOCX / PDF اپ لوڈ کریں' : 'Option B · Upload TXT / DOCX / PDF'}
               </button>
             </div>
           </div>
@@ -262,14 +265,14 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
                 <div className="space-y-1">
                   <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                     <FileUp className="w-4 h-4" />
-                    Upload Story Document (.txt, .docx, readable .pdf)
+                    {isUrdu ? 'کہانی کی فائل اپ لوڈ کریں (.txt، .docx، قابلِ مطالعہ .pdf)' : 'Upload Story Document (.txt, .docx, readable .pdf)'}
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-400">
                     The original file is stored intact as a project source asset, and extracted text opens below for your review before any analysis runs. Scanned/image-only PDFs are detected honestly without fake OCR.
                   </p>
                 </div>
                 <label className="px-4 py-2 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg hover:bg-slate-800 cursor-pointer whitespace-nowrap shrink-0">
-                  {extracting ? 'Extracting Text...' : 'Choose Story File'}
+                  {extracting ? (isUrdu ? 'متن نکالا جا رہا ہے...' : 'Extracting Text...') : (isUrdu ? 'کہانی کی فائل منتخب کریں' : 'Choose Story File')}
                   <input
                     type="file"
                     accept=".txt,.docx,.pdf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -307,11 +310,11 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
               <span>
                 {extractedPreviewReady
                   ? `Extracted Text Review (${sourceFileName})`
-                  : 'Complete Original Drama Story (Urdu & English supported · Draft autosaved locally)'}
+                  : '{isUrdu ? 'ڈرامے کی مکمل اصل کہانی (اردو اور انگریزی دستیاب · مسودہ خودکار محفوظ)' : 'Complete Original Drama Story (Urdu & English supported · Draft autosaved locally)'}'}
               </span>
               <span className="font-mono tabular-nums">
                 {wordCount.toLocaleString()} words · {storyDraft.length.toLocaleString()} / 180,000 chars
-                {hasUrduChars ? ' · Urdu RTL detected' : ''}
+                {hasUrduChars ? (isUrdu ? ' · اردو RTL شناخت ہوئی' : ' · Urdu RTL detected') : ''}
               </span>
             </div>
             <textarea
@@ -340,7 +343,7 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2 border-t border-slate-200 dark:border-slate-800">
             <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
-              <span>AI Text Model:</span>
+              <span>{isUrdu ? 'AI ٹیکسٹ ماڈل:' : 'AI Text Model:'}</span>
               <select
                 value={aiModelChoice}
                 onChange={(e) => setAiModelChoice(e.target.value as FreeTierModel)}
@@ -360,7 +363,7 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-slate-900 dark:text-slate-100 bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700"
               >
                 <Save className="w-3.5 h-3.5" />
-                {savingStory ? 'Saving...' : 'Save Original Story (Free / Offline)'}
+                {savingStory ? (isUrdu ? 'محفوظ ہو رہا ہے...' : 'Saving...') : (isUrdu ? 'اصل کہانی محفوظ کریں (مفت / آف لائن)' : 'Save Original Story (Free / Offline)')}
               </button>
               <button
                 type="button"
@@ -376,7 +379,7 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg hover:bg-slate-800 dark:hover:bg-amber-300"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                Analyze Complete Story
+                {isUrdu ? 'مکمل کہانی کا تجزیہ کریں' : 'Analyze Complete Story'}
               </button>
             </div>
           </div>
@@ -392,7 +395,7 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
           <div>
             <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-              Story Analysis & Structure Review
+              {isUrdu ? 'کہانی اور ساخت کا تجزیہ' : 'Story Analysis & Structure Review'}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Review main plot, subplots, timeline, chronological events, and items marked [UNKNOWN - NEEDS REVIEW] before episode division
@@ -413,7 +416,7 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-200"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              Re-run Analysis
+              {isUrdu ? 'تجزیہ دوبارہ چلائیں' : 'Re-run Analysis'}
             </button>
             <button
               type="button"
@@ -422,7 +425,7 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg hover:bg-slate-800"
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              {savingAnalysis ? 'Saving...' : 'Save & Approve Analysis'}
+              {savingAnalysis ? (isUrdu ? 'محفوظ ہو رہا ہے...' : 'Saving...') : (isUrdu ? 'تجزیہ محفوظ اور منظور کریں' : 'Save & Approve Analysis')}
             </button>
           </div>
         </div>
@@ -436,7 +439,7 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-              Main Plot Summary (Faithful to Original Story)
+              {isUrdu ? 'مرکزی کہانی کا خلاصہ (اصل کہانی کے مطابق)' : 'Main Plot Summary (Faithful to Original Story)'}
             </label>
             <textarea
               rows={4}
@@ -449,7 +452,7 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
           </div>
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-              Timeline Span & Eras
+              {isUrdu ? 'واقعات کی مدت اور ادوار' : 'Timeline Span & Eras'}
             </label>
             <textarea
               rows={4}
@@ -473,7 +476,7 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
                 type="text"
                 value={newSubplot}
                 onChange={(e) => setNewSubplot(e.target.value)}
-                placeholder="Add subplot manually..."
+                placeholder="{isUrdu ? 'ذیلی کہانی خود شامل کریں...' : 'Add subplot manually...'}"
                 className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100"
               />
               <button
@@ -485,7 +488,7 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
                 }}
                 className="px-3 py-1.5 text-xs font-medium bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
               >
-                Add
+                {isUrdu ? 'شامل کریں' : 'Add'}
               </button>
             </div>
             <ul className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
@@ -571,12 +574,12 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
               className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
             >
               <Plus className="w-3.5 h-3.5" />
-              Add Event Manually
+              {isUrdu ? 'واقعہ خود شامل کریں' : 'Add Event Manually'}
             </button>
           </div>
           {(analysis.events || []).length === 0 ? (
             <p className="text-xs text-slate-500 dark:text-slate-400 py-4">
-              No events analyzed yet. Submit your original story and run &ldquo;Analyze Complete Story&rdquo;, or add timeline events manually.
+              {isUrdu ? 'ابھی واقعات کا تجزیہ نہیں ہوا۔ اصل کہانی جمع کر کے مکمل تجزیہ چلائیں یا واقعات خود شامل کریں۔' : <>No events analyzed yet. Submit your original story and run &ldquo;Analyze Complete Story&rdquo;, or add timeline events manually.</>}
             </p>
           ) : (
             <div className="divide-y divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">

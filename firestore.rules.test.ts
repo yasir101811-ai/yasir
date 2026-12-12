@@ -97,6 +97,32 @@ async function seedLockedCharacter(ownerId: string) {
   });
 }
 
+async function seedUnlockedCharacter(ownerId: string) {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'projects/project_1/characterCodes/CHAR-002'), {
+      ownerId,
+      projectId: 'project_1',
+      permanentCharacterCode: 'CHAR-002',
+      characterId: 'char_2',
+      createdAt: new Date(),
+    });
+    await setDoc(doc(db, 'projects/project_1/characters/char_2'), {
+      id: 'char_2',
+      projectId: 'project_1',
+      ownerId,
+      permanentCharacterCode: 'CHAR-002',
+      name: 'Restored Amina',
+      role: 'Lead',
+      voiceProfileName: 'Amina-Voice',
+      continuityLocked: false,
+      rightsAuthorized: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+  });
+}
+
 async function run() {
   testEnv = await initializeTestEnvironment({
     projectId: PROJECT_ID,
@@ -109,6 +135,7 @@ async function run() {
     await seedProject('owner_1');
     await seedUserProfile('owner_1');
     await seedLockedCharacter('owner_1');
+    await seedUnlockedCharacter('owner_1');
 
     const owner = testEnv.authenticatedContext('owner_1', {
       email: 'owner@example.test',
@@ -225,6 +252,22 @@ async function run() {
     }));
     await assertFails(updateDoc(doc(owner, 'projects/project_1/characters/char_1'), {
       additionalRefAssetIds: ['ref_angle_2'],
+      updatedAt: serverTimestamp(),
+    }));
+
+    // ZIP restore must set primary reference IDs/hashes before re-applying the identity lock.
+    await assertSucceeds(updateDoc(doc(owner, 'projects/project_1/characters/char_2'), {
+      referenceAssetId: 'restored_primary',
+      referenceAssetHash: 'b'.repeat(64),
+      referenceImageName: 'restored-reference.png',
+      updatedAt: serverTimestamp(),
+    }));
+    await assertSucceeds(updateDoc(doc(owner, 'projects/project_1/characters/char_2'), {
+      continuityLocked: true,
+      updatedAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(doc(owner, 'projects/project_1/characters/char_2'), {
+      referenceAssetId: 'changed_primary',
       updatedAt: serverTimestamp(),
     }));
 

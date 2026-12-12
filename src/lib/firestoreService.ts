@@ -215,10 +215,26 @@ export async function updateDramaProject(
 export async function duplicateDramaProject(sourceProject: DramaProject): Promise<DramaProject> {
   const uid = auth.currentUser?.uid;
   if (!uid) throw new Error('Authentication required.');
-  const [chars, eps] = await Promise.all([
+  const [chars, eps, sourceAssets] = await Promise.all([
     listProjectCharacters(sourceProject.id),
     listProjectEpisodes(sourceProject.id),
+    listProjectAssets(sourceProject.id),
   ]);
+
+  // Asset binaries are stored under the source project directory. Copying only
+  // Firestore IDs would create broken character and scene media references.
+  const hasCharacterMediaRefs = chars.some((character) =>
+    Boolean(character.referenceAssetId) || (character.additionalRefAssetIds?.length ?? 0) > 0
+  );
+  const hasSceneMediaRefs = eps.some((episode) => episode.scenes.some((scene) =>
+    Boolean(scene.manualMediaAssetId) || Boolean(scene.manualAudioAssetId) ||
+    (scene.characterReferenceBindings ?? []).some((binding) =>
+      Boolean(binding.referenceAssetId) || binding.additionalRefAssetIds.length > 0
+    )
+  ));
+  if (sourceAssets.length > 0 || hasCharacterMediaRefs || hasSceneMediaRefs || sourceProject.storySourceAssetId) {
+    throw new Error('This project contains media files or saved media references. Duplicate is paused to prevent broken links; use verified ZIP Export and Restore to make a complete media copy.');
+  }
 
   const newProject = await createDramaProject({
     title: `${sourceProject.title} (Copy)`.slice(0, 160),

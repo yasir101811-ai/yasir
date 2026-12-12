@@ -124,7 +124,2645 @@ service cloud.firestore {
         && (!('relationships' in data) || (data.relationships is string && data.relationships.size() <= 1500))
         && (!('characterDevelopment' in data) || (data.characterDevelopment is string && data.characterDevelopment.size() <= 1500))
         && data.voiceProfileName is string && data.voiceProfileName.size() >= 1 && data.voiceProfileName.size() <= 120
-        && (!('voiceProfileId' in data) || (data.voiceProfileId is string && data.voiceProfileId.matches('^voice_[A-Za-z0-9_-]{1,120}
+        && (!('voiceProfileId' in data) || (data.voiceProfileId is string && data.voiceProfileId.matches('^voice_[A-Za-z0-9_-]{1,120}        && (!('voiceDeliveryStyle' in data) || (data.voiceDeliveryStyle is string && data.voiceDeliveryStyle.size() <= 120))
+        && (!('voiceProviderRef' in data) || (data.voiceProviderRef is string && data.voiceProviderRef.size() <= 200))
+        && (!('voiceConsentVerified' in data) || data.voiceConsentVerified is bool)
+        && (!('referenceAssetId' in data) || (data.referenceAssetId is string && data.referenceAssetId.size() <= 128))
+        && (!('referenceAssetHash' in data) || (data.referenceAssetHash is string && data.referenceAssetHash.size() <= 128))
+        && (!('referenceImageName' in data) || (data.referenceImageName is string && data.referenceImageName.size() <= 255))
+        && (!('additionalRefAssetIds' in data) || (data.additionalRefAssetIds is list && data.additionalRefAssetIds.size() <= 6 && (data.additionalRefAssetIds.size() == 0 || data.additionalRefAssetIds[0] is string)))
+        && data.continuityLocked is bool
+        && data.rightsAuthorized is bool;
+    }
+
+    function isValidEpisode(data, projectId, episodeId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'episodeNumber', 'title',
+          'synopsis', 'urduScript', 'voiceDirectionNotes', 'aiModelUsed',
+          'scenes', 'reviewStatus', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'episodeNumber', 'episodeOrder', 'title',
+          'synopsis', 'targetDurationMinutes', 'storyDivisionSummary', 'urduScript',
+          'voiceDirectionNotes', 'aiModelUsed', 'scenes', 'reviewStatus',
+          'syntheticDisclosureLabel', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.id == episodeId
+        && data.projectId == projectId
+        && data.ownerId == request.auth.uid
+        && data.episodeNumber is int && data.episodeNumber >= 1 && data.episodeNumber <= 1000
+        && (!('episodeOrder' in data) || (data.episodeOrder is int && data.episodeOrder >= 1 && data.episodeOrder <= 1000))
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.synopsis is string && data.synopsis.size() <= 4000
+        && (!('targetDurationMinutes' in data) || (data.targetDurationMinutes is int && data.targetDurationMinutes >= 1 && data.targetDurationMinutes <= 240))
+        && (!('storyDivisionSummary' in data) || (data.storyDivisionSummary is string && data.storyDivisionSummary.size() <= 1000))
+        && data.urduScript is string && data.urduScript.size() <= 60000
+        && data.voiceDirectionNotes is string && data.voiceDirectionNotes.size() <= 12000
+        && data.aiModelUsed in ['manual', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'local-llm']
+        && data.scenes is list && data.scenes.size() <= 60
+        && (data.scenes.size() == 0 || data.scenes[0] is map)
+        && data.reviewStatus in ['draft', 'reviewed', 'approved']
+        && (!('syntheticDisclosureLabel' in data) || (data.syntheticDisclosureLabel is string && data.syntheticDisclosureLabel.size() <= 240))
+        && data.status in ['planning', 'scripted', 'ready_for_export', 'archived'];
+    }
+
+    function isValidAsset(data, projectId, assetId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'kind', 'fileName', 'mimeType',
+          'byteSize', 'sha256', 'rightsAuthorized', 'archived', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'kind', 'fileName', 'mimeType',
+          'byteSize', 'sha256', 'characterId', 'episodeId',
+          'dramaOrder', 'episodeOrder', 'sceneOrder', 'clipOrder',
+          'durationSeconds', 'sourceType', 'rightsAuthorized', 'archived', 'createdAt'
+        ])
+        && data.id == assetId
+        && data.projectId == projectId
+        && data.ownerId == request.auth.uid
+        && data.kind in ['character_ref', 'manual_video', 'manual_audio', 'script_export', 'zip_bundle', 'story_source', 'manual_document']
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 255
+        && data.mimeType is string && data.mimeType.size() >= 3 && data.mimeType.size() <= 120
+        && data.byteSize is int && data.byteSize >= 0 && data.byteSize <= 524288000
+        && data.sha256 is string && data.sha256.size() == 64 && data.sha256.matches('^[a-f0-9]{64}$')
+        && (!('characterId' in data) || (data.characterId is string && data.characterId.size() <= 128))
+        && (!('episodeId' in data) || (data.episodeId is string && data.episodeId.size() <= 128))
+        && (!('dramaOrder' in data) || (data.dramaOrder is int && data.dramaOrder >= 0))
+        && (!('episodeOrder' in data) || (data.episodeOrder is int && data.episodeOrder >= 0))
+        && (!('sceneOrder' in data) || (data.sceneOrder is int && data.sceneOrder >= 0))
+        && (!('clipOrder' in data) || (data.clipOrder is int && data.clipOrder >= 0))
+        && (!('durationSeconds' in data) || (data.durationSeconds is int && data.durationSeconds >= 0))
+        && (!('sourceType' in data) || data.sourceType in ['manual_upload', 'sample_demo', 'ai_generated'])
+        && data.rightsAuthorized is bool
+        && data.archived is bool;
+    }
+
+    function isValidExportRecord(data, projectId, exportId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'bundleName', 'fileCount',
+          'totalBytes', 'zipSha256', 'integrityVerified', 'includedSections', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'bundleName', 'fileCount',
+          'totalBytes', 'zipSha256', 'integrityVerified', 'includedSections', 'createdAt'
+        ])
+        && data.id == exportId
+        && data.projectId == projectId
+        && data.ownerId == request.auth.uid
+        && data.bundleName is string && data.bundleName.size() >= 1 && data.bundleName.size() <= 255
+        && data.fileCount is int && data.fileCount >= 1 && data.fileCount <= 500
+        && data.totalBytes is int && data.totalBytes >= 0
+        && data.zipSha256 is string && data.zipSha256.size() == 64 && data.zipSha256.matches('^[a-f0-9]{64}$')
+        && data.integrityVerified is bool
+        && data.includedSections is list && data.includedSections.size() >= 1 && data.includedSections.size() <= 10
+        && data.includedSections[0] is string;
+    }
+
+    function isValidJob(data, jobId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'jobType', 'model', 'idempotencyKey',
+          'status', 'attempts', 'maxAttempts', 'estimatedCostUsd', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'episodeId', 'sceneId', 'clipId',
+          'jobType', 'provider', 'model', 'idempotencyKey', 'status',
+          'attempts', 'maxAttempts', 'estimatedCostUsd',
+          'errorMessage', 'resultSummary', 'completedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id == jobId
+        && isValidId(data.id)
+        && isValidId(data.projectId)
+        && data.ownerId == request.auth.uid
+        && (!('episodeId' in data) || (data.episodeId is string && data.episodeId.size() <= 128))
+        && (!('sceneId' in data) || (data.sceneId is string && data.sceneId.size() <= 128))
+        && (!('clipId' in data) || (data.clipId is string && data.clipId.size() <= 128))
+        && data.jobType in ['full_story_analysis', 'episode_plan', 'story_outline', 'scene_breakdown', 'urdu_dialogue', 'continuity_audit', 'prompt_synthesis']
+        && (!('provider' in data) || (data.provider is string && data.provider.size() <= 80))
+        && data.model in ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'local-llm']
+        && data.idempotencyKey is string && data.idempotencyKey.size() >= 8 && data.idempotencyKey.size() <= 128
+        && data.status in ['pending', 'queued', 'processing', 'running', 'completed', 'failed', 'cancelled']
+        && data.attempts is int && data.attempts >= 0 && data.attempts <= 10
+        && data.maxAttempts is int && data.maxAttempts >= 1 && data.maxAttempts <= 5
+        && data.estimatedCostUsd == 0
+        && (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 1000))
+        && (!('resultSummary' in data) || (data.resultSummary is string && data.resultSummary.size() <= 1000))
+        && (!('completedAt' in data) || (data.completedAt is string && data.completedAt.size() <= 64));
+    }
+
+    match /users/{userId} {
+      allow get: if isVerified() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().dailyFreeAiCalls == 0
+        && incoming().storageBytesUsed == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /projects/{projectId} {
+      allow get: if isVerified() && isValidId(projectId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(projectId)
+        && isValidProject(incoming(), projectId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(projectId)
+        && existing().ownerId == request.auth.uid
+        && isValidProject(incoming(), projectId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'genre', 'language', 'logline', 'storyBible',
+          'originalStory', 'storySourceType', 'storySourceFileName',
+          'storySourceAssetId', 'storyAnalysis', 'locations',
+          'preferredEpisodeCount', 'desiredEpisodeMinutes', 'supportedClipSeconds',
+          'syntheticDisclosureRequired', 'status', 'episodeCount', 'characterCount', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(projectId) && existing().ownerId == request.auth.uid;
+
+      match /characters/{characterId} {
+        allow get: if isProjectOwner(projectId) && isValidId(characterId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(characterId)
+          && isValidCharacter(incoming(), projectId, characterId)
+          && existsAfter(/databases/$(database)/documents/projects/$(projectId)/characterCodes/$(incoming().permanentCharacterCode))
+          && getAfter(/databases/$(database)/documents/projects/$(projectId)/characterCodes/$(incoming().permanentCharacterCode)).data.characterId == characterId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isProjectOwner(projectId)
+          && isValidId(characterId)
+          && existing().ownerId == request.auth.uid
+          && isValidCharacter(incoming(), projectId, characterId)
+          && incoming().id == existing().id
+          && incoming().projectId == existing().projectId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().permanentCharacterCode == existing().permanentCharacterCode
+          && (
+            !existing().continuityLocked
+            || (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'relationships', 'characterDevelopment', 'continuityLocked',
+                'rightsAuthorized', 'additionalRefAssetIds', 'additionalRefAssetHashes', 'updatedAt'
+              ])
+              && (
+                !('additionalRefAssetIds' in existing())
+                || (
+                  'additionalRefAssetIds' in incoming()
+                  && incoming().additionalRefAssetIds.size() >= existing().additionalRefAssetIds.size()
+                  && incoming().additionalRefAssetIds.hasAll(existing().additionalRefAssetIds)
+                )
+              )
+
+            )
+          )
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'role', 'ageRange', 'appearanceNotes',
+            'facialFeatures', 'hairstyle', 'hairColour', 'bodyBuild', 'identifyingTraits',
+            'wardrobeContinuity', 'speakingStyle', 'relationships', 'characterDevelopment',
+            'voiceProfileName', 'voiceProfileId', 'voiceProfileRevision', 'voiceTone', 'voiceDeliveryStyle', 'voiceProviderRef', 'voiceConsentVerified',
+            'referenceAssetId', 'referenceAssetHash', 'referenceImageName', 'additionalRefAssetIds',
+            'additionalRefAssetHashes', 'continuityLocked', 'rightsAuthorized', 'updatedAt'
+          ]);
+        allow delete: if isProjectOwner(projectId) && isValidId(characterId) && !existing().continuityLocked;
+      }
+
+      // Permanent character IDs are reserved once and never recycled.
+      match /characterCodes/{codeId} {
+        allow get: if isProjectOwner(projectId) && isValidId(codeId);
+        allow list: if false;
+        allow create: if isProjectOwner(projectId)
+          && isValidId(codeId)
+          && incoming().keys().hasAll(['ownerId', 'projectId', 'permanentCharacterCode', 'characterId', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'projectId', 'permanentCharacterCode', 'characterId', 'createdAt'])
+          && incoming().ownerId == request.auth.uid
+          && incoming().projectId == projectId
+          && incoming().permanentCharacterCode == codeId
+          && incoming().characterId is string
+          && incoming().characterId.size() >= 1
+          && incoming().characterId.size() <= 128
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+
+      match /episodes/{episodeId} {
+        allow get: if isProjectOwner(projectId) && isValidId(episodeId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(episodeId)
+          && isValidEpisode(incoming(), projectId, episodeId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isProjectOwner(projectId)
+          && isValidId(episodeId)
+          && existing().ownerId == request.auth.uid
+          && isValidEpisode(incoming(), projectId, episodeId)
+          && incoming().id == existing().id
+          && incoming().projectId == existing().projectId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'episodeNumber', 'episodeOrder', 'title', 'synopsis', 'targetDurationMinutes',
+            'storyDivisionSummary', 'urduScript', 'voiceDirectionNotes',
+            'aiModelUsed', 'scenes', 'reviewStatus', 'syntheticDisclosureLabel', 'status', 'updatedAt'
+          ]);
+        allow delete: if isProjectOwner(projectId) && isValidId(episodeId);
+      }
+
+      match /assets/{assetId} {
+        allow get: if isProjectOwner(projectId) && isValidId(assetId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(assetId)
+          && isValidAsset(incoming(), projectId, assetId)
+          && incoming().createdAt == request.time;
+        allow update: if isProjectOwner(projectId)
+          && isValidId(assetId)
+          && existing().ownerId == request.auth.uid
+          && isValidAsset(incoming(), projectId, assetId)
+          && incoming().id == existing().id
+          && incoming().projectId == existing().projectId
+          && incoming().ownerId == existing().ownerId
+          && incoming().sha256 == existing().sha256
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['archived', 'rightsAuthorized']);
+        allow delete: if isProjectOwner(projectId) && isValidId(assetId) && existing().archived == true;
+      }
+
+      match /exports/{exportId} {
+        allow get: if isProjectOwner(projectId) && isValidId(exportId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(exportId)
+          && isValidExportRecord(incoming(), projectId, exportId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    match /jobs/{jobId} {
+      allow get: if isVerified() && isValidId(jobId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(jobId)
+        && isValidJob(incoming(), jobId)
+        && exists(/databases/$(database)/documents/projects/$(incoming().projectId))
+        && get(/databases/$(database)/documents/projects/$(incoming().projectId)).data.ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(jobId)
+        && existing().ownerId == request.auth.uid
+        && existing().status != 'completed'
+        && isValidJob(incoming(), jobId)
+        && incoming().id == existing().id
+        && incoming().projectId == existing().projectId
+        && incoming().ownerId == existing().ownerId
+        && incoming().idempotencyKey == existing().idempotencyKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'attempts', 'errorMessage', 'resultSummary', 'completedAt', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}
+)))
+        && (!('voiceProfileRevision' in data) || (data.voiceProfileRevision is int && data.voiceProfileRevision >= 1 && data.voiceProfileRevision <= 1000000))
+        && (!('voiceTone' in data) || (data.voiceTone is string && data.voiceTone.size() <= 400))
+        && (!('voiceDeliveryStyle' in data) || (data.voiceDeliveryStyle is string && data.voiceDeliveryStyle.size() <= 120))
+        && (!('voiceProviderRef' in data) || (data.voiceProviderRef is string && data.voiceProviderRef.size() <= 200))
+        && (!('voiceConsentVerified' in data) || data.voiceConsentVerified is bool)
+        && (!('referenceAssetId' in data) || (data.referenceAssetId is string && data.referenceAssetId.size() <= 128))
+        && (!('referenceAssetHash' in data) || (data.referenceAssetHash is string && data.referenceAssetHash.size() <= 128))
+        && (!('referenceImageName' in data) || (data.referenceImageName is string && data.referenceImageName.size() <= 255))
+        && (!('additionalRefAssetIds' in data) || (data.additionalRefAssetIds is list && data.additionalRefAssetIds.size() <= 6 && (data.additionalRefAssetIds.size() == 0 || data.additionalRefAssetIds[0] is string)))
+        && data.continuityLocked is bool
+        && data.rightsAuthorized is bool;
+    }
+
+    function isValidEpisode(data, projectId, episodeId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'episodeNumber', 'title',
+          'synopsis', 'urduScript', 'voiceDirectionNotes', 'aiModelUsed',
+          'scenes', 'reviewStatus', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'episodeNumber', 'episodeOrder', 'title',
+          'synopsis', 'targetDurationMinutes', 'storyDivisionSummary', 'urduScript',
+          'voiceDirectionNotes', 'aiModelUsed', 'scenes', 'reviewStatus',
+          'syntheticDisclosureLabel', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.id == episodeId
+        && data.projectId == projectId
+        && data.ownerId == request.auth.uid
+        && data.episodeNumber is int && data.episodeNumber >= 1 && data.episodeNumber <= 1000
+        && (!('episodeOrder' in data) || (data.episodeOrder is int && data.episodeOrder >= 1 && data.episodeOrder <= 1000))
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.synopsis is string && data.synopsis.size() <= 4000
+        && (!('targetDurationMinutes' in data) || (data.targetDurationMinutes is int && data.targetDurationMinutes >= 1 && data.targetDurationMinutes <= 240))
+        && (!('storyDivisionSummary' in data) || (data.storyDivisionSummary is string && data.storyDivisionSummary.size() <= 1000))
+        && data.urduScript is string && data.urduScript.size() <= 60000
+        && data.voiceDirectionNotes is string && data.voiceDirectionNotes.size() <= 12000
+        && data.aiModelUsed in ['manual', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'local-llm']
+        && data.scenes is list && data.scenes.size() <= 60
+        && (data.scenes.size() == 0 || data.scenes[0] is map)
+        && data.reviewStatus in ['draft', 'reviewed', 'approved']
+        && (!('syntheticDisclosureLabel' in data) || (data.syntheticDisclosureLabel is string && data.syntheticDisclosureLabel.size() <= 240))
+        && data.status in ['planning', 'scripted', 'ready_for_export', 'archived'];
+    }
+
+    function isValidAsset(data, projectId, assetId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'kind', 'fileName', 'mimeType',
+          'byteSize', 'sha256', 'rightsAuthorized', 'archived', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'kind', 'fileName', 'mimeType',
+          'byteSize', 'sha256', 'characterId', 'episodeId',
+          'dramaOrder', 'episodeOrder', 'sceneOrder', 'clipOrder',
+          'durationSeconds', 'sourceType', 'rightsAuthorized', 'archived', 'createdAt'
+        ])
+        && data.id == assetId
+        && data.projectId == projectId
+        && data.ownerId == request.auth.uid
+        && data.kind in ['character_ref', 'manual_video', 'manual_audio', 'script_export', 'zip_bundle', 'story_source', 'manual_document']
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 255
+        && data.mimeType is string && data.mimeType.size() >= 3 && data.mimeType.size() <= 120
+        && data.byteSize is int && data.byteSize >= 0 && data.byteSize <= 524288000
+        && data.sha256 is string && data.sha256.size() == 64 && data.sha256.matches('^[a-f0-9]{64}$')
+        && (!('characterId' in data) || (data.characterId is string && data.characterId.size() <= 128))
+        && (!('episodeId' in data) || (data.episodeId is string && data.episodeId.size() <= 128))
+        && (!('dramaOrder' in data) || (data.dramaOrder is int && data.dramaOrder >= 0))
+        && (!('episodeOrder' in data) || (data.episodeOrder is int && data.episodeOrder >= 0))
+        && (!('sceneOrder' in data) || (data.sceneOrder is int && data.sceneOrder >= 0))
+        && (!('clipOrder' in data) || (data.clipOrder is int && data.clipOrder >= 0))
+        && (!('durationSeconds' in data) || (data.durationSeconds is int && data.durationSeconds >= 0))
+        && (!('sourceType' in data) || data.sourceType in ['manual_upload', 'sample_demo', 'ai_generated'])
+        && data.rightsAuthorized is bool
+        && data.archived is bool;
+    }
+
+    function isValidExportRecord(data, projectId, exportId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'bundleName', 'fileCount',
+          'totalBytes', 'zipSha256', 'integrityVerified', 'includedSections', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'bundleName', 'fileCount',
+          'totalBytes', 'zipSha256', 'integrityVerified', 'includedSections', 'createdAt'
+        ])
+        && data.id == exportId
+        && data.projectId == projectId
+        && data.ownerId == request.auth.uid
+        && data.bundleName is string && data.bundleName.size() >= 1 && data.bundleName.size() <= 255
+        && data.fileCount is int && data.fileCount >= 1 && data.fileCount <= 500
+        && data.totalBytes is int && data.totalBytes >= 0
+        && data.zipSha256 is string && data.zipSha256.size() == 64 && data.zipSha256.matches('^[a-f0-9]{64}$')
+        && data.integrityVerified is bool
+        && data.includedSections is list && data.includedSections.size() >= 1 && data.includedSections.size() <= 10
+        && data.includedSections[0] is string;
+    }
+
+    function isValidJob(data, jobId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'jobType', 'model', 'idempotencyKey',
+          'status', 'attempts', 'maxAttempts', 'estimatedCostUsd', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'episodeId', 'sceneId', 'clipId',
+          'jobType', 'provider', 'model', 'idempotencyKey', 'status',
+          'attempts', 'maxAttempts', 'estimatedCostUsd',
+          'errorMessage', 'resultSummary', 'completedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id == jobId
+        && isValidId(data.id)
+        && isValidId(data.projectId)
+        && data.ownerId == request.auth.uid
+        && (!('episodeId' in data) || (data.episodeId is string && data.episodeId.size() <= 128))
+        && (!('sceneId' in data) || (data.sceneId is string && data.sceneId.size() <= 128))
+        && (!('clipId' in data) || (data.clipId is string && data.clipId.size() <= 128))
+        && data.jobType in ['full_story_analysis', 'episode_plan', 'story_outline', 'scene_breakdown', 'urdu_dialogue', 'continuity_audit', 'prompt_synthesis']
+        && (!('provider' in data) || (data.provider is string && data.provider.size() <= 80))
+        && data.model in ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'local-llm']
+        && data.idempotencyKey is string && data.idempotencyKey.size() >= 8 && data.idempotencyKey.size() <= 128
+        && data.status in ['pending', 'queued', 'processing', 'running', 'completed', 'failed', 'cancelled']
+        && data.attempts is int && data.attempts >= 0 && data.attempts <= 10
+        && data.maxAttempts is int && data.maxAttempts >= 1 && data.maxAttempts <= 5
+        && data.estimatedCostUsd == 0
+        && (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 1000))
+        && (!('resultSummary' in data) || (data.resultSummary is string && data.resultSummary.size() <= 1000))
+        && (!('completedAt' in data) || (data.completedAt is string && data.completedAt.size() <= 64));
+    }
+
+    match /users/{userId} {
+      allow get: if isVerified() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().dailyFreeAiCalls == 0
+        && incoming().storageBytesUsed == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /projects/{projectId} {
+      allow get: if isVerified() && isValidId(projectId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(projectId)
+        && isValidProject(incoming(), projectId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(projectId)
+        && existing().ownerId == request.auth.uid
+        && isValidProject(incoming(), projectId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'genre', 'language', 'logline', 'storyBible',
+          'originalStory', 'storySourceType', 'storySourceFileName',
+          'storySourceAssetId', 'storyAnalysis', 'locations',
+          'preferredEpisodeCount', 'desiredEpisodeMinutes', 'supportedClipSeconds',
+          'syntheticDisclosureRequired', 'status', 'episodeCount', 'characterCount', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(projectId) && existing().ownerId == request.auth.uid;
+
+      match /characters/{characterId} {
+        allow get: if isProjectOwner(projectId) && isValidId(characterId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(characterId)
+          && isValidCharacter(incoming(), projectId, characterId)
+          && existsAfter(/databases/$(database)/documents/projects/$(projectId)/characterCodes/$(incoming().permanentCharacterCode))
+          && getAfter(/databases/$(database)/documents/projects/$(projectId)/characterCodes/$(incoming().permanentCharacterCode)).data.characterId == characterId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isProjectOwner(projectId)
+          && isValidId(characterId)
+          && existing().ownerId == request.auth.uid
+          && isValidCharacter(incoming(), projectId, characterId)
+          && incoming().id == existing().id
+          && incoming().projectId == existing().projectId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().permanentCharacterCode == existing().permanentCharacterCode
+          && (
+            !existing().continuityLocked
+            || (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'relationships', 'characterDevelopment', 'continuityLocked',
+                'rightsAuthorized', 'additionalRefAssetIds', 'additionalRefAssetHashes', 'updatedAt'
+              ])
+              && (
+                !('additionalRefAssetIds' in existing())
+                || (
+                  'additionalRefAssetIds' in incoming()
+                  && incoming().additionalRefAssetIds.size() >= existing().additionalRefAssetIds.size()
+                  && incoming().additionalRefAssetIds.hasAll(existing().additionalRefAssetIds)
+                )
+              )
+
+            )
+          )
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'role', 'ageRange', 'appearanceNotes',
+            'facialFeatures', 'hairstyle', 'hairColour', 'bodyBuild', 'identifyingTraits',
+            'wardrobeContinuity', 'speakingStyle', 'relationships', 'characterDevelopment',
+            'voiceProfileName', 'voiceTone', 'voiceDeliveryStyle', 'voiceProviderRef', 'voiceConsentVerified',
+            'referenceAssetId', 'referenceAssetHash', 'referenceImageName', 'additionalRefAssetIds',
+            'additionalRefAssetHashes', 'continuityLocked', 'rightsAuthorized', 'updatedAt'
+          ]);
+        allow delete: if isProjectOwner(projectId) && isValidId(characterId) && !existing().continuityLocked;
+      }
+
+      // Permanent character IDs are reserved once and never recycled.
+      match /characterCodes/{codeId} {
+        allow get: if isProjectOwner(projectId) && isValidId(codeId);
+        allow list: if false;
+        allow create: if isProjectOwner(projectId)
+          && isValidId(codeId)
+          && incoming().keys().hasAll(['ownerId', 'projectId', 'permanentCharacterCode', 'characterId', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'projectId', 'permanentCharacterCode', 'characterId', 'createdAt'])
+          && incoming().ownerId == request.auth.uid
+          && incoming().projectId == projectId
+          && incoming().permanentCharacterCode == codeId
+          && incoming().characterId is string
+          && incoming().characterId.size() >= 1
+          && incoming().characterId.size() <= 128
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+
+      match /episodes/{episodeId} {
+        allow get: if isProjectOwner(projectId) && isValidId(episodeId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(episodeId)
+          && isValidEpisode(incoming(), projectId, episodeId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isProjectOwner(projectId)
+          && isValidId(episodeId)
+          && existing().ownerId == request.auth.uid
+          && isValidEpisode(incoming(), projectId, episodeId)
+          && incoming().id == existing().id
+          && incoming().projectId == existing().projectId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'episodeNumber', 'episodeOrder', 'title', 'synopsis', 'targetDurationMinutes',
+            'storyDivisionSummary', 'urduScript', 'voiceDirectionNotes',
+            'aiModelUsed', 'scenes', 'reviewStatus', 'syntheticDisclosureLabel', 'status', 'updatedAt'
+          ]);
+        allow delete: if isProjectOwner(projectId) && isValidId(episodeId);
+      }
+
+      match /assets/{assetId} {
+        allow get: if isProjectOwner(projectId) && isValidId(assetId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(assetId)
+          && isValidAsset(incoming(), projectId, assetId)
+          && incoming().createdAt == request.time;
+        allow update: if isProjectOwner(projectId)
+          && isValidId(assetId)
+          && existing().ownerId == request.auth.uid
+          && isValidAsset(incoming(), projectId, assetId)
+          && incoming().id == existing().id
+          && incoming().projectId == existing().projectId
+          && incoming().ownerId == existing().ownerId
+          && incoming().sha256 == existing().sha256
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['archived', 'rightsAuthorized']);
+        allow delete: if isProjectOwner(projectId) && isValidId(assetId) && existing().archived == true;
+      }
+
+      match /exports/{exportId} {
+        allow get: if isProjectOwner(projectId) && isValidId(exportId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(exportId)
+          && isValidExportRecord(incoming(), projectId, exportId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    match /jobs/{jobId} {
+      allow get: if isVerified() && isValidId(jobId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(jobId)
+        && isValidJob(incoming(), jobId)
+        && exists(/databases/$(database)/documents/projects/$(incoming().projectId))
+        && get(/databases/$(database)/documents/projects/$(incoming().projectId)).data.ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(jobId)
+        && existing().ownerId == request.auth.uid
+        && existing().status != 'completed'
+        && isValidJob(incoming(), jobId)
+        && incoming().id == existing().id
+        && incoming().projectId == existing().projectId
+        && incoming().ownerId == existing().ownerId
+        && incoming().idempotencyKey == existing().idempotencyKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'attempts', 'errorMessage', 'resultSummary', 'completedAt', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}
+)))
+        && (!('voiceProfileRevision' in data) || (data.voiceProfileRevision is int && data.voiceProfileRevision >= 1 && data.voiceProfileRevision <= 1000000))
+        && (!('voiceTone' in data) || (data.voiceTone is string && data.voiceTone.size() <= 400))
+        && (!('voiceDeliveryStyle' in data) || (data.voiceDeliveryStyle is string && data.voiceDeliveryStyle.size() <= 120))
+        && (!('voiceProviderRef' in data) || (data.voiceProviderRef is string && data.voiceProviderRef.size() <= 200))
+        && (!('voiceConsentVerified' in data) || data.voiceConsentVerified is bool)
+        && (!('referenceAssetId' in data) || (data.referenceAssetId is string && data.referenceAssetId.size() <= 128))
+        && (!('referenceAssetHash' in data) || (data.referenceAssetHash is string && data.referenceAssetHash.size() <= 128))
+        && (!('referenceImageName' in data) || (data.referenceImageName is string && data.referenceImageName.size() <= 255))
+        && (!('additionalRefAssetIds' in data) || (data.additionalRefAssetIds is list && data.additionalRefAssetIds.size() <= 6 && (data.additionalRefAssetIds.size() == 0 || data.additionalRefAssetIds[0] is string)))
+        && data.continuityLocked is bool
+        && data.rightsAuthorized is bool;
+    }
+
+    function isValidEpisode(data, projectId, episodeId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'episodeNumber', 'title',
+          'synopsis', 'urduScript', 'voiceDirectionNotes', 'aiModelUsed',
+          'scenes', 'reviewStatus', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'episodeNumber', 'episodeOrder', 'title',
+          'synopsis', 'targetDurationMinutes', 'storyDivisionSummary', 'urduScript',
+          'voiceDirectionNotes', 'aiModelUsed', 'scenes', 'reviewStatus',
+          'syntheticDisclosureLabel', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.id == episodeId
+        && data.projectId == projectId
+        && data.ownerId == request.auth.uid
+        && data.episodeNumber is int && data.episodeNumber >= 1 && data.episodeNumber <= 1000
+        && (!('episodeOrder' in data) || (data.episodeOrder is int && data.episodeOrder >= 1 && data.episodeOrder <= 1000))
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.synopsis is string && data.synopsis.size() <= 4000
+        && (!('targetDurationMinutes' in data) || (data.targetDurationMinutes is int && data.targetDurationMinutes >= 1 && data.targetDurationMinutes <= 240))
+        && (!('storyDivisionSummary' in data) || (data.storyDivisionSummary is string && data.storyDivisionSummary.size() <= 1000))
+        && data.urduScript is string && data.urduScript.size() <= 60000
+        && data.voiceDirectionNotes is string && data.voiceDirectionNotes.size() <= 12000
+        && data.aiModelUsed in ['manual', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'local-llm']
+        && data.scenes is list && data.scenes.size() <= 60
+        && (data.scenes.size() == 0 || data.scenes[0] is map)
+        && data.reviewStatus in ['draft', 'reviewed', 'approved']
+        && (!('syntheticDisclosureLabel' in data) || (data.syntheticDisclosureLabel is string && data.syntheticDisclosureLabel.size() <= 240))
+        && data.status in ['planning', 'scripted', 'ready_for_export', 'archived'];
+    }
+
+    function isValidAsset(data, projectId, assetId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'kind', 'fileName', 'mimeType',
+          'byteSize', 'sha256', 'rightsAuthorized', 'archived', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'kind', 'fileName', 'mimeType',
+          'byteSize', 'sha256', 'characterId', 'episodeId',
+          'dramaOrder', 'episodeOrder', 'sceneOrder', 'clipOrder',
+          'durationSeconds', 'sourceType', 'rightsAuthorized', 'archived', 'createdAt'
+        ])
+        && data.id == assetId
+        && data.projectId == projectId
+        && data.ownerId == request.auth.uid
+        && data.kind in ['character_ref', 'manual_video', 'manual_audio', 'script_export', 'zip_bundle', 'story_source', 'manual_document']
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 255
+        && data.mimeType is string && data.mimeType.size() >= 3 && data.mimeType.size() <= 120
+        && data.byteSize is int && data.byteSize >= 0 && data.byteSize <= 524288000
+        && data.sha256 is string && data.sha256.size() == 64 && data.sha256.matches('^[a-f0-9]{64}$')
+        && (!('characterId' in data) || (data.characterId is string && data.characterId.size() <= 128))
+        && (!('episodeId' in data) || (data.episodeId is string && data.episodeId.size() <= 128))
+        && (!('dramaOrder' in data) || (data.dramaOrder is int && data.dramaOrder >= 0))
+        && (!('episodeOrder' in data) || (data.episodeOrder is int && data.episodeOrder >= 0))
+        && (!('sceneOrder' in data) || (data.sceneOrder is int && data.sceneOrder >= 0))
+        && (!('clipOrder' in data) || (data.clipOrder is int && data.clipOrder >= 0))
+        && (!('durationSeconds' in data) || (data.durationSeconds is int && data.durationSeconds >= 0))
+        && (!('sourceType' in data) || data.sourceType in ['manual_upload', 'sample_demo', 'ai_generated'])
+        && data.rightsAuthorized is bool
+        && data.archived is bool;
+    }
+
+    function isValidExportRecord(data, projectId, exportId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'bundleName', 'fileCount',
+          'totalBytes', 'zipSha256', 'integrityVerified', 'includedSections', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'bundleName', 'fileCount',
+          'totalBytes', 'zipSha256', 'integrityVerified', 'includedSections', 'createdAt'
+        ])
+        && data.id == exportId
+        && data.projectId == projectId
+        && data.ownerId == request.auth.uid
+        && data.bundleName is string && data.bundleName.size() >= 1 && data.bundleName.size() <= 255
+        && data.fileCount is int && data.fileCount >= 1 && data.fileCount <= 500
+        && data.totalBytes is int && data.totalBytes >= 0
+        && data.zipSha256 is string && data.zipSha256.size() == 64 && data.zipSha256.matches('^[a-f0-9]{64}$')
+        && data.integrityVerified is bool
+        && data.includedSections is list && data.includedSections.size() >= 1 && data.includedSections.size() <= 10
+        && data.includedSections[0] is string;
+    }
+
+    function isValidJob(data, jobId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'jobType', 'model', 'idempotencyKey',
+          'status', 'attempts', 'maxAttempts', 'estimatedCostUsd', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'episodeId', 'sceneId', 'clipId',
+          'jobType', 'provider', 'model', 'idempotencyKey', 'status',
+          'attempts', 'maxAttempts', 'estimatedCostUsd',
+          'errorMessage', 'resultSummary', 'completedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id == jobId
+        && isValidId(data.id)
+        && isValidId(data.projectId)
+        && data.ownerId == request.auth.uid
+        && (!('episodeId' in data) || (data.episodeId is string && data.episodeId.size() <= 128))
+        && (!('sceneId' in data) || (data.sceneId is string && data.sceneId.size() <= 128))
+        && (!('clipId' in data) || (data.clipId is string && data.clipId.size() <= 128))
+        && data.jobType in ['full_story_analysis', 'episode_plan', 'story_outline', 'scene_breakdown', 'urdu_dialogue', 'continuity_audit', 'prompt_synthesis']
+        && (!('provider' in data) || (data.provider is string && data.provider.size() <= 80))
+        && data.model in ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'local-llm']
+        && data.idempotencyKey is string && data.idempotencyKey.size() >= 8 && data.idempotencyKey.size() <= 128
+        && data.status in ['pending', 'queued', 'processing', 'running', 'completed', 'failed', 'cancelled']
+        && data.attempts is int && data.attempts >= 0 && data.attempts <= 10
+        && data.maxAttempts is int && data.maxAttempts >= 1 && data.maxAttempts <= 5
+        && data.estimatedCostUsd == 0
+        && (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 1000))
+        && (!('resultSummary' in data) || (data.resultSummary is string && data.resultSummary.size() <= 1000))
+        && (!('completedAt' in data) || (data.completedAt is string && data.completedAt.size() <= 64));
+    }
+
+    match /users/{userId} {
+      allow get: if isVerified() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().dailyFreeAiCalls == 0
+        && incoming().storageBytesUsed == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /projects/{projectId} {
+      allow get: if isVerified() && isValidId(projectId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(projectId)
+        && isValidProject(incoming(), projectId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(projectId)
+        && existing().ownerId == request.auth.uid
+        && isValidProject(incoming(), projectId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'genre', 'language', 'logline', 'storyBible',
+          'originalStory', 'storySourceType', 'storySourceFileName',
+          'storySourceAssetId', 'storyAnalysis', 'locations',
+          'preferredEpisodeCount', 'desiredEpisodeMinutes', 'supportedClipSeconds',
+          'syntheticDisclosureRequired', 'status', 'episodeCount', 'characterCount', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(projectId) && existing().ownerId == request.auth.uid;
+
+      match /characters/{characterId} {
+        allow get: if isProjectOwner(projectId) && isValidId(characterId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(characterId)
+          && isValidCharacter(incoming(), projectId, characterId)
+          && existsAfter(/databases/$(database)/documents/projects/$(projectId)/characterCodes/$(incoming().permanentCharacterCode))
+          && getAfter(/databases/$(database)/documents/projects/$(projectId)/characterCodes/$(incoming().permanentCharacterCode)).data.characterId == characterId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isProjectOwner(projectId)
+          && isValidId(characterId)
+          && existing().ownerId == request.auth.uid
+          && isValidCharacter(incoming(), projectId, characterId)
+          && incoming().id == existing().id
+          && incoming().projectId == existing().projectId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().permanentCharacterCode == existing().permanentCharacterCode
+          && (
+            !existing().continuityLocked
+            || (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'relationships', 'characterDevelopment', 'continuityLocked',
+                'rightsAuthorized', 'additionalRefAssetIds', 'additionalRefAssetHashes', 'updatedAt'
+              ])
+              && (
+                !('additionalRefAssetIds' in existing())
+                || (
+                  'additionalRefAssetIds' in incoming()
+                  && incoming().additionalRefAssetIds.size() >= existing().additionalRefAssetIds.size()
+                  && incoming().additionalRefAssetIds.hasAll(existing().additionalRefAssetIds)
+                )
+              )
+
+            )
+          )
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'role', 'ageRange', 'appearanceNotes',
+            'facialFeatures', 'hairstyle', 'hairColour', 'bodyBuild', 'identifyingTraits',
+            'wardrobeContinuity', 'speakingStyle', 'relationships', 'characterDevelopment',
+            'voiceProfileName', 'voiceProfileId', 'voiceProfileRevision', 'voiceTone', 'voiceDeliveryStyle', 'voiceProviderRef', 'voiceConsentVerified',
+            'referenceAssetId', 'referenceAssetHash', 'referenceImageName', 'additionalRefAssetIds',
+            'additionalRefAssetHashes', 'continuityLocked', 'rightsAuthorized', 'updatedAt'
+          ]);
+        allow delete: if isProjectOwner(projectId) && isValidId(characterId) && !existing().continuityLocked;
+      }
+
+      // Permanent character IDs are reserved once and never recycled.
+      match /characterCodes/{codeId} {
+        allow get: if isProjectOwner(projectId) && isValidId(codeId);
+        allow list: if false;
+        allow create: if isProjectOwner(projectId)
+          && isValidId(codeId)
+          && incoming().keys().hasAll(['ownerId', 'projectId', 'permanentCharacterCode', 'characterId', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'projectId', 'permanentCharacterCode', 'characterId', 'createdAt'])
+          && incoming().ownerId == request.auth.uid
+          && incoming().projectId == projectId
+          && incoming().permanentCharacterCode == codeId
+          && incoming().characterId is string
+          && incoming().characterId.size() >= 1
+          && incoming().characterId.size() <= 128
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+
+      match /episodes/{episodeId} {
+        allow get: if isProjectOwner(projectId) && isValidId(episodeId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(episodeId)
+          && isValidEpisode(incoming(), projectId, episodeId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isProjectOwner(projectId)
+          && isValidId(episodeId)
+          && existing().ownerId == request.auth.uid
+          && isValidEpisode(incoming(), projectId, episodeId)
+          && incoming().id == existing().id
+          && incoming().projectId == existing().projectId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'episodeNumber', 'episodeOrder', 'title', 'synopsis', 'targetDurationMinutes',
+            'storyDivisionSummary', 'urduScript', 'voiceDirectionNotes',
+            'aiModelUsed', 'scenes', 'reviewStatus', 'syntheticDisclosureLabel', 'status', 'updatedAt'
+          ]);
+        allow delete: if isProjectOwner(projectId) && isValidId(episodeId);
+      }
+
+      match /assets/{assetId} {
+        allow get: if isProjectOwner(projectId) && isValidId(assetId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(assetId)
+          && isValidAsset(incoming(), projectId, assetId)
+          && incoming().createdAt == request.time;
+        allow update: if isProjectOwner(projectId)
+          && isValidId(assetId)
+          && existing().ownerId == request.auth.uid
+          && isValidAsset(incoming(), projectId, assetId)
+          && incoming().id == existing().id
+          && incoming().projectId == existing().projectId
+          && incoming().ownerId == existing().ownerId
+          && incoming().sha256 == existing().sha256
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['archived', 'rightsAuthorized']);
+        allow delete: if isProjectOwner(projectId) && isValidId(assetId) && existing().archived == true;
+      }
+
+      match /exports/{exportId} {
+        allow get: if isProjectOwner(projectId) && isValidId(exportId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(exportId)
+          && isValidExportRecord(incoming(), projectId, exportId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    match /jobs/{jobId} {
+      allow get: if isVerified() && isValidId(jobId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(jobId)
+        && isValidJob(incoming(), jobId)
+        && exists(/databases/$(database)/documents/projects/$(incoming().projectId))
+        && get(/databases/$(database)/documents/projects/$(incoming().projectId)).data.ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(jobId)
+        && existing().ownerId == request.auth.uid
+        && existing().status != 'completed'
+        && isValidJob(incoming(), jobId)
+        && incoming().id == existing().id
+        && incoming().projectId == existing().projectId
+        && incoming().ownerId == existing().ownerId
+        && incoming().idempotencyKey == existing().idempotencyKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'attempts', 'errorMessage', 'resultSummary', 'completedAt', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}
+)))
+        && (!('voiceProfileRevision' in data) || (data.voiceProfileRevision is int && data.voiceProfileRevision >= 1 && data.voiceProfileRevision <= 1000000))
+        && (!('voiceTone' in data) || (data.voiceTone is string && data.voiceTone.size() <= 400))
+        && (!('voiceDeliveryStyle' in data) || (data.voiceDeliveryStyle is string && data.voiceDeliveryStyle.size() <= 120))
+        && (!('voiceProviderRef' in data) || (data.voiceProviderRef is string && data.voiceProviderRef.size() <= 200))
+        && (!('voiceConsentVerified' in data) || data.voiceConsentVerified is bool)
+        && (!('referenceAssetId' in data) || (data.referenceAssetId is string && data.referenceAssetId.size() <= 128))
+        && (!('referenceAssetHash' in data) || (data.referenceAssetHash is string && data.referenceAssetHash.size() <= 128))
+        && (!('referenceImageName' in data) || (data.referenceImageName is string && data.referenceImageName.size() <= 255))
+        && (!('additionalRefAssetIds' in data) || (data.additionalRefAssetIds is list && data.additionalRefAssetIds.size() <= 6 && (data.additionalRefAssetIds.size() == 0 || data.additionalRefAssetIds[0] is string)))
+        && data.continuityLocked is bool
+        && data.rightsAuthorized is bool;
+    }
+
+    function isValidEpisode(data, projectId, episodeId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'episodeNumber', 'title',
+          'synopsis', 'urduScript', 'voiceDirectionNotes', 'aiModelUsed',
+          'scenes', 'reviewStatus', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'episodeNumber', 'episodeOrder', 'title',
+          'synopsis', 'targetDurationMinutes', 'storyDivisionSummary', 'urduScript',
+          'voiceDirectionNotes', 'aiModelUsed', 'scenes', 'reviewStatus',
+          'syntheticDisclosureLabel', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.id == episodeId
+        && data.projectId == projectId
+        && data.ownerId == request.auth.uid
+        && data.episodeNumber is int && data.episodeNumber >= 1 && data.episodeNumber <= 1000
+        && (!('episodeOrder' in data) || (data.episodeOrder is int && data.episodeOrder >= 1 && data.episodeOrder <= 1000))
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.synopsis is string && data.synopsis.size() <= 4000
+        && (!('targetDurationMinutes' in data) || (data.targetDurationMinutes is int && data.targetDurationMinutes >= 1 && data.targetDurationMinutes <= 240))
+        && (!('storyDivisionSummary' in data) || (data.storyDivisionSummary is string && data.storyDivisionSummary.size() <= 1000))
+        && data.urduScript is string && data.urduScript.size() <= 60000
+        && data.voiceDirectionNotes is string && data.voiceDirectionNotes.size() <= 12000
+        && data.aiModelUsed in ['manual', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'local-llm']
+        && data.scenes is list && data.scenes.size() <= 60
+        && (data.scenes.size() == 0 || data.scenes[0] is map)
+        && data.reviewStatus in ['draft', 'reviewed', 'approved']
+        && (!('syntheticDisclosureLabel' in data) || (data.syntheticDisclosureLabel is string && data.syntheticDisclosureLabel.size() <= 240))
+        && data.status in ['planning', 'scripted', 'ready_for_export', 'archived'];
+    }
+
+    function isValidAsset(data, projectId, assetId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'kind', 'fileName', 'mimeType',
+          'byteSize', 'sha256', 'rightsAuthorized', 'archived', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'kind', 'fileName', 'mimeType',
+          'byteSize', 'sha256', 'characterId', 'episodeId',
+          'dramaOrder', 'episodeOrder', 'sceneOrder', 'clipOrder',
+          'durationSeconds', 'sourceType', 'rightsAuthorized', 'archived', 'createdAt'
+        ])
+        && data.id == assetId
+        && data.projectId == projectId
+        && data.ownerId == request.auth.uid
+        && data.kind in ['character_ref', 'manual_video', 'manual_audio', 'script_export', 'zip_bundle', 'story_source', 'manual_document']
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 255
+        && data.mimeType is string && data.mimeType.size() >= 3 && data.mimeType.size() <= 120
+        && data.byteSize is int && data.byteSize >= 0 && data.byteSize <= 524288000
+        && data.sha256 is string && data.sha256.size() == 64 && data.sha256.matches('^[a-f0-9]{64}$')
+        && (!('characterId' in data) || (data.characterId is string && data.characterId.size() <= 128))
+        && (!('episodeId' in data) || (data.episodeId is string && data.episodeId.size() <= 128))
+        && (!('dramaOrder' in data) || (data.dramaOrder is int && data.dramaOrder >= 0))
+        && (!('episodeOrder' in data) || (data.episodeOrder is int && data.episodeOrder >= 0))
+        && (!('sceneOrder' in data) || (data.sceneOrder is int && data.sceneOrder >= 0))
+        && (!('clipOrder' in data) || (data.clipOrder is int && data.clipOrder >= 0))
+        && (!('durationSeconds' in data) || (data.durationSeconds is int && data.durationSeconds >= 0))
+        && (!('sourceType' in data) || data.sourceType in ['manual_upload', 'sample_demo', 'ai_generated'])
+        && data.rightsAuthorized is bool
+        && data.archived is bool;
+    }
+
+    function isValidExportRecord(data, projectId, exportId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'bundleName', 'fileCount',
+          'totalBytes', 'zipSha256', 'integrityVerified', 'includedSections', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'bundleName', 'fileCount',
+          'totalBytes', 'zipSha256', 'integrityVerified', 'includedSections', 'createdAt'
+        ])
+        && data.id == exportId
+        && data.projectId == projectId
+        && data.ownerId == request.auth.uid
+        && data.bundleName is string && data.bundleName.size() >= 1 && data.bundleName.size() <= 255
+        && data.fileCount is int && data.fileCount >= 1 && data.fileCount <= 500
+        && data.totalBytes is int && data.totalBytes >= 0
+        && data.zipSha256 is string && data.zipSha256.size() == 64 && data.zipSha256.matches('^[a-f0-9]{64}$')
+        && data.integrityVerified is bool
+        && data.includedSections is list && data.includedSections.size() >= 1 && data.includedSections.size() <= 10
+        && data.includedSections[0] is string;
+    }
+
+    function isValidJob(data, jobId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'jobType', 'model', 'idempotencyKey',
+          'status', 'attempts', 'maxAttempts', 'estimatedCostUsd', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'episodeId', 'sceneId', 'clipId',
+          'jobType', 'provider', 'model', 'idempotencyKey', 'status',
+          'attempts', 'maxAttempts', 'estimatedCostUsd',
+          'errorMessage', 'resultSummary', 'completedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id == jobId
+        && isValidId(data.id)
+        && isValidId(data.projectId)
+        && data.ownerId == request.auth.uid
+        && (!('episodeId' in data) || (data.episodeId is string && data.episodeId.size() <= 128))
+        && (!('sceneId' in data) || (data.sceneId is string && data.sceneId.size() <= 128))
+        && (!('clipId' in data) || (data.clipId is string && data.clipId.size() <= 128))
+        && data.jobType in ['full_story_analysis', 'episode_plan', 'story_outline', 'scene_breakdown', 'urdu_dialogue', 'continuity_audit', 'prompt_synthesis']
+        && (!('provider' in data) || (data.provider is string && data.provider.size() <= 80))
+        && data.model in ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'local-llm']
+        && data.idempotencyKey is string && data.idempotencyKey.size() >= 8 && data.idempotencyKey.size() <= 128
+        && data.status in ['pending', 'queued', 'processing', 'running', 'completed', 'failed', 'cancelled']
+        && data.attempts is int && data.attempts >= 0 && data.attempts <= 10
+        && data.maxAttempts is int && data.maxAttempts >= 1 && data.maxAttempts <= 5
+        && data.estimatedCostUsd == 0
+        && (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 1000))
+        && (!('resultSummary' in data) || (data.resultSummary is string && data.resultSummary.size() <= 1000))
+        && (!('completedAt' in data) || (data.completedAt is string && data.completedAt.size() <= 64));
+    }
+
+    match /users/{userId} {
+      allow get: if isVerified() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().dailyFreeAiCalls == 0
+        && incoming().storageBytesUsed == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /projects/{projectId} {
+      allow get: if isVerified() && isValidId(projectId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(projectId)
+        && isValidProject(incoming(), projectId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(projectId)
+        && existing().ownerId == request.auth.uid
+        && isValidProject(incoming(), projectId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'genre', 'language', 'logline', 'storyBible',
+          'originalStory', 'storySourceType', 'storySourceFileName',
+          'storySourceAssetId', 'storyAnalysis', 'locations',
+          'preferredEpisodeCount', 'desiredEpisodeMinutes', 'supportedClipSeconds',
+          'syntheticDisclosureRequired', 'status', 'episodeCount', 'characterCount', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(projectId) && existing().ownerId == request.auth.uid;
+
+      match /characters/{characterId} {
+        allow get: if isProjectOwner(projectId) && isValidId(characterId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(characterId)
+          && isValidCharacter(incoming(), projectId, characterId)
+          && existsAfter(/databases/$(database)/documents/projects/$(projectId)/characterCodes/$(incoming().permanentCharacterCode))
+          && getAfter(/databases/$(database)/documents/projects/$(projectId)/characterCodes/$(incoming().permanentCharacterCode)).data.characterId == characterId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isProjectOwner(projectId)
+          && isValidId(characterId)
+          && existing().ownerId == request.auth.uid
+          && isValidCharacter(incoming(), projectId, characterId)
+          && incoming().id == existing().id
+          && incoming().projectId == existing().projectId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().permanentCharacterCode == existing().permanentCharacterCode
+          && (
+            !existing().continuityLocked
+            || (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'relationships', 'characterDevelopment', 'continuityLocked',
+                'rightsAuthorized', 'additionalRefAssetIds', 'additionalRefAssetHashes', 'updatedAt'
+              ])
+              && (
+                !('additionalRefAssetIds' in existing())
+                || (
+                  'additionalRefAssetIds' in incoming()
+                  && incoming().additionalRefAssetIds.size() >= existing().additionalRefAssetIds.size()
+                  && incoming().additionalRefAssetIds.hasAll(existing().additionalRefAssetIds)
+                )
+              )
+
+            )
+          )
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'role', 'ageRange', 'appearanceNotes',
+            'facialFeatures', 'hairstyle', 'hairColour', 'bodyBuild', 'identifyingTraits',
+            'wardrobeContinuity', 'speakingStyle', 'relationships', 'characterDevelopment',
+            'voiceProfileName', 'voiceTone', 'voiceDeliveryStyle', 'voiceProviderRef', 'voiceConsentVerified',
+            'referenceAssetId', 'referenceAssetHash', 'referenceImageName', 'additionalRefAssetIds',
+            'additionalRefAssetHashes', 'continuityLocked', 'rightsAuthorized', 'updatedAt'
+          ]);
+        allow delete: if isProjectOwner(projectId) && isValidId(characterId) && !existing().continuityLocked;
+      }
+
+      // Permanent character IDs are reserved once and never recycled.
+      match /characterCodes/{codeId} {
+        allow get: if isProjectOwner(projectId) && isValidId(codeId);
+        allow list: if false;
+        allow create: if isProjectOwner(projectId)
+          && isValidId(codeId)
+          && incoming().keys().hasAll(['ownerId', 'projectId', 'permanentCharacterCode', 'characterId', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'projectId', 'permanentCharacterCode', 'characterId', 'createdAt'])
+          && incoming().ownerId == request.auth.uid
+          && incoming().projectId == projectId
+          && incoming().permanentCharacterCode == codeId
+          && incoming().characterId is string
+          && incoming().characterId.size() >= 1
+          && incoming().characterId.size() <= 128
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+
+      match /episodes/{episodeId} {
+        allow get: if isProjectOwner(projectId) && isValidId(episodeId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(episodeId)
+          && isValidEpisode(incoming(), projectId, episodeId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isProjectOwner(projectId)
+          && isValidId(episodeId)
+          && existing().ownerId == request.auth.uid
+          && isValidEpisode(incoming(), projectId, episodeId)
+          && incoming().id == existing().id
+          && incoming().projectId == existing().projectId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'episodeNumber', 'episodeOrder', 'title', 'synopsis', 'targetDurationMinutes',
+            'storyDivisionSummary', 'urduScript', 'voiceDirectionNotes',
+            'aiModelUsed', 'scenes', 'reviewStatus', 'syntheticDisclosureLabel', 'status', 'updatedAt'
+          ]);
+        allow delete: if isProjectOwner(projectId) && isValidId(episodeId);
+      }
+
+      match /assets/{assetId} {
+        allow get: if isProjectOwner(projectId) && isValidId(assetId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(assetId)
+          && isValidAsset(incoming(), projectId, assetId)
+          && incoming().createdAt == request.time;
+        allow update: if isProjectOwner(projectId)
+          && isValidId(assetId)
+          && existing().ownerId == request.auth.uid
+          && isValidAsset(incoming(), projectId, assetId)
+          && incoming().id == existing().id
+          && incoming().projectId == existing().projectId
+          && incoming().ownerId == existing().ownerId
+          && incoming().sha256 == existing().sha256
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['archived', 'rightsAuthorized']);
+        allow delete: if isProjectOwner(projectId) && isValidId(assetId) && existing().archived == true;
+      }
+
+      match /exports/{exportId} {
+        allow get: if isProjectOwner(projectId) && isValidId(exportId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(exportId)
+          && isValidExportRecord(incoming(), projectId, exportId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    match /jobs/{jobId} {
+      allow get: if isVerified() && isValidId(jobId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(jobId)
+        && isValidJob(incoming(), jobId)
+        && exists(/databases/$(database)/documents/projects/$(incoming().projectId))
+        && get(/databases/$(database)/documents/projects/$(incoming().projectId)).data.ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(jobId)
+        && existing().ownerId == request.auth.uid
+        && existing().status != 'completed'
+        && isValidJob(incoming(), jobId)
+        && incoming().id == existing().id
+        && incoming().projectId == existing().projectId
+        && incoming().ownerId == existing().ownerId
+        && incoming().idempotencyKey == existing().idempotencyKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'attempts', 'errorMessage', 'resultSummary', 'completedAt', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}
+)))
+        && (!('voiceProfileRevision' in data) || (data.voiceProfileRevision is int && data.voiceProfileRevision >= 1 && data.voiceProfileRevision <= 1000000))
+        && (!('voiceTone' in data) || (data.voiceTone is string && data.voiceTone.size() <= 400))
+        && (!('voiceDeliveryStyle' in data) || (data.voiceDeliveryStyle is string && data.voiceDeliveryStyle.size() <= 120))
+        && (!('voiceProviderRef' in data) || (data.voiceProviderRef is string && data.voiceProviderRef.size() <= 200))
+        && (!('voiceConsentVerified' in data) || data.voiceConsentVerified is bool)
+        && (!('referenceAssetId' in data) || (data.referenceAssetId is string && data.referenceAssetId.size() <= 128))
+        && (!('referenceAssetHash' in data) || (data.referenceAssetHash is string && data.referenceAssetHash.size() <= 128))
+        && (!('referenceImageName' in data) || (data.referenceImageName is string && data.referenceImageName.size() <= 255))
+        && (!('additionalRefAssetIds' in data) || (data.additionalRefAssetIds is list && data.additionalRefAssetIds.size() <= 6 && (data.additionalRefAssetIds.size() == 0 || data.additionalRefAssetIds[0] is string)))
+        && data.continuityLocked is bool
+        && data.rightsAuthorized is bool;
+    }
+
+    function isValidEpisode(data, projectId, episodeId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'episodeNumber', 'title',
+          'synopsis', 'urduScript', 'voiceDirectionNotes', 'aiModelUsed',
+          'scenes', 'reviewStatus', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'episodeNumber', 'episodeOrder', 'title',
+          'synopsis', 'targetDurationMinutes', 'storyDivisionSummary', 'urduScript',
+          'voiceDirectionNotes', 'aiModelUsed', 'scenes', 'reviewStatus',
+          'syntheticDisclosureLabel', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.id == episodeId
+        && data.projectId == projectId
+        && data.ownerId == request.auth.uid
+        && data.episodeNumber is int && data.episodeNumber >= 1 && data.episodeNumber <= 1000
+        && (!('episodeOrder' in data) || (data.episodeOrder is int && data.episodeOrder >= 1 && data.episodeOrder <= 1000))
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.synopsis is string && data.synopsis.size() <= 4000
+        && (!('targetDurationMinutes' in data) || (data.targetDurationMinutes is int && data.targetDurationMinutes >= 1 && data.targetDurationMinutes <= 240))
+        && (!('storyDivisionSummary' in data) || (data.storyDivisionSummary is string && data.storyDivisionSummary.size() <= 1000))
+        && data.urduScript is string && data.urduScript.size() <= 60000
+        && data.voiceDirectionNotes is string && data.voiceDirectionNotes.size() <= 12000
+        && data.aiModelUsed in ['manual', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'local-llm']
+        && data.scenes is list && data.scenes.size() <= 60
+        && (data.scenes.size() == 0 || data.scenes[0] is map)
+        && data.reviewStatus in ['draft', 'reviewed', 'approved']
+        && (!('syntheticDisclosureLabel' in data) || (data.syntheticDisclosureLabel is string && data.syntheticDisclosureLabel.size() <= 240))
+        && data.status in ['planning', 'scripted', 'ready_for_export', 'archived'];
+    }
+
+    function isValidAsset(data, projectId, assetId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'kind', 'fileName', 'mimeType',
+          'byteSize', 'sha256', 'rightsAuthorized', 'archived', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'kind', 'fileName', 'mimeType',
+          'byteSize', 'sha256', 'characterId', 'episodeId',
+          'dramaOrder', 'episodeOrder', 'sceneOrder', 'clipOrder',
+          'durationSeconds', 'sourceType', 'rightsAuthorized', 'archived', 'createdAt'
+        ])
+        && data.id == assetId
+        && data.projectId == projectId
+        && data.ownerId == request.auth.uid
+        && data.kind in ['character_ref', 'manual_video', 'manual_audio', 'script_export', 'zip_bundle', 'story_source', 'manual_document']
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 255
+        && data.mimeType is string && data.mimeType.size() >= 3 && data.mimeType.size() <= 120
+        && data.byteSize is int && data.byteSize >= 0 && data.byteSize <= 524288000
+        && data.sha256 is string && data.sha256.size() == 64 && data.sha256.matches('^[a-f0-9]{64}$')
+        && (!('characterId' in data) || (data.characterId is string && data.characterId.size() <= 128))
+        && (!('episodeId' in data) || (data.episodeId is string && data.episodeId.size() <= 128))
+        && (!('dramaOrder' in data) || (data.dramaOrder is int && data.dramaOrder >= 0))
+        && (!('episodeOrder' in data) || (data.episodeOrder is int && data.episodeOrder >= 0))
+        && (!('sceneOrder' in data) || (data.sceneOrder is int && data.sceneOrder >= 0))
+        && (!('clipOrder' in data) || (data.clipOrder is int && data.clipOrder >= 0))
+        && (!('durationSeconds' in data) || (data.durationSeconds is int && data.durationSeconds >= 0))
+        && (!('sourceType' in data) || data.sourceType in ['manual_upload', 'sample_demo', 'ai_generated'])
+        && data.rightsAuthorized is bool
+        && data.archived is bool;
+    }
+
+    function isValidExportRecord(data, projectId, exportId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'bundleName', 'fileCount',
+          'totalBytes', 'zipSha256', 'integrityVerified', 'includedSections', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'bundleName', 'fileCount',
+          'totalBytes', 'zipSha256', 'integrityVerified', 'includedSections', 'createdAt'
+        ])
+        && data.id == exportId
+        && data.projectId == projectId
+        && data.ownerId == request.auth.uid
+        && data.bundleName is string && data.bundleName.size() >= 1 && data.bundleName.size() <= 255
+        && data.fileCount is int && data.fileCount >= 1 && data.fileCount <= 500
+        && data.totalBytes is int && data.totalBytes >= 0
+        && data.zipSha256 is string && data.zipSha256.size() == 64 && data.zipSha256.matches('^[a-f0-9]{64}$')
+        && data.integrityVerified is bool
+        && data.includedSections is list && data.includedSections.size() >= 1 && data.includedSections.size() <= 10
+        && data.includedSections[0] is string;
+    }
+
+    function isValidJob(data, jobId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'jobType', 'model', 'idempotencyKey',
+          'status', 'attempts', 'maxAttempts', 'estimatedCostUsd', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'episodeId', 'sceneId', 'clipId',
+          'jobType', 'provider', 'model', 'idempotencyKey', 'status',
+          'attempts', 'maxAttempts', 'estimatedCostUsd',
+          'errorMessage', 'resultSummary', 'completedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id == jobId
+        && isValidId(data.id)
+        && isValidId(data.projectId)
+        && data.ownerId == request.auth.uid
+        && (!('episodeId' in data) || (data.episodeId is string && data.episodeId.size() <= 128))
+        && (!('sceneId' in data) || (data.sceneId is string && data.sceneId.size() <= 128))
+        && (!('clipId' in data) || (data.clipId is string && data.clipId.size() <= 128))
+        && data.jobType in ['full_story_analysis', 'episode_plan', 'story_outline', 'scene_breakdown', 'urdu_dialogue', 'continuity_audit', 'prompt_synthesis']
+        && (!('provider' in data) || (data.provider is string && data.provider.size() <= 80))
+        && data.model in ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'local-llm']
+        && data.idempotencyKey is string && data.idempotencyKey.size() >= 8 && data.idempotencyKey.size() <= 128
+        && data.status in ['pending', 'queued', 'processing', 'running', 'completed', 'failed', 'cancelled']
+        && data.attempts is int && data.attempts >= 0 && data.attempts <= 10
+        && data.maxAttempts is int && data.maxAttempts >= 1 && data.maxAttempts <= 5
+        && data.estimatedCostUsd == 0
+        && (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 1000))
+        && (!('resultSummary' in data) || (data.resultSummary is string && data.resultSummary.size() <= 1000))
+        && (!('completedAt' in data) || (data.completedAt is string && data.completedAt.size() <= 64));
+    }
+
+    match /users/{userId} {
+      allow get: if isVerified() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().dailyFreeAiCalls == 0
+        && incoming().storageBytesUsed == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /projects/{projectId} {
+      allow get: if isVerified() && isValidId(projectId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(projectId)
+        && isValidProject(incoming(), projectId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(projectId)
+        && existing().ownerId == request.auth.uid
+        && isValidProject(incoming(), projectId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'genre', 'language', 'logline', 'storyBible',
+          'originalStory', 'storySourceType', 'storySourceFileName',
+          'storySourceAssetId', 'storyAnalysis', 'locations',
+          'preferredEpisodeCount', 'desiredEpisodeMinutes', 'supportedClipSeconds',
+          'syntheticDisclosureRequired', 'status', 'episodeCount', 'characterCount', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(projectId) && existing().ownerId == request.auth.uid;
+
+      match /characters/{characterId} {
+        allow get: if isProjectOwner(projectId) && isValidId(characterId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(characterId)
+          && isValidCharacter(incoming(), projectId, characterId)
+          && existsAfter(/databases/$(database)/documents/projects/$(projectId)/characterCodes/$(incoming().permanentCharacterCode))
+          && getAfter(/databases/$(database)/documents/projects/$(projectId)/characterCodes/$(incoming().permanentCharacterCode)).data.characterId == characterId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isProjectOwner(projectId)
+          && isValidId(characterId)
+          && existing().ownerId == request.auth.uid
+          && isValidCharacter(incoming(), projectId, characterId)
+          && incoming().id == existing().id
+          && incoming().projectId == existing().projectId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().permanentCharacterCode == existing().permanentCharacterCode
+          && (
+            !existing().continuityLocked
+            || (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'relationships', 'characterDevelopment', 'continuityLocked',
+                'rightsAuthorized', 'additionalRefAssetIds', 'additionalRefAssetHashes', 'updatedAt'
+              ])
+              && (
+                !('additionalRefAssetIds' in existing())
+                || (
+                  'additionalRefAssetIds' in incoming()
+                  && incoming().additionalRefAssetIds.size() >= existing().additionalRefAssetIds.size()
+                  && incoming().additionalRefAssetIds.hasAll(existing().additionalRefAssetIds)
+                )
+              )
+
+            )
+          )
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'role', 'ageRange', 'appearanceNotes',
+            'facialFeatures', 'hairstyle', 'hairColour', 'bodyBuild', 'identifyingTraits',
+            'wardrobeContinuity', 'speakingStyle', 'relationships', 'characterDevelopment',
+            'voiceProfileName', 'voiceProfileId', 'voiceProfileRevision', 'voiceTone', 'voiceDeliveryStyle', 'voiceProviderRef', 'voiceConsentVerified',
+            'referenceAssetId', 'referenceAssetHash', 'referenceImageName', 'additionalRefAssetIds',
+            'additionalRefAssetHashes', 'continuityLocked', 'rightsAuthorized', 'updatedAt'
+          ]);
+        allow delete: if isProjectOwner(projectId) && isValidId(characterId) && !existing().continuityLocked;
+      }
+
+      // Permanent character IDs are reserved once and never recycled.
+      match /characterCodes/{codeId} {
+        allow get: if isProjectOwner(projectId) && isValidId(codeId);
+        allow list: if false;
+        allow create: if isProjectOwner(projectId)
+          && isValidId(codeId)
+          && incoming().keys().hasAll(['ownerId', 'projectId', 'permanentCharacterCode', 'characterId', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'projectId', 'permanentCharacterCode', 'characterId', 'createdAt'])
+          && incoming().ownerId == request.auth.uid
+          && incoming().projectId == projectId
+          && incoming().permanentCharacterCode == codeId
+          && incoming().characterId is string
+          && incoming().characterId.size() >= 1
+          && incoming().characterId.size() <= 128
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+
+      match /episodes/{episodeId} {
+        allow get: if isProjectOwner(projectId) && isValidId(episodeId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(episodeId)
+          && isValidEpisode(incoming(), projectId, episodeId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isProjectOwner(projectId)
+          && isValidId(episodeId)
+          && existing().ownerId == request.auth.uid
+          && isValidEpisode(incoming(), projectId, episodeId)
+          && incoming().id == existing().id
+          && incoming().projectId == existing().projectId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'episodeNumber', 'episodeOrder', 'title', 'synopsis', 'targetDurationMinutes',
+            'storyDivisionSummary', 'urduScript', 'voiceDirectionNotes',
+            'aiModelUsed', 'scenes', 'reviewStatus', 'syntheticDisclosureLabel', 'status', 'updatedAt'
+          ]);
+        allow delete: if isProjectOwner(projectId) && isValidId(episodeId);
+      }
+
+      match /assets/{assetId} {
+        allow get: if isProjectOwner(projectId) && isValidId(assetId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(assetId)
+          && isValidAsset(incoming(), projectId, assetId)
+          && incoming().createdAt == request.time;
+        allow update: if isProjectOwner(projectId)
+          && isValidId(assetId)
+          && existing().ownerId == request.auth.uid
+          && isValidAsset(incoming(), projectId, assetId)
+          && incoming().id == existing().id
+          && incoming().projectId == existing().projectId
+          && incoming().ownerId == existing().ownerId
+          && incoming().sha256 == existing().sha256
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['archived', 'rightsAuthorized']);
+        allow delete: if isProjectOwner(projectId) && isValidId(assetId) && existing().archived == true;
+      }
+
+      match /exports/{exportId} {
+        allow get: if isProjectOwner(projectId) && isValidId(exportId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(exportId)
+          && isValidExportRecord(incoming(), projectId, exportId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    match /jobs/{jobId} {
+      allow get: if isVerified() && isValidId(jobId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(jobId)
+        && isValidJob(incoming(), jobId)
+        && exists(/databases/$(database)/documents/projects/$(incoming().projectId))
+        && get(/databases/$(database)/documents/projects/$(incoming().projectId)).data.ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(jobId)
+        && existing().ownerId == request.auth.uid
+        && existing().status != 'completed'
+        && isValidJob(incoming(), jobId)
+        && incoming().id == existing().id
+        && incoming().projectId == existing().projectId
+        && incoming().ownerId == existing().ownerId
+        && incoming().idempotencyKey == existing().idempotencyKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'attempts', 'errorMessage', 'resultSummary', 'completedAt', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}
+)))
+        && (!('voiceProfileRevision' in data) || (data.voiceProfileRevision is int && data.voiceProfileRevision >= 1 && data.voiceProfileRevision <= 1000000))
+        && (!('voiceTone' in data) || (data.voiceTone is string && data.voiceTone.size() <= 400))
+        && (!('voiceDeliveryStyle' in data) || (data.voiceDeliveryStyle is string && data.voiceDeliveryStyle.size() <= 120))
+        && (!('voiceProviderRef' in data) || (data.voiceProviderRef is string && data.voiceProviderRef.size() <= 200))
+        && (!('voiceConsentVerified' in data) || data.voiceConsentVerified is bool)
+        && (!('referenceAssetId' in data) || (data.referenceAssetId is string && data.referenceAssetId.size() <= 128))
+        && (!('referenceAssetHash' in data) || (data.referenceAssetHash is string && data.referenceAssetHash.size() <= 128))
+        && (!('referenceImageName' in data) || (data.referenceImageName is string && data.referenceImageName.size() <= 255))
+        && (!('additionalRefAssetIds' in data) || (data.additionalRefAssetIds is list && data.additionalRefAssetIds.size() <= 6 && (data.additionalRefAssetIds.size() == 0 || data.additionalRefAssetIds[0] is string)))
+        && data.continuityLocked is bool
+        && data.rightsAuthorized is bool;
+    }
+
+    function isValidEpisode(data, projectId, episodeId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'episodeNumber', 'title',
+          'synopsis', 'urduScript', 'voiceDirectionNotes', 'aiModelUsed',
+          'scenes', 'reviewStatus', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'episodeNumber', 'episodeOrder', 'title',
+          'synopsis', 'targetDurationMinutes', 'storyDivisionSummary', 'urduScript',
+          'voiceDirectionNotes', 'aiModelUsed', 'scenes', 'reviewStatus',
+          'syntheticDisclosureLabel', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.id == episodeId
+        && data.projectId == projectId
+        && data.ownerId == request.auth.uid
+        && data.episodeNumber is int && data.episodeNumber >= 1 && data.episodeNumber <= 1000
+        && (!('episodeOrder' in data) || (data.episodeOrder is int && data.episodeOrder >= 1 && data.episodeOrder <= 1000))
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.synopsis is string && data.synopsis.size() <= 4000
+        && (!('targetDurationMinutes' in data) || (data.targetDurationMinutes is int && data.targetDurationMinutes >= 1 && data.targetDurationMinutes <= 240))
+        && (!('storyDivisionSummary' in data) || (data.storyDivisionSummary is string && data.storyDivisionSummary.size() <= 1000))
+        && data.urduScript is string && data.urduScript.size() <= 60000
+        && data.voiceDirectionNotes is string && data.voiceDirectionNotes.size() <= 12000
+        && data.aiModelUsed in ['manual', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'local-llm']
+        && data.scenes is list && data.scenes.size() <= 60
+        && (data.scenes.size() == 0 || data.scenes[0] is map)
+        && data.reviewStatus in ['draft', 'reviewed', 'approved']
+        && (!('syntheticDisclosureLabel' in data) || (data.syntheticDisclosureLabel is string && data.syntheticDisclosureLabel.size() <= 240))
+        && data.status in ['planning', 'scripted', 'ready_for_export', 'archived'];
+    }
+
+    function isValidAsset(data, projectId, assetId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'kind', 'fileName', 'mimeType',
+          'byteSize', 'sha256', 'rightsAuthorized', 'archived', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'kind', 'fileName', 'mimeType',
+          'byteSize', 'sha256', 'characterId', 'episodeId',
+          'dramaOrder', 'episodeOrder', 'sceneOrder', 'clipOrder',
+          'durationSeconds', 'sourceType', 'rightsAuthorized', 'archived', 'createdAt'
+        ])
+        && data.id == assetId
+        && data.projectId == projectId
+        && data.ownerId == request.auth.uid
+        && data.kind in ['character_ref', 'manual_video', 'manual_audio', 'script_export', 'zip_bundle', 'story_source', 'manual_document']
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 255
+        && data.mimeType is string && data.mimeType.size() >= 3 && data.mimeType.size() <= 120
+        && data.byteSize is int && data.byteSize >= 0 && data.byteSize <= 524288000
+        && data.sha256 is string && data.sha256.size() == 64 && data.sha256.matches('^[a-f0-9]{64}$')
+        && (!('characterId' in data) || (data.characterId is string && data.characterId.size() <= 128))
+        && (!('episodeId' in data) || (data.episodeId is string && data.episodeId.size() <= 128))
+        && (!('dramaOrder' in data) || (data.dramaOrder is int && data.dramaOrder >= 0))
+        && (!('episodeOrder' in data) || (data.episodeOrder is int && data.episodeOrder >= 0))
+        && (!('sceneOrder' in data) || (data.sceneOrder is int && data.sceneOrder >= 0))
+        && (!('clipOrder' in data) || (data.clipOrder is int && data.clipOrder >= 0))
+        && (!('durationSeconds' in data) || (data.durationSeconds is int && data.durationSeconds >= 0))
+        && (!('sourceType' in data) || data.sourceType in ['manual_upload', 'sample_demo', 'ai_generated'])
+        && data.rightsAuthorized is bool
+        && data.archived is bool;
+    }
+
+    function isValidExportRecord(data, projectId, exportId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'bundleName', 'fileCount',
+          'totalBytes', 'zipSha256', 'integrityVerified', 'includedSections', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'bundleName', 'fileCount',
+          'totalBytes', 'zipSha256', 'integrityVerified', 'includedSections', 'createdAt'
+        ])
+        && data.id == exportId
+        && data.projectId == projectId
+        && data.ownerId == request.auth.uid
+        && data.bundleName is string && data.bundleName.size() >= 1 && data.bundleName.size() <= 255
+        && data.fileCount is int && data.fileCount >= 1 && data.fileCount <= 500
+        && data.totalBytes is int && data.totalBytes >= 0
+        && data.zipSha256 is string && data.zipSha256.size() == 64 && data.zipSha256.matches('^[a-f0-9]{64}$')
+        && data.integrityVerified is bool
+        && data.includedSections is list && data.includedSections.size() >= 1 && data.includedSections.size() <= 10
+        && data.includedSections[0] is string;
+    }
+
+    function isValidJob(data, jobId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'jobType', 'model', 'idempotencyKey',
+          'status', 'attempts', 'maxAttempts', 'estimatedCostUsd', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'episodeId', 'sceneId', 'clipId',
+          'jobType', 'provider', 'model', 'idempotencyKey', 'status',
+          'attempts', 'maxAttempts', 'estimatedCostUsd',
+          'errorMessage', 'resultSummary', 'completedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id == jobId
+        && isValidId(data.id)
+        && isValidId(data.projectId)
+        && data.ownerId == request.auth.uid
+        && (!('episodeId' in data) || (data.episodeId is string && data.episodeId.size() <= 128))
+        && (!('sceneId' in data) || (data.sceneId is string && data.sceneId.size() <= 128))
+        && (!('clipId' in data) || (data.clipId is string && data.clipId.size() <= 128))
+        && data.jobType in ['full_story_analysis', 'episode_plan', 'story_outline', 'scene_breakdown', 'urdu_dialogue', 'continuity_audit', 'prompt_synthesis']
+        && (!('provider' in data) || (data.provider is string && data.provider.size() <= 80))
+        && data.model in ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'local-llm']
+        && data.idempotencyKey is string && data.idempotencyKey.size() >= 8 && data.idempotencyKey.size() <= 128
+        && data.status in ['pending', 'queued', 'processing', 'running', 'completed', 'failed', 'cancelled']
+        && data.attempts is int && data.attempts >= 0 && data.attempts <= 10
+        && data.maxAttempts is int && data.maxAttempts >= 1 && data.maxAttempts <= 5
+        && data.estimatedCostUsd == 0
+        && (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 1000))
+        && (!('resultSummary' in data) || (data.resultSummary is string && data.resultSummary.size() <= 1000))
+        && (!('completedAt' in data) || (data.completedAt is string && data.completedAt.size() <= 64));
+    }
+
+    match /users/{userId} {
+      allow get: if isVerified() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().dailyFreeAiCalls == 0
+        && incoming().storageBytesUsed == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /projects/{projectId} {
+      allow get: if isVerified() && isValidId(projectId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(projectId)
+        && isValidProject(incoming(), projectId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(projectId)
+        && existing().ownerId == request.auth.uid
+        && isValidProject(incoming(), projectId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'genre', 'language', 'logline', 'storyBible',
+          'originalStory', 'storySourceType', 'storySourceFileName',
+          'storySourceAssetId', 'storyAnalysis', 'locations',
+          'preferredEpisodeCount', 'desiredEpisodeMinutes', 'supportedClipSeconds',
+          'syntheticDisclosureRequired', 'status', 'episodeCount', 'characterCount', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(projectId) && existing().ownerId == request.auth.uid;
+
+      match /characters/{characterId} {
+        allow get: if isProjectOwner(projectId) && isValidId(characterId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(characterId)
+          && isValidCharacter(incoming(), projectId, characterId)
+          && existsAfter(/databases/$(database)/documents/projects/$(projectId)/characterCodes/$(incoming().permanentCharacterCode))
+          && getAfter(/databases/$(database)/documents/projects/$(projectId)/characterCodes/$(incoming().permanentCharacterCode)).data.characterId == characterId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isProjectOwner(projectId)
+          && isValidId(characterId)
+          && existing().ownerId == request.auth.uid
+          && isValidCharacter(incoming(), projectId, characterId)
+          && incoming().id == existing().id
+          && incoming().projectId == existing().projectId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().permanentCharacterCode == existing().permanentCharacterCode
+          && (
+            !existing().continuityLocked
+            || (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'relationships', 'characterDevelopment', 'continuityLocked',
+                'rightsAuthorized', 'additionalRefAssetIds', 'additionalRefAssetHashes', 'updatedAt'
+              ])
+              && (
+                !('additionalRefAssetIds' in existing())
+                || (
+                  'additionalRefAssetIds' in incoming()
+                  && incoming().additionalRefAssetIds.size() >= existing().additionalRefAssetIds.size()
+                  && incoming().additionalRefAssetIds.hasAll(existing().additionalRefAssetIds)
+                )
+              )
+
+            )
+          )
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'role', 'ageRange', 'appearanceNotes',
+            'facialFeatures', 'hairstyle', 'hairColour', 'bodyBuild', 'identifyingTraits',
+            'wardrobeContinuity', 'speakingStyle', 'relationships', 'characterDevelopment',
+            'voiceProfileName', 'voiceTone', 'voiceDeliveryStyle', 'voiceProviderRef', 'voiceConsentVerified',
+            'referenceAssetId', 'referenceAssetHash', 'referenceImageName', 'additionalRefAssetIds',
+            'additionalRefAssetHashes', 'continuityLocked', 'rightsAuthorized', 'updatedAt'
+          ]);
+        allow delete: if isProjectOwner(projectId) && isValidId(characterId) && !existing().continuityLocked;
+      }
+
+      // Permanent character IDs are reserved once and never recycled.
+      match /characterCodes/{codeId} {
+        allow get: if isProjectOwner(projectId) && isValidId(codeId);
+        allow list: if false;
+        allow create: if isProjectOwner(projectId)
+          && isValidId(codeId)
+          && incoming().keys().hasAll(['ownerId', 'projectId', 'permanentCharacterCode', 'characterId', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'projectId', 'permanentCharacterCode', 'characterId', 'createdAt'])
+          && incoming().ownerId == request.auth.uid
+          && incoming().projectId == projectId
+          && incoming().permanentCharacterCode == codeId
+          && incoming().characterId is string
+          && incoming().characterId.size() >= 1
+          && incoming().characterId.size() <= 128
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+
+      match /episodes/{episodeId} {
+        allow get: if isProjectOwner(projectId) && isValidId(episodeId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(episodeId)
+          && isValidEpisode(incoming(), projectId, episodeId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isProjectOwner(projectId)
+          && isValidId(episodeId)
+          && existing().ownerId == request.auth.uid
+          && isValidEpisode(incoming(), projectId, episodeId)
+          && incoming().id == existing().id
+          && incoming().projectId == existing().projectId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'episodeNumber', 'episodeOrder', 'title', 'synopsis', 'targetDurationMinutes',
+            'storyDivisionSummary', 'urduScript', 'voiceDirectionNotes',
+            'aiModelUsed', 'scenes', 'reviewStatus', 'syntheticDisclosureLabel', 'status', 'updatedAt'
+          ]);
+        allow delete: if isProjectOwner(projectId) && isValidId(episodeId);
+      }
+
+      match /assets/{assetId} {
+        allow get: if isProjectOwner(projectId) && isValidId(assetId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(assetId)
+          && isValidAsset(incoming(), projectId, assetId)
+          && incoming().createdAt == request.time;
+        allow update: if isProjectOwner(projectId)
+          && isValidId(assetId)
+          && existing().ownerId == request.auth.uid
+          && isValidAsset(incoming(), projectId, assetId)
+          && incoming().id == existing().id
+          && incoming().projectId == existing().projectId
+          && incoming().ownerId == existing().ownerId
+          && incoming().sha256 == existing().sha256
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['archived', 'rightsAuthorized']);
+        allow delete: if isProjectOwner(projectId) && isValidId(assetId) && existing().archived == true;
+      }
+
+      match /exports/{exportId} {
+        allow get: if isProjectOwner(projectId) && isValidId(exportId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(exportId)
+          && isValidExportRecord(incoming(), projectId, exportId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    match /jobs/{jobId} {
+      allow get: if isVerified() && isValidId(jobId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(jobId)
+        && isValidJob(incoming(), jobId)
+        && exists(/databases/$(database)/documents/projects/$(incoming().projectId))
+        && get(/databases/$(database)/documents/projects/$(incoming().projectId)).data.ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(jobId)
+        && existing().ownerId == request.auth.uid
+        && existing().status != 'completed'
+        && isValidJob(incoming(), jobId)
+        && incoming().id == existing().id
+        && incoming().projectId == existing().projectId
+        && incoming().ownerId == existing().ownerId
+        && incoming().idempotencyKey == existing().idempotencyKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'attempts', 'errorMessage', 'resultSummary', 'completedAt', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}
+)))
+        && (!('voiceProfileRevision' in data) || (data.voiceProfileRevision is int && data.voiceProfileRevision >= 1 && data.voiceProfileRevision <= 1000000))
+        && (!('voiceTone' in data) || (data.voiceTone is string && data.voiceTone.size() <= 400))
+        && (!('voiceDeliveryStyle' in data) || (data.voiceDeliveryStyle is string && data.voiceDeliveryStyle.size() <= 120))
+        && (!('voiceProviderRef' in data) || (data.voiceProviderRef is string && data.voiceProviderRef.size() <= 200))
+        && (!('voiceConsentVerified' in data) || data.voiceConsentVerified is bool)
+        && (!('referenceAssetId' in data) || (data.referenceAssetId is string && data.referenceAssetId.size() <= 128))
+        && (!('referenceAssetHash' in data) || (data.referenceAssetHash is string && data.referenceAssetHash.size() <= 128))
+        && (!('referenceImageName' in data) || (data.referenceImageName is string && data.referenceImageName.size() <= 255))
+        && (!('additionalRefAssetIds' in data) || (data.additionalRefAssetIds is list && data.additionalRefAssetIds.size() <= 6 && (data.additionalRefAssetIds.size() == 0 || data.additionalRefAssetIds[0] is string)))
+        && data.continuityLocked is bool
+        && data.rightsAuthorized is bool;
+    }
+
+    function isValidEpisode(data, projectId, episodeId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'episodeNumber', 'title',
+          'synopsis', 'urduScript', 'voiceDirectionNotes', 'aiModelUsed',
+          'scenes', 'reviewStatus', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'episodeNumber', 'episodeOrder', 'title',
+          'synopsis', 'targetDurationMinutes', 'storyDivisionSummary', 'urduScript',
+          'voiceDirectionNotes', 'aiModelUsed', 'scenes', 'reviewStatus',
+          'syntheticDisclosureLabel', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.id == episodeId
+        && data.projectId == projectId
+        && data.ownerId == request.auth.uid
+        && data.episodeNumber is int && data.episodeNumber >= 1 && data.episodeNumber <= 1000
+        && (!('episodeOrder' in data) || (data.episodeOrder is int && data.episodeOrder >= 1 && data.episodeOrder <= 1000))
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.synopsis is string && data.synopsis.size() <= 4000
+        && (!('targetDurationMinutes' in data) || (data.targetDurationMinutes is int && data.targetDurationMinutes >= 1 && data.targetDurationMinutes <= 240))
+        && (!('storyDivisionSummary' in data) || (data.storyDivisionSummary is string && data.storyDivisionSummary.size() <= 1000))
+        && data.urduScript is string && data.urduScript.size() <= 60000
+        && data.voiceDirectionNotes is string && data.voiceDirectionNotes.size() <= 12000
+        && data.aiModelUsed in ['manual', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'local-llm']
+        && data.scenes is list && data.scenes.size() <= 60
+        && (data.scenes.size() == 0 || data.scenes[0] is map)
+        && data.reviewStatus in ['draft', 'reviewed', 'approved']
+        && (!('syntheticDisclosureLabel' in data) || (data.syntheticDisclosureLabel is string && data.syntheticDisclosureLabel.size() <= 240))
+        && data.status in ['planning', 'scripted', 'ready_for_export', 'archived'];
+    }
+
+    function isValidAsset(data, projectId, assetId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'kind', 'fileName', 'mimeType',
+          'byteSize', 'sha256', 'rightsAuthorized', 'archived', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'kind', 'fileName', 'mimeType',
+          'byteSize', 'sha256', 'characterId', 'episodeId',
+          'dramaOrder', 'episodeOrder', 'sceneOrder', 'clipOrder',
+          'durationSeconds', 'sourceType', 'rightsAuthorized', 'archived', 'createdAt'
+        ])
+        && data.id == assetId
+        && data.projectId == projectId
+        && data.ownerId == request.auth.uid
+        && data.kind in ['character_ref', 'manual_video', 'manual_audio', 'script_export', 'zip_bundle', 'story_source', 'manual_document']
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 255
+        && data.mimeType is string && data.mimeType.size() >= 3 && data.mimeType.size() <= 120
+        && data.byteSize is int && data.byteSize >= 0 && data.byteSize <= 524288000
+        && data.sha256 is string && data.sha256.size() == 64 && data.sha256.matches('^[a-f0-9]{64}$')
+        && (!('characterId' in data) || (data.characterId is string && data.characterId.size() <= 128))
+        && (!('episodeId' in data) || (data.episodeId is string && data.episodeId.size() <= 128))
+        && (!('dramaOrder' in data) || (data.dramaOrder is int && data.dramaOrder >= 0))
+        && (!('episodeOrder' in data) || (data.episodeOrder is int && data.episodeOrder >= 0))
+        && (!('sceneOrder' in data) || (data.sceneOrder is int && data.sceneOrder >= 0))
+        && (!('clipOrder' in data) || (data.clipOrder is int && data.clipOrder >= 0))
+        && (!('durationSeconds' in data) || (data.durationSeconds is int && data.durationSeconds >= 0))
+        && (!('sourceType' in data) || data.sourceType in ['manual_upload', 'sample_demo', 'ai_generated'])
+        && data.rightsAuthorized is bool
+        && data.archived is bool;
+    }
+
+    function isValidExportRecord(data, projectId, exportId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'bundleName', 'fileCount',
+          'totalBytes', 'zipSha256', 'integrityVerified', 'includedSections', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'bundleName', 'fileCount',
+          'totalBytes', 'zipSha256', 'integrityVerified', 'includedSections', 'createdAt'
+        ])
+        && data.id == exportId
+        && data.projectId == projectId
+        && data.ownerId == request.auth.uid
+        && data.bundleName is string && data.bundleName.size() >= 1 && data.bundleName.size() <= 255
+        && data.fileCount is int && data.fileCount >= 1 && data.fileCount <= 500
+        && data.totalBytes is int && data.totalBytes >= 0
+        && data.zipSha256 is string && data.zipSha256.size() == 64 && data.zipSha256.matches('^[a-f0-9]{64}$')
+        && data.integrityVerified is bool
+        && data.includedSections is list && data.includedSections.size() >= 1 && data.includedSections.size() <= 10
+        && data.includedSections[0] is string;
+    }
+
+    function isValidJob(data, jobId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'jobType', 'model', 'idempotencyKey',
+          'status', 'attempts', 'maxAttempts', 'estimatedCostUsd', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'episodeId', 'sceneId', 'clipId',
+          'jobType', 'provider', 'model', 'idempotencyKey', 'status',
+          'attempts', 'maxAttempts', 'estimatedCostUsd',
+          'errorMessage', 'resultSummary', 'completedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id == jobId
+        && isValidId(data.id)
+        && isValidId(data.projectId)
+        && data.ownerId == request.auth.uid
+        && (!('episodeId' in data) || (data.episodeId is string && data.episodeId.size() <= 128))
+        && (!('sceneId' in data) || (data.sceneId is string && data.sceneId.size() <= 128))
+        && (!('clipId' in data) || (data.clipId is string && data.clipId.size() <= 128))
+        && data.jobType in ['full_story_analysis', 'episode_plan', 'story_outline', 'scene_breakdown', 'urdu_dialogue', 'continuity_audit', 'prompt_synthesis']
+        && (!('provider' in data) || (data.provider is string && data.provider.size() <= 80))
+        && data.model in ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'local-llm']
+        && data.idempotencyKey is string && data.idempotencyKey.size() >= 8 && data.idempotencyKey.size() <= 128
+        && data.status in ['pending', 'queued', 'processing', 'running', 'completed', 'failed', 'cancelled']
+        && data.attempts is int && data.attempts >= 0 && data.attempts <= 10
+        && data.maxAttempts is int && data.maxAttempts >= 1 && data.maxAttempts <= 5
+        && data.estimatedCostUsd == 0
+        && (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 1000))
+        && (!('resultSummary' in data) || (data.resultSummary is string && data.resultSummary.size() <= 1000))
+        && (!('completedAt' in data) || (data.completedAt is string && data.completedAt.size() <= 64));
+    }
+
+    match /users/{userId} {
+      allow get: if isVerified() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().dailyFreeAiCalls == 0
+        && incoming().storageBytesUsed == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /projects/{projectId} {
+      allow get: if isVerified() && isValidId(projectId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(projectId)
+        && isValidProject(incoming(), projectId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(projectId)
+        && existing().ownerId == request.auth.uid
+        && isValidProject(incoming(), projectId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'genre', 'language', 'logline', 'storyBible',
+          'originalStory', 'storySourceType', 'storySourceFileName',
+          'storySourceAssetId', 'storyAnalysis', 'locations',
+          'preferredEpisodeCount', 'desiredEpisodeMinutes', 'supportedClipSeconds',
+          'syntheticDisclosureRequired', 'status', 'episodeCount', 'characterCount', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(projectId) && existing().ownerId == request.auth.uid;
+
+      match /characters/{characterId} {
+        allow get: if isProjectOwner(projectId) && isValidId(characterId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(characterId)
+          && isValidCharacter(incoming(), projectId, characterId)
+          && existsAfter(/databases/$(database)/documents/projects/$(projectId)/characterCodes/$(incoming().permanentCharacterCode))
+          && getAfter(/databases/$(database)/documents/projects/$(projectId)/characterCodes/$(incoming().permanentCharacterCode)).data.characterId == characterId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isProjectOwner(projectId)
+          && isValidId(characterId)
+          && existing().ownerId == request.auth.uid
+          && isValidCharacter(incoming(), projectId, characterId)
+          && incoming().id == existing().id
+          && incoming().projectId == existing().projectId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().permanentCharacterCode == existing().permanentCharacterCode
+          && (
+            !existing().continuityLocked
+            || (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'relationships', 'characterDevelopment', 'continuityLocked',
+                'rightsAuthorized', 'additionalRefAssetIds', 'additionalRefAssetHashes', 'updatedAt'
+              ])
+              && (
+                !('additionalRefAssetIds' in existing())
+                || (
+                  'additionalRefAssetIds' in incoming()
+                  && incoming().additionalRefAssetIds.size() >= existing().additionalRefAssetIds.size()
+                  && incoming().additionalRefAssetIds.hasAll(existing().additionalRefAssetIds)
+                )
+              )
+
+            )
+          )
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'role', 'ageRange', 'appearanceNotes',
+            'facialFeatures', 'hairstyle', 'hairColour', 'bodyBuild', 'identifyingTraits',
+            'wardrobeContinuity', 'speakingStyle', 'relationships', 'characterDevelopment',
+            'voiceProfileName', 'voiceProfileId', 'voiceProfileRevision', 'voiceTone', 'voiceDeliveryStyle', 'voiceProviderRef', 'voiceConsentVerified',
+            'referenceAssetId', 'referenceAssetHash', 'referenceImageName', 'additionalRefAssetIds',
+            'additionalRefAssetHashes', 'continuityLocked', 'rightsAuthorized', 'updatedAt'
+          ]);
+        allow delete: if isProjectOwner(projectId) && isValidId(characterId) && !existing().continuityLocked;
+      }
+
+      // Permanent character IDs are reserved once and never recycled.
+      match /characterCodes/{codeId} {
+        allow get: if isProjectOwner(projectId) && isValidId(codeId);
+        allow list: if false;
+        allow create: if isProjectOwner(projectId)
+          && isValidId(codeId)
+          && incoming().keys().hasAll(['ownerId', 'projectId', 'permanentCharacterCode', 'characterId', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'projectId', 'permanentCharacterCode', 'characterId', 'createdAt'])
+          && incoming().ownerId == request.auth.uid
+          && incoming().projectId == projectId
+          && incoming().permanentCharacterCode == codeId
+          && incoming().characterId is string
+          && incoming().characterId.size() >= 1
+          && incoming().characterId.size() <= 128
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+
+      match /episodes/{episodeId} {
+        allow get: if isProjectOwner(projectId) && isValidId(episodeId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(episodeId)
+          && isValidEpisode(incoming(), projectId, episodeId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isProjectOwner(projectId)
+          && isValidId(episodeId)
+          && existing().ownerId == request.auth.uid
+          && isValidEpisode(incoming(), projectId, episodeId)
+          && incoming().id == existing().id
+          && incoming().projectId == existing().projectId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'episodeNumber', 'episodeOrder', 'title', 'synopsis', 'targetDurationMinutes',
+            'storyDivisionSummary', 'urduScript', 'voiceDirectionNotes',
+            'aiModelUsed', 'scenes', 'reviewStatus', 'syntheticDisclosureLabel', 'status', 'updatedAt'
+          ]);
+        allow delete: if isProjectOwner(projectId) && isValidId(episodeId);
+      }
+
+      match /assets/{assetId} {
+        allow get: if isProjectOwner(projectId) && isValidId(assetId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(assetId)
+          && isValidAsset(incoming(), projectId, assetId)
+          && incoming().createdAt == request.time;
+        allow update: if isProjectOwner(projectId)
+          && isValidId(assetId)
+          && existing().ownerId == request.auth.uid
+          && isValidAsset(incoming(), projectId, assetId)
+          && incoming().id == existing().id
+          && incoming().projectId == existing().projectId
+          && incoming().ownerId == existing().ownerId
+          && incoming().sha256 == existing().sha256
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['archived', 'rightsAuthorized']);
+        allow delete: if isProjectOwner(projectId) && isValidId(assetId) && existing().archived == true;
+      }
+
+      match /exports/{exportId} {
+        allow get: if isProjectOwner(projectId) && isValidId(exportId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(exportId)
+          && isValidExportRecord(incoming(), projectId, exportId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    match /jobs/{jobId} {
+      allow get: if isVerified() && isValidId(jobId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(jobId)
+        && isValidJob(incoming(), jobId)
+        && exists(/databases/$(database)/documents/projects/$(incoming().projectId))
+        && get(/databases/$(database)/documents/projects/$(incoming().projectId)).data.ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(jobId)
+        && existing().ownerId == request.auth.uid
+        && existing().status != 'completed'
+        && isValidJob(incoming(), jobId)
+        && incoming().id == existing().id
+        && incoming().projectId == existing().projectId
+        && incoming().ownerId == existing().ownerId
+        && incoming().idempotencyKey == existing().idempotencyKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'attempts', 'errorMessage', 'resultSummary', 'completedAt', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}
+)))
+        && (!('voiceProfileRevision' in data) || (data.voiceProfileRevision is int && data.voiceProfileRevision >= 1 && data.voiceProfileRevision <= 1000000))
+        && (!('voiceTone' in data) || (data.voiceTone is string && data.voiceTone.size() <= 400))
+        && (!('voiceDeliveryStyle' in data) || (data.voiceDeliveryStyle is string && data.voiceDeliveryStyle.size() <= 120))
+        && (!('voiceProviderRef' in data) || (data.voiceProviderRef is string && data.voiceProviderRef.size() <= 200))
+        && (!('voiceConsentVerified' in data) || data.voiceConsentVerified is bool)
+        && (!('referenceAssetId' in data) || (data.referenceAssetId is string && data.referenceAssetId.size() <= 128))
+        && (!('referenceAssetHash' in data) || (data.referenceAssetHash is string && data.referenceAssetHash.size() <= 128))
+        && (!('referenceImageName' in data) || (data.referenceImageName is string && data.referenceImageName.size() <= 255))
+        && (!('additionalRefAssetIds' in data) || (data.additionalRefAssetIds is list && data.additionalRefAssetIds.size() <= 6 && (data.additionalRefAssetIds.size() == 0 || data.additionalRefAssetIds[0] is string)))
+        && data.continuityLocked is bool
+        && data.rightsAuthorized is bool;
+    }
+
+    function isValidEpisode(data, projectId, episodeId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'episodeNumber', 'title',
+          'synopsis', 'urduScript', 'voiceDirectionNotes', 'aiModelUsed',
+          'scenes', 'reviewStatus', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'episodeNumber', 'episodeOrder', 'title',
+          'synopsis', 'targetDurationMinutes', 'storyDivisionSummary', 'urduScript',
+          'voiceDirectionNotes', 'aiModelUsed', 'scenes', 'reviewStatus',
+          'syntheticDisclosureLabel', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.id == episodeId
+        && data.projectId == projectId
+        && data.ownerId == request.auth.uid
+        && data.episodeNumber is int && data.episodeNumber >= 1 && data.episodeNumber <= 1000
+        && (!('episodeOrder' in data) || (data.episodeOrder is int && data.episodeOrder >= 1 && data.episodeOrder <= 1000))
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.synopsis is string && data.synopsis.size() <= 4000
+        && (!('targetDurationMinutes' in data) || (data.targetDurationMinutes is int && data.targetDurationMinutes >= 1 && data.targetDurationMinutes <= 240))
+        && (!('storyDivisionSummary' in data) || (data.storyDivisionSummary is string && data.storyDivisionSummary.size() <= 1000))
+        && data.urduScript is string && data.urduScript.size() <= 60000
+        && data.voiceDirectionNotes is string && data.voiceDirectionNotes.size() <= 12000
+        && data.aiModelUsed in ['manual', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'local-llm']
+        && data.scenes is list && data.scenes.size() <= 60
+        && (data.scenes.size() == 0 || data.scenes[0] is map)
+        && data.reviewStatus in ['draft', 'reviewed', 'approved']
+        && (!('syntheticDisclosureLabel' in data) || (data.syntheticDisclosureLabel is string && data.syntheticDisclosureLabel.size() <= 240))
+        && data.status in ['planning', 'scripted', 'ready_for_export', 'archived'];
+    }
+
+    function isValidAsset(data, projectId, assetId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'kind', 'fileName', 'mimeType',
+          'byteSize', 'sha256', 'rightsAuthorized', 'archived', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'kind', 'fileName', 'mimeType',
+          'byteSize', 'sha256', 'characterId', 'episodeId',
+          'dramaOrder', 'episodeOrder', 'sceneOrder', 'clipOrder',
+          'durationSeconds', 'sourceType', 'rightsAuthorized', 'archived', 'createdAt'
+        ])
+        && data.id == assetId
+        && data.projectId == projectId
+        && data.ownerId == request.auth.uid
+        && data.kind in ['character_ref', 'manual_video', 'manual_audio', 'script_export', 'zip_bundle', 'story_source', 'manual_document']
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 255
+        && data.mimeType is string && data.mimeType.size() >= 3 && data.mimeType.size() <= 120
+        && data.byteSize is int && data.byteSize >= 0 && data.byteSize <= 524288000
+        && data.sha256 is string && data.sha256.size() == 64 && data.sha256.matches('^[a-f0-9]{64}$')
+        && (!('characterId' in data) || (data.characterId is string && data.characterId.size() <= 128))
+        && (!('episodeId' in data) || (data.episodeId is string && data.episodeId.size() <= 128))
+        && (!('dramaOrder' in data) || (data.dramaOrder is int && data.dramaOrder >= 0))
+        && (!('episodeOrder' in data) || (data.episodeOrder is int && data.episodeOrder >= 0))
+        && (!('sceneOrder' in data) || (data.sceneOrder is int && data.sceneOrder >= 0))
+        && (!('clipOrder' in data) || (data.clipOrder is int && data.clipOrder >= 0))
+        && (!('durationSeconds' in data) || (data.durationSeconds is int && data.durationSeconds >= 0))
+        && (!('sourceType' in data) || data.sourceType in ['manual_upload', 'sample_demo', 'ai_generated'])
+        && data.rightsAuthorized is bool
+        && data.archived is bool;
+    }
+
+    function isValidExportRecord(data, projectId, exportId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'bundleName', 'fileCount',
+          'totalBytes', 'zipSha256', 'integrityVerified', 'includedSections', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'bundleName', 'fileCount',
+          'totalBytes', 'zipSha256', 'integrityVerified', 'includedSections', 'createdAt'
+        ])
+        && data.id == exportId
+        && data.projectId == projectId
+        && data.ownerId == request.auth.uid
+        && data.bundleName is string && data.bundleName.size() >= 1 && data.bundleName.size() <= 255
+        && data.fileCount is int && data.fileCount >= 1 && data.fileCount <= 500
+        && data.totalBytes is int && data.totalBytes >= 0
+        && data.zipSha256 is string && data.zipSha256.size() == 64 && data.zipSha256.matches('^[a-f0-9]{64}$')
+        && data.integrityVerified is bool
+        && data.includedSections is list && data.includedSections.size() >= 1 && data.includedSections.size() <= 10
+        && data.includedSections[0] is string;
+    }
+
+    function isValidJob(data, jobId) {
+      return data.keys().hasAll([
+          'id', 'projectId', 'ownerId', 'jobType', 'model', 'idempotencyKey',
+          'status', 'attempts', 'maxAttempts', 'estimatedCostUsd', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'projectId', 'ownerId', 'episodeId', 'sceneId', 'clipId',
+          'jobType', 'provider', 'model', 'idempotencyKey', 'status',
+          'attempts', 'maxAttempts', 'estimatedCostUsd',
+          'errorMessage', 'resultSummary', 'completedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id == jobId
+        && isValidId(data.id)
+        && isValidId(data.projectId)
+        && data.ownerId == request.auth.uid
+        && (!('episodeId' in data) || (data.episodeId is string && data.episodeId.size() <= 128))
+        && (!('sceneId' in data) || (data.sceneId is string && data.sceneId.size() <= 128))
+        && (!('clipId' in data) || (data.clipId is string && data.clipId.size() <= 128))
+        && data.jobType in ['full_story_analysis', 'episode_plan', 'story_outline', 'scene_breakdown', 'urdu_dialogue', 'continuity_audit', 'prompt_synthesis']
+        && (!('provider' in data) || (data.provider is string && data.provider.size() <= 80))
+        && data.model in ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'local-llm']
+        && data.idempotencyKey is string && data.idempotencyKey.size() >= 8 && data.idempotencyKey.size() <= 128
+        && data.status in ['pending', 'queued', 'processing', 'running', 'completed', 'failed', 'cancelled']
+        && data.attempts is int && data.attempts >= 0 && data.attempts <= 10
+        && data.maxAttempts is int && data.maxAttempts >= 1 && data.maxAttempts <= 5
+        && data.estimatedCostUsd == 0
+        && (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 1000))
+        && (!('resultSummary' in data) || (data.resultSummary is string && data.resultSummary.size() <= 1000))
+        && (!('completedAt' in data) || (data.completedAt is string && data.completedAt.size() <= 64));
+    }
+
+    match /users/{userId} {
+      allow get: if isVerified() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().dailyFreeAiCalls == 0
+        && incoming().storageBytesUsed == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /projects/{projectId} {
+      allow get: if isVerified() && isValidId(projectId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(projectId)
+        && isValidProject(incoming(), projectId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(projectId)
+        && existing().ownerId == request.auth.uid
+        && isValidProject(incoming(), projectId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'genre', 'language', 'logline', 'storyBible',
+          'originalStory', 'storySourceType', 'storySourceFileName',
+          'storySourceAssetId', 'storyAnalysis', 'locations',
+          'preferredEpisodeCount', 'desiredEpisodeMinutes', 'supportedClipSeconds',
+          'syntheticDisclosureRequired', 'status', 'episodeCount', 'characterCount', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(projectId) && existing().ownerId == request.auth.uid;
+
+      match /characters/{characterId} {
+        allow get: if isProjectOwner(projectId) && isValidId(characterId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(characterId)
+          && isValidCharacter(incoming(), projectId, characterId)
+          && existsAfter(/databases/$(database)/documents/projects/$(projectId)/characterCodes/$(incoming().permanentCharacterCode))
+          && getAfter(/databases/$(database)/documents/projects/$(projectId)/characterCodes/$(incoming().permanentCharacterCode)).data.characterId == characterId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isProjectOwner(projectId)
+          && isValidId(characterId)
+          && existing().ownerId == request.auth.uid
+          && isValidCharacter(incoming(), projectId, characterId)
+          && incoming().id == existing().id
+          && incoming().projectId == existing().projectId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().permanentCharacterCode == existing().permanentCharacterCode
+          && (
+            !existing().continuityLocked
+            || (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'relationships', 'characterDevelopment', 'continuityLocked',
+                'rightsAuthorized', 'additionalRefAssetIds', 'additionalRefAssetHashes', 'updatedAt'
+              ])
+              && (
+                !('additionalRefAssetIds' in existing())
+                || (
+                  'additionalRefAssetIds' in incoming()
+                  && incoming().additionalRefAssetIds.size() >= existing().additionalRefAssetIds.size()
+                  && incoming().additionalRefAssetIds.hasAll(existing().additionalRefAssetIds)
+                )
+              )
+
+            )
+          )
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'role', 'ageRange', 'appearanceNotes',
+            'facialFeatures', 'hairstyle', 'hairColour', 'bodyBuild', 'identifyingTraits',
+            'wardrobeContinuity', 'speakingStyle', 'relationships', 'characterDevelopment',
+            'voiceProfileName', 'voiceTone', 'voiceDeliveryStyle', 'voiceProviderRef', 'voiceConsentVerified',
+            'referenceAssetId', 'referenceAssetHash', 'referenceImageName', 'additionalRefAssetIds',
+            'additionalRefAssetHashes', 'continuityLocked', 'rightsAuthorized', 'updatedAt'
+          ]);
+        allow delete: if isProjectOwner(projectId) && isValidId(characterId) && !existing().continuityLocked;
+      }
+
+      // Permanent character IDs are reserved once and never recycled.
+      match /characterCodes/{codeId} {
+        allow get: if isProjectOwner(projectId) && isValidId(codeId);
+        allow list: if false;
+        allow create: if isProjectOwner(projectId)
+          && isValidId(codeId)
+          && incoming().keys().hasAll(['ownerId', 'projectId', 'permanentCharacterCode', 'characterId', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'projectId', 'permanentCharacterCode', 'characterId', 'createdAt'])
+          && incoming().ownerId == request.auth.uid
+          && incoming().projectId == projectId
+          && incoming().permanentCharacterCode == codeId
+          && incoming().characterId is string
+          && incoming().characterId.size() >= 1
+          && incoming().characterId.size() <= 128
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+
+      match /episodes/{episodeId} {
+        allow get: if isProjectOwner(projectId) && isValidId(episodeId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(episodeId)
+          && isValidEpisode(incoming(), projectId, episodeId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isProjectOwner(projectId)
+          && isValidId(episodeId)
+          && existing().ownerId == request.auth.uid
+          && isValidEpisode(incoming(), projectId, episodeId)
+          && incoming().id == existing().id
+          && incoming().projectId == existing().projectId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'episodeNumber', 'episodeOrder', 'title', 'synopsis', 'targetDurationMinutes',
+            'storyDivisionSummary', 'urduScript', 'voiceDirectionNotes',
+            'aiModelUsed', 'scenes', 'reviewStatus', 'syntheticDisclosureLabel', 'status', 'updatedAt'
+          ]);
+        allow delete: if isProjectOwner(projectId) && isValidId(episodeId);
+      }
+
+      match /assets/{assetId} {
+        allow get: if isProjectOwner(projectId) && isValidId(assetId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(assetId)
+          && isValidAsset(incoming(), projectId, assetId)
+          && incoming().createdAt == request.time;
+        allow update: if isProjectOwner(projectId)
+          && isValidId(assetId)
+          && existing().ownerId == request.auth.uid
+          && isValidAsset(incoming(), projectId, assetId)
+          && incoming().id == existing().id
+          && incoming().projectId == existing().projectId
+          && incoming().ownerId == existing().ownerId
+          && incoming().sha256 == existing().sha256
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['archived', 'rightsAuthorized']);
+        allow delete: if isProjectOwner(projectId) && isValidId(assetId) && existing().archived == true;
+      }
+
+      match /exports/{exportId} {
+        allow get: if isProjectOwner(projectId) && isValidId(exportId);
+        allow list: if isVerified() && resource.data.ownerId == request.auth.uid && isProjectOwner(projectId);
+        allow create: if isProjectOwner(projectId)
+          && isValidId(exportId)
+          && isValidExportRecord(incoming(), projectId, exportId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    match /jobs/{jobId} {
+      allow get: if isVerified() && isValidId(jobId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(jobId)
+        && isValidJob(incoming(), jobId)
+        && exists(/databases/$(database)/documents/projects/$(incoming().projectId))
+        && get(/databases/$(database)/documents/projects/$(incoming().projectId)).data.ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(jobId)
+        && existing().ownerId == request.auth.uid
+        && existing().status != 'completed'
+        && isValidJob(incoming(), jobId)
+        && incoming().id == existing().id
+        && incoming().projectId == existing().projectId
+        && incoming().ownerId == existing().ownerId
+        && incoming().idempotencyKey == existing().idempotencyKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'attempts', 'errorMessage', 'resultSummary', 'completedAt', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}
+)))
+        && (!('voiceProfileRevision' in data) || (data.voiceProfileRevision is int && data.voiceProfileRevision >= 1 && data.voiceProfileRevision <= 1000000))
         && (!('voiceDeliveryStyle' in data) || (data.voiceDeliveryStyle is string && data.voiceDeliveryStyle.size() <= 120))
         && (!('voiceProviderRef' in data) || (data.voiceProviderRef is string && data.voiceProviderRef.size() <= 200))
         && (!('voiceConsentVerified' in data) || data.voiceConsentVerified is bool)

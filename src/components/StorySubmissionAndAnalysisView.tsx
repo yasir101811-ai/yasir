@@ -369,7 +369,7 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
                 type="button"
                 onClick={() => {
                   if (!storyDraft.trim()) {
-                    setStoryStatusMsg('Please paste or extract a story before running analysis.');
+                    setStoryStatusMsg(isUrdu ? 'تجزیہ شروع کرنے سے پہلے کہانی پیسٹ کریں یا فائل سے متن حاصل کریں۔' : 'Please paste or extract a story before running analysis.');
                     return;
                   }
                   onRequestAiJob('full_story_analysis', aiModelChoice, undefined, {
@@ -398,7 +398,7 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
               {isUrdu ? 'کہانی اور ساخت کا تجزیہ' : 'Story Analysis & Structure Review'}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Review main plot, subplots, timeline, chronological events, and items marked [UNKNOWN - NEEDS REVIEW] before episode division
+              {isUrdu ? 'اقساط میں تقسیم سے پہلے مرکزی کہانی، ذیلی کہانیوں، زمانی ترتیب، واقعات اور [UNKNOWN - NEEDS REVIEW] نشان زدہ نکات کا جائزہ لیں۔' : 'Review main plot, subplots, timeline, chronological events, and items marked [UNKNOWN - NEEDS REVIEW] before episode division'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -446,7 +446,7 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
               dir="auto"
               value={analysis.mainPlot}
               onChange={(e) => setAnalysis((p) => ({ ...p, mainPlot: e.target.value }))}
-              placeholder="Summarize or review the central plot..."
+              placeholder={isUrdu ? 'مرکزی کہانی کا خلاصہ لکھیں یا اس کا جائزہ لیں...' : 'Summarize or review the central plot...'}
               className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
             />
           </div>
@@ -459,7 +459,7 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
               dir="auto"
               value={analysis.timeline}
               onChange={(e) => setAnalysis((p) => ({ ...p, timeline: e.target.value }))}
-              placeholder="e.g. Autumn 1998 to Spring 2001 across Lahore and Murree..."
+              placeholder={isUrdu ? 'مثلاً لاہور اور مری میں خزاں 1998 سے بہار 2001 تک...' : 'e.g. Autumn 1998 to Spring 2001 across Lahore and Murree...'}
               className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
             />
           </div>
@@ -469,14 +469,14 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
           {/* Subplots */}
           <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
             <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-              Subplots ({analysis.subplots?.length || 0})
+              {isUrdu ? 'ذیلی کہانیاں (' : 'Subplots ('}{analysis.subplots?.length || 0})
             </div>
             <div className="flex gap-2">
               <input
                 type="text"
                 value={newSubplot}
                 onChange={(e) => setNewSubplot(e.target.value)}
-                placeholder="{isUrdu ? 'ذیلی کہانی خود شامل کریں...' : 'Add subplot manually...'}"
+                placeholder={isUrdu ? 'ذیلی کہانی خود شامل کریں...' : 'Add subplot manually...'}
                 className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100"
               />
               <button
@@ -515,14 +515,14 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
           {/* Unresolved / Needs Review */}
           <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
             <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-              Unresolved Storylines / Unknown Traits for Creator Review ({analysis.unresolvedStorylines?.length || 0})
+              {isUrdu ? 'غیر حل شدہ کہانی کے پہلو / نامعلوم خصوصیات برائے تخلیق کار جائزہ (' : 'Unresolved Storylines / Unknown Traits for Creator Review ('}{analysis.unresolvedStorylines?.length || 0})
             </div>
             <div className="flex gap-2">
               <input
                 type="text"
                 value={newUnresolved}
                 onChange={(e) => setNewUnresolved(e.target.value)}
-                placeholder="Flag open question or missing detail..."
+                placeholder={isUrdu ? 'کوئی زیرِ بحث سوال یا نامکمل تفصیل درج کریں...' : 'Flag open question or missing detail...'}
                 className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100"
               />
               <button
@@ -566,7 +566,7 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
         <div className="space-y-3 pt-2">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-              Chronological Story Events ({analysis.events?.length || 0})
+              {isUrdu ? 'کہانی کے زمانی ترتیب والے واقعات (' : 'Chronological Story Events ('}{analysis.events?.length || 0})
             </h3>
             <button
               type="button"

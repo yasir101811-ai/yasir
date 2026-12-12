@@ -1,13 +1,13 @@
 # Dastaan Studio — Free-Mode Drama Production Studio
 
-Dastaan Studio is a full-stack React + Vite + Express + Firebase web application and installable Progressive Web App (PWA) for turning complete original Urdu and English drama stories into structured productions—preserving the author's original story untouched while managing characters, voices, locations, episodes, timed shot plans, durable jobs, and individual MP4/flat ZIP exports.
+Dastaan Studio is a full-stack React + Vite + Express + Firebase web application designed for use directly in Google Chrome for turning complete original Urdu and English drama stories into structured productions—preserving the author's original story untouched while managing characters, voices, locations, episodes, timed shot plans, production jobs, and individual MP4/flat ZIP exports.
 
 ## Free Mode & Billing Protection
 
 This project operates strictly in **Free Mode** with **$0.00 paid AI usage**:
-- **Firebase**: Uses Google AI Studio's free shared-quota Cloud Firestore (`ai-studio-17c335eb-79de-4709-9e62-59d982d12a91`) and Google Sign-In without Blaze plan upgrades or Cloud Billing.
+- **Firebase**: The repository contains Firebase Authentication and Firestore integration. Live project entitlement, deployed security rules, and production persistence have not been verified. Do not enable Blaze or Cloud Billing.
 - **Key Separation**: `firebase-applet-config.json` handles browser Firebase Auth & Firestore only. Server-side `GEMINI_API_KEY` is isolated in Express (`server.ts`).
-- **Allowed AI Text Models**: `gemini-4-hydrogen`, `gemini-3.5-flash-lite`, and optional self-hosted `local-llm` (`LOCAL_LLM_BASE_URL`). All paid-only models (`PAID_ONLY_MODELS`) are blocked with HTTP 403 `"This feature is unavailable in Free Mode."`.
+- **Free Mode model allowlist**: `gemini-4-hydrogen` and optional self-hosted `local-llm` (`LOCAL_LLM_BASE_URL`). The allowlist does not prove model entitlement; `gemini-4-hydrogen` access remains unverified against the user's project credentials. Paid-only models are blocked.
 - **Honest Media Provider Handling**: No paid video/image/TTS/lip-sync provider is faked. Video production displays *"Video generation is currently unavailable because no working video provider is connected."* alongside prompt export and manual MP4 clip upload (`Episode_XX_Scene_XX_Clip_XXX.mp4`).
 
 ## Quick Start
@@ -28,7 +28,7 @@ npm run dev
 
 - [Architecture Documentation](docs/ARCHITECTURE.md)
 - [API & Database Schema](docs/API_AND_SCHEMA.md)
-- [Deployment, Android & Windows Installer Guide](docs/CROSS_PLATFORM_AND_DEPLOY.md)
+- [Browser-Only Deployment Guide](docs/CROSS_PLATFORM_AND_DEPLOY.md)
 - [Project Status & Honest Test Report](PROJECT_STATUS.md)
 
 ## Troubleshooting

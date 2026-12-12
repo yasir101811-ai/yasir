@@ -12,14 +12,33 @@ export interface StoryExtractionResult {
 }
 
 function decodeXmlEntities(text: string): string {
-  return text
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_m, dec) => String.fromCodePoint(Number(dec)))
-    .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex) => String.fromCodePoint(parseInt(hex, 16)));
+  // Decode exactly one XML entity layer. Sequential replacements would
+  // incorrectly decode text such as &amp;#65; twice into "A".
+  return text.replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, (entity, token: string) => {
+    switch (token) {
+      case 'amp': return '&';
+      case 'lt': return '<';
+      case 'gt': return '>';
+      case 'quot': return '"';
+      case 'apos': return "'";
+      default: {
+        const codePoint = token.startsWith('#x')
+          ? Number.parseInt(token.slice(2), 16)
+          : Number.parseInt(token.slice(1), 10);
+        const isValidXml10Character =
+          codePoint === 0x9 ||
+          codePoint === 0xa ||
+          codePoint === 0xd ||
+          (codePoint >= 0x20 && codePoint <= 0xd7ff) ||
+          (codePoint >= 0xe000 && codePoint <= 0xfffd) ||
+          (codePoint >= 0x10000 && codePoint <= 0x10ffff);
+        if (!Number.isInteger(codePoint) || !isValidXml10Character) {
+          throw new Error('DOCX contains an invalid XML character reference.');
+        }
+        return String.fromCodePoint(codePoint);
+      }
+    }
+  });
 }
 
 export async function extractStoryFromBuffer(
@@ -32,8 +51,14 @@ export async function extractStoryFromBuffer(
 
   // 1. Plain Text (.txt)
   if (lower.endsWith('.txt') || mimeType === 'text/plain') {
-    const text = buffer.toString('utf-8').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').trim();
-    if (!text) {
+    let decodedText: string;
+    try {
+      decodedText = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+    } catch {
+      throw new Error('The uploaded TXT file is not valid UTF-8. Save it as UTF-8 and upload it again.');
+    }
+    const text = decodedText.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+    if (!text.trim()) {
       throw new Error('The uploaded TXT file is empty.');
     }
     const words = text.split(/\s+/).filter(Boolean).length;
@@ -70,21 +95,27 @@ export async function extractStoryFromBuffer(
     const paragraphMatches = xml.match(/<w:p\b[\s\S]*?<\/w:p>/g) ?? [];
     const paragraphs: string[] = [];
     for (const pXml of paragraphMatches) {
-      const normalized = pXml.replace(/<w:br\b[^>]*\/>/g, '\n').replace(/<w:tab\b[^>]*\/>/g, '\t');
       const runTexts: string[] = [];
-      const textRegex = /<w:t\b[^>]*>([\s\S]*?)<\/w:t>/g;
+      const tokenRegex = /<w:t\b[^>]*>([\s\S]*?)<\/w:t>|<w:br\b[^>]*\/>|<w:tab\b[^>]*\/>/g;
       let match: RegExpExecArray | null;
-      while ((match = textRegex.exec(normalized)) !== null) {
-        runTexts.push(decodeXmlEntities(match[1]));
+      while ((match = tokenRegex.exec(pXml)) !== null) {
+        if (match[1] !== undefined) {
+          runTexts.push(decodeXmlEntities(match[1]));
+        } else if (match[0].startsWith('<w:br')) {
+          runTexts.push('\n');
+        } else {
+          runTexts.push('\t');
+        }
       }
-      const line = runTexts.join('').trimEnd();
-      if (line.length > 0) {
-        paragraphs.push(line);
-      }
+      // Keep empty paragraphs: their position carries intentional story pacing and spacing.
+      paragraphs.push(runTexts.join(''));
     }
 
-    const text = paragraphs.join('\n\n').trim();
-    if (!text) {
+    const text = paragraphs.join('\n\n');
+    warnings.push(
+      'DOCX extraction reads main-document paragraph text only; headers, footers, footnotes, comments, and embedded images are not included.'
+    );
+    if (!text.trim()) {
       throw new Error('No readable text was found inside the DOCX document.');
     }
     const words = text.split(/\s+/).filter(Boolean).length;
@@ -113,32 +144,37 @@ export async function extractStoryFromBuffer(
     const pageTexts: string[] = [];
     const emptyPages: number[] = [];
 
-    for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
-      const page = await pdfDoc.getPage(pageNum);
-      const content = await page.getTextContent();
-      let lastY: number | null = null;
-      let line = '';
-      const lines: string[] = [];
+    try {
+      for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
+        const page = await pdfDoc.getPage(pageNum);
+        const content = await page.getTextContent();
+        let lastY: number | null = null;
+        let line = '';
+        const lines: string[] = [];
 
-      for (const item of content.items) {
-        if (!('str' in item)) continue;
-        const y = Array.isArray(item.transform) ? item.transform[5] : null;
-        if (lastY !== null && y !== null && Math.abs(y - lastY) > 4) {
-          if (line.trim()) lines.push(line.trim());
-          line = item.str;
-        } else {
-          line += (line && item.str && !line.endsWith(' ') && !item.str.startsWith(' ') ? ' ' : '') + item.str;
+        for (const item of content.items) {
+          if (!('str' in item)) continue;
+          const y = Array.isArray(item.transform) ? item.transform[5] : null;
+          if (lastY !== null && y !== null && Math.abs(y - lastY) > 4) {
+            if (line.trim()) lines.push(line.trim());
+            line = item.str;
+          } else {
+            line += (line && item.str && !line.endsWith(' ') && !item.str.startsWith(' ') ? ' ' : '') + item.str;
+          }
+          lastY = y;
         }
-        lastY = y;
-      }
-      if (line.trim()) lines.push(line.trim());
+        if (line.trim()) lines.push(line.trim());
 
-      const pageText = lines.join('\n').trim();
-      if (!pageText) {
-        emptyPages.push(pageNum);
-      } else {
-        pageTexts.push(pageText);
+        const pageText = lines.join('\n').trim();
+        if (!pageText) {
+          emptyPages.push(pageNum);
+        } else {
+          pageTexts.push(pageText);
+        }
       }
+
+    } finally {
+      await pdfDoc.cleanup();
     }
 
     const fullText = pageTexts.join('\n\n').trim();
@@ -147,6 +183,9 @@ export async function extractStoryFromBuffer(
         `This PDF (${totalPages} page${totalPages === 1 ? '' : 's'}) appears to be scanned or image-only with no extractable text layer. OCR is not connected in Free Mode.`
       );
     }
+    warnings.push(
+      'PDF text is reconstructed from page layout; spacing and reading order may differ from the original document.'
+    );
     if (emptyPages.length > 0) {
       warnings.push(
         `Pages with no extractable text (possibly scanned images): ${emptyPages.join(', ')}. OCR is not connected in Free Mode.`

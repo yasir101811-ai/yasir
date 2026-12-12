@@ -7,6 +7,7 @@ import {
   limit,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -14,6 +15,15 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from './firebase';
+import { assertTextWithinLimit, MAX_ORIGINAL_STORY_CHARS, MAX_STORY_BIBLE_CHARS } from './storyInputLimits';
+import { assertProjectMediaCanBeDuplicated } from './projectDuplicateSafety';
+import { deleteManualAsset } from './api';
+import { assertCharacterReferenceSet } from './characterReferenceIntegrity';
+import { resolveVoiceProfileRevision } from './voiceProfileRevision';
+import { getProjectCharacterCountAfterAdd } from './projectCharacterLimit';
+import { assertEpisodeSceneReferenceBindings } from './episodeSceneIntegrity';
+import { attachMissingSceneCharacterReferences } from './sceneCharacterSnapshots';
+import { isEquivalentRegisteredAsset } from './assetRegistrationRecovery';
 import type {
   CharacterProfile,
   DramaProject,
@@ -30,33 +40,34 @@ function makeSafeId(prefix: string): string {
   return `${prefix}_${rand}`;
 }
 
-export async function ensureUserProfile(storageBytesUsed = 0, dailyFreeAiCalls = 0) {
+export async function ensureUserProfile() {
   const user = auth.currentUser;
   if (!user) return;
   const path = `users/${user.uid}`;
-  const today = new Date().toISOString().slice(0, 10);
   try {
     const ref = doc(db, 'users', user.uid);
     const snap = await getDoc(ref);
     if (!snap.exists()) {
+      // Quota and storage counters are server-owned. Never seed them from
+      // client-provided values, because Firestore rules require zero on create.
       await setDoc(ref, {
         uid: user.uid,
         email: (user.email || 'creator@example.com').slice(0, 254),
         displayName: (user.displayName || user.email?.split('@')[0] || 'Studio Creator').slice(0, 120),
         role: 'creator',
-        dailyFreeAiCalls,
-        dailyQuotaDate: today,
-        storageBytesUsed,
+        dailyFreeAiCalls: 0,
+        dailyQuotaDate: new Date().toISOString().slice(0, 10),
+        storageBytesUsed: 0,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
     } else {
-      await updateDoc(ref, {
-        dailyFreeAiCalls,
-        dailyQuotaDate: today,
-        storageBytesUsed,
-        updatedAt: serverTimestamp(),
-      });
+      // Firestore rules intentionally permit only displayName and updatedAt
+      // to be changed by the signed-in browser. Usage counters stay server-owned.
+      const displayName = (user.displayName || user.email?.split('@')[0] || 'Studio Creator').slice(0, 120);
+      const updates: Record<string, unknown> = { updatedAt: serverTimestamp() };
+      if (snap.data().displayName !== displayName) updates.displayName = displayName;
+      await updateDoc(ref, updates);
     }
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
@@ -97,6 +108,8 @@ export async function createDramaProject(input: {
 }): Promise<DramaProject> {
   const uid = auth.currentUser?.uid;
   if (!uid) throw new Error('Authentication required.');
+  assertTextWithinLimit(input.originalStory || '', 'Original story', MAX_ORIGINAL_STORY_CHARS);
+  assertTextWithinLimit(input.storyBible, 'Story Bible', MAX_STORY_BIBLE_CHARS);
   const id = makeSafeId('proj');
   const path = `projects/${id}`;
   const record: DramaProject = {
@@ -106,8 +119,8 @@ export async function createDramaProject(input: {
     genre: input.genre.trim().slice(0, 80) || 'Drama',
     language: input.language,
     logline: input.logline.trim().slice(0, 600) || 'Original drama production project.',
-    storyBible: input.storyBible.slice(0, 50000),
-    ...(input.originalStory ? { originalStory: input.originalStory.slice(0, 180000) } : {}),
+    storyBible: input.storyBible,
+    ...(input.originalStory ? { originalStory: input.originalStory } : {}),
     ...(input.storySourceType ? { storySourceType: input.storySourceType } : {}),
     ...(input.storySourceFileName
       ? { storySourceFileName: input.storySourceFileName.slice(0, 255) }
@@ -158,6 +171,12 @@ export async function updateDramaProject(
     >
   >
 ): Promise<void> {
+  if (updates.storyBible !== undefined) {
+    assertTextWithinLimit(updates.storyBible, 'Story Bible', MAX_STORY_BIBLE_CHARS);
+  }
+  if (updates.originalStory !== undefined) {
+    assertTextWithinLimit(updates.originalStory, 'Original story', MAX_ORIGINAL_STORY_CHARS);
+  }
   const path = `projects/${projectId}`;
   try {
     const sanitized: Record<string, unknown> = { updatedAt: serverTimestamp() };
@@ -166,9 +185,8 @@ export async function updateDramaProject(
     if (updates.language !== undefined) sanitized.language = updates.language;
     if (updates.logline !== undefined)
       sanitized.logline = updates.logline.trim().slice(0, 600) || 'Original drama project.';
-    if (updates.storyBible !== undefined) sanitized.storyBible = updates.storyBible.slice(0, 50000);
-    if (updates.originalStory !== undefined)
-      sanitized.originalStory = updates.originalStory.slice(0, 180000);
+    if (updates.storyBible !== undefined) sanitized.storyBible = updates.storyBible;
+    if (updates.originalStory !== undefined) sanitized.originalStory = updates.originalStory;
     if (updates.storySourceType !== undefined) sanitized.storySourceType = updates.storySourceType;
     if (updates.storySourceFileName !== undefined)
       sanitized.storySourceFileName = updates.storySourceFileName.slice(0, 255);
@@ -206,10 +224,32 @@ export async function updateDramaProject(
 export async function duplicateDramaProject(sourceProject: DramaProject): Promise<DramaProject> {
   const uid = auth.currentUser?.uid;
   if (!uid) throw new Error('Authentication required.');
-  const [chars, eps] = await Promise.all([
+  const [chars, eps, sourceAssets] = await Promise.all([
     listProjectCharacters(sourceProject.id),
     listProjectEpisodes(sourceProject.id),
+    listProjectAssets(sourceProject.id),
   ]);
+
+  // Asset binaries are stored under the source project directory. Copying only
+  // Firestore IDs would create broken character and scene media references.
+  const hasCharacterMediaRefs = chars.some((character) =>
+    Boolean(character.referenceAssetId) || (character.additionalRefAssetIds?.length ?? 0) > 0
+  );
+  const hasSceneMediaRefs = eps.some((episode) =>
+    (Array.isArray(episode.scenes) ? episode.scenes : []).some((scene) =>
+      Boolean(scene.manualMediaAssetId) || Boolean(scene.manualAudioAssetId) ||
+      (Array.isArray(scene.characterReferenceBindings) ? scene.characterReferenceBindings : []).some((binding) =>
+        Boolean(binding.referenceAssetId) ||
+        (Array.isArray(binding.additionalRefAssetIds) && binding.additionalRefAssetIds.length > 0)
+      )
+    )
+  );
+  assertProjectMediaCanBeDuplicated({
+    assetCount: sourceAssets.length,
+    hasCharacterMediaRefs,
+    hasSceneMediaRefs,
+    hasStorySourceAsset: Boolean(sourceProject.storySourceAssetId),
+  });
 
   const newProject = await createDramaProject({
     title: `${sourceProject.title} (Copy)`.slice(0, 160),
@@ -226,6 +266,7 @@ export async function duplicateDramaProject(sourceProject: DramaProject): Promis
     syntheticDisclosureRequired: sourceProject.syntheticDisclosureRequired,
   });
 
+  try {
   if (sourceProject.storyAnalysis || sourceProject.locations) {
     await updateDramaProject(newProject.id, {
       ...(sourceProject.storyAnalysis ? { storyAnalysis: sourceProject.storyAnalysis } : {}),
@@ -261,12 +302,15 @@ export async function duplicateDramaProject(sourceProject: DramaProject): Promis
         referenceAssetHash: c.referenceAssetHash,
         referenceImageName: c.referenceImageName,
         additionalRefAssetIds: c.additionalRefAssetIds,
+        additionalRefAssetHashes: c.additionalRefAssetHashes,
         continuityLocked: c.continuityLocked,
         rightsAuthorized: c.rightsAuthorized,
       },
       i + 1
     );
   }
+
+  const duplicatedCharacterRoster = await listProjectCharacters(newProject.id);
 
   for (let i = 0; i < eps.length; i++) {
     const ep = eps[i];
@@ -289,10 +333,19 @@ export async function duplicateDramaProject(sourceProject: DramaProject): Promis
       reviewStatus: ep.reviewStatus,
       syntheticDisclosureLabel: ep.syntheticDisclosureLabel,
       status: ep.status,
-    });
+    }, duplicatedCharacterRoster);
   }
 
   return newProject;
+  } catch (error) {
+    try {
+      await deleteDramaProjectSafely(newProject.id);
+    } catch (cleanupError) {
+      const detail = cleanupError instanceof Error ? cleanupError.message : String(cleanupError);
+      throw new Error(`Project duplication failed and partial copy cleanup also failed: ${detail}`);
+    }
+    throw error;
+  }
 }
 
 export async function deleteDramaProjectSafely(projectId: string): Promise<void> {
@@ -300,11 +353,25 @@ export async function deleteDramaProjectSafely(projectId: string): Promise<void>
   if (!uid) throw new Error('Authentication required.');
   const path = `projects/${projectId}`;
   try {
-    // Delete episodes and unlocked characters first (locked chars must be unlocked before delete in rules)
-    const [charsSnap, epsSnap] = await Promise.all([
+    // Remove owned media binaries through the authenticated server endpoint before
+    // deleting their Firestore metadata. If any file cannot be verified/deleted,
+    // stop and keep the project document so the user can retry safely.
+    const [charsSnap, epsSnap, assetsSnap] = await Promise.all([
       getDocs(query(collection(db, `projects/${projectId}/characters`), where('ownerId', '==', uid))),
       getDocs(query(collection(db, `projects/${projectId}/episodes`), where('ownerId', '==', uid))),
+      getDocs(query(collection(db, `projects/${projectId}/assets`), where('ownerId', '==', uid))),
     ]);
+
+    for (const assetDoc of assetsSnap.docs) {
+      const asset = assetDoc.data() as ProjectAsset;
+      // The API validates owner/project/asset metadata and refuses unsafe paths.
+      await deleteManualAsset(projectId, asset.id);
+      // Firestore rules allow asset deletion only after it has been archived.
+      if (asset.archived !== true) {
+        await updateDoc(assetDoc.ref, { archived: true });
+      }
+      await deleteDoc(assetDoc.ref);
+    }
 
     const batch = writeBatch(db);
     for (const d of charsSnap.docs) {
@@ -324,11 +391,14 @@ export async function deleteDramaProjectSafely(projectId: string): Promise<void>
   }
 }
 
-export async function restoreProjectFromBackup(backup: {
-  project: DramaProject;
-  characters?: CharacterProfile[];
-  episodes?: Episode[];
-}): Promise<DramaProject> {
+export async function restoreProjectFromBackup(
+  backup: {
+    project: DramaProject;
+    characters?: CharacterProfile[];
+    episodes?: Episode[];
+  },
+  options: { deferCharacterIdentityLocks?: boolean } = {}
+): Promise<DramaProject> {
   const p = backup.project;
   const restored = await createDramaProject({
     title: `${p.title} (Restored)`,
@@ -345,69 +415,82 @@ export async function restoreProjectFromBackup(backup: {
     syntheticDisclosureRequired: Boolean(p.syntheticDisclosureRequired),
   });
 
-  if (p.storyAnalysis || p.locations) {
-    await updateDramaProject(restored.id, {
-      ...(p.storyAnalysis ? { storyAnalysis: p.storyAnalysis } : {}),
-      ...(p.locations ? { locations: p.locations } : {}),
-    });
-  }
+  try {
+    if (p.storyAnalysis || p.locations) {
+      await updateDramaProject(restored.id, {
+        ...(p.storyAnalysis ? { storyAnalysis: p.storyAnalysis } : {}),
+        ...(p.locations ? { locations: p.locations } : {}),
+      });
+    }
 
-  const chars = backup.characters || [];
-  for (let i = 0; i < chars.length; i++) {
-    const c = chars[i];
-    await createCharacterProfile(
-      restored.id,
-      {
-        permanentCharacterCode: c.permanentCharacterCode || `CHAR-${String(i + 1).padStart(3, '0')}`,
-        name: c.name || `Character ${i + 1}`,
-        role: c.role || 'Supporting',
-        ageRange: c.ageRange,
-        appearanceNotes: c.appearanceNotes,
-        facialFeatures: c.facialFeatures,
-        hairstyle: c.hairstyle,
-        hairColour: c.hairColour,
-        bodyBuild: c.bodyBuild,
-        identifyingTraits: c.identifyingTraits,
-        wardrobeContinuity: c.wardrobeContinuity,
-        speakingStyle: c.speakingStyle,
-        relationships: c.relationships,
-        characterDevelopment: c.characterDevelopment,
-        voiceProfileName: c.voiceProfileName || `${c.name || 'Char'}-Voice`,
-        voiceTone: c.voiceTone,
-        voiceDeliveryStyle: c.voiceDeliveryStyle,
-        voiceProviderRef: c.voiceProviderRef,
-        voiceConsentVerified: c.voiceConsentVerified,
-        continuityLocked: Boolean(c.continuityLocked),
-        rightsAuthorized: Boolean(c.rightsAuthorized),
-      },
-      i + 1
-    );
-  }
+    const chars = backup.characters || [];
+    for (let i = 0; i < chars.length; i++) {
+      const c = chars[i];
+      await createCharacterProfile(
+        restored.id,
+        {
+          permanentCharacterCode: c.permanentCharacterCode || `CHAR-${String(i + 1).padStart(3, '0')}`,
+          name: c.name || `Character ${i + 1}`,
+          role: c.role || 'Supporting',
+          ageRange: c.ageRange,
+          appearanceNotes: c.appearanceNotes,
+          facialFeatures: c.facialFeatures,
+          hairstyle: c.hairstyle,
+          hairColour: c.hairColour,
+          bodyBuild: c.bodyBuild,
+          identifyingTraits: c.identifyingTraits,
+          wardrobeContinuity: c.wardrobeContinuity,
+          speakingStyle: c.speakingStyle,
+          relationships: c.relationships,
+          characterDevelopment: c.characterDevelopment,
+          voiceProfileName: c.voiceProfileName || `${c.name || 'Char'}-Voice`,
+          voiceTone: c.voiceTone,
+          voiceDeliveryStyle: c.voiceDeliveryStyle,
+          voiceProviderRef: c.voiceProviderRef,
+          voiceConsentVerified: c.voiceConsentVerified,
+          // ZIP restore temporarily leaves identity unlocked so verified
+          // reference binaries can be rebound before the original lock is re-applied.
+          continuityLocked: options.deferCharacterIdentityLocks ? false : Boolean(c.continuityLocked),
+          rightsAuthorized: Boolean(c.rightsAuthorized),
+        },
+        i + 1
+      );
+    }
 
-  const eps = backup.episodes || [];
-  for (let i = 0; i < eps.length; i++) {
-    const ep = eps[i];
-    const createdEp = await createEpisode(
-      restored.id,
-      {
-        episodeNumber: ep.episodeNumber || i + 1,
-        title: ep.title || `Episode ${i + 1}`,
-        synopsis: ep.synopsis || '',
-        targetDurationMinutes: ep.targetDurationMinutes,
-        storyDivisionSummary: ep.storyDivisionSummary,
-      },
-      i + 1
-    );
-    await updateEpisode(restored.id, createdEp.id, {
-      urduScript: ep.urduScript || '',
-      voiceDirectionNotes: ep.voiceDirectionNotes || '',
-      scenes: ep.scenes || [],
-      reviewStatus: ep.reviewStatus || 'draft',
-      status: ep.status || 'planning',
-    });
-  }
+    const eps = backup.episodes || [];
+    const restoredCharacterRoster = await listProjectCharacters(restored.id);
+    for (let i = 0; i < eps.length; i++) {
+      const ep = eps[i];
+      const createdEp = await createEpisode(
+        restored.id,
+        {
+          episodeNumber: ep.episodeNumber || i + 1,
+          title: ep.title || `Episode ${i + 1}`,
+          synopsis: ep.synopsis || '',
+          targetDurationMinutes: ep.targetDurationMinutes,
+          storyDivisionSummary: ep.storyDivisionSummary,
+        },
+        i + 1
+      );
+      await updateEpisode(restored.id, createdEp.id, {
+        urduScript: ep.urduScript || '',
+        voiceDirectionNotes: ep.voiceDirectionNotes || '',
+        scenes: ep.scenes || [],
+        reviewStatus: ep.reviewStatus || 'draft',
+        status: ep.status || 'planning',
+      }, restoredCharacterRoster);
+    }
 
-  return restored;
+    return restored;
+  } catch (error) {
+    try {
+      await deleteDramaProjectSafely(restored.id);
+    } catch (cleanupError) {
+      const detail = cleanupError instanceof Error ? cleanupError.message : String(cleanupError);
+      throw new Error(`Restore failed and partial project cleanup also failed: ${detail}`);
+    }
+    throw error;
+  }
 }
 
 export async function listProjectCharacters(projectId: string): Promise<CharacterProfile[]> {
@@ -439,6 +522,10 @@ export async function createCharacterProfile(
     .replace(/[^A-Z0-9-]/g, '')
     .slice(0, 32);
 
+  assertCharacterReferenceSet(input);
+  const additionalRefAssetIds = input.additionalRefAssetIds || [];
+  const additionalRefAssetHashes = input.additionalRefAssetHashes || {};
+
   const docData: CharacterProfile = {
     id,
     projectId,
@@ -458,6 +545,8 @@ export async function createCharacterProfile(
     relationships: (input.relationships || '').slice(0, 1500),
     characterDevelopment: (input.characterDevelopment || '').slice(0, 1500),
     voiceProfileName: input.voiceProfileName.trim().slice(0, 120),
+    voiceProfileId: input.voiceProfileId || `voice_${id}`,
+    voiceProfileRevision: Number.isSafeInteger(input.voiceProfileRevision) && (input.voiceProfileRevision || 0) > 0 ? input.voiceProfileRevision! : 1,
     voiceTone: (input.voiceTone || '').slice(0, 400),
     voiceDeliveryStyle: (input.voiceDeliveryStyle || 'calm').slice(0, 120),
     voiceProviderRef: (input.voiceProviderRef || 'human-actor-direct').slice(0, 200),
@@ -465,25 +554,54 @@ export async function createCharacterProfile(
     referenceAssetId: (input.referenceAssetId || '').slice(0, 128),
     referenceAssetHash: (input.referenceAssetHash || '').slice(0, 128),
     referenceImageName: (input.referenceImageName || '').slice(0, 255),
-    additionalRefAssetIds: (input.additionalRefAssetIds || []).slice(0, 6),
+    additionalRefAssetIds,
+    ...(Object.keys(additionalRefAssetHashes).length ? { additionalRefAssetHashes } : {}),
     continuityLocked: Boolean(input.continuityLocked),
     rightsAuthorized: Boolean(input.rightsAuthorized),
   };
 
   try {
-    const batch = writeBatch(db);
-    batch.set(doc(db, `projects/${projectId}/characters`, id), {
-      ...docData,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
+    const characterRef = doc(db, `projects/${projectId}/characters`, id);
+    const projectRef = doc(db, 'projects', projectId);
+    // Character codes are immutable and reserved in a deterministic registry.
+    // The transaction prevents two tabs from creating the same permanent ID.
+    const codeRef = doc(db, `projects/${projectId}/characterCodes`, docData.permanentCharacterCode);
+    const legacyQuery = query(
+      collection(db, `projects/${projectId}/characters`),
+      where('ownerId', '==', uid),
+      where('permanentCharacterCode', '==', docData.permanentCharacterCode),
+      limit(1),
+    );
+    // Older projects predate the registry; check those records before reserving.
+    const legacyMatches = await getDocs(legacyQuery);
+    if (!legacyMatches.empty) {
+      throw new Error(`Permanent character code "${docData.permanentCharacterCode}" is already in use. Choose a new code.`);
+    }
+    await runTransaction(db, async (transaction) => {
+      const codeSnapshot = await transaction.get(codeRef);
+      if (codeSnapshot.exists()) {
+        throw new Error(`Permanent character code "${docData.permanentCharacterCode}" is already in use. Choose a new code.`);
+      }
+      transaction.set(codeRef, {
+        ownerId: uid,
+        projectId,
+        permanentCharacterCode: docData.permanentCharacterCode,
+        characterId: id,
+        createdAt: serverTimestamp(),
+      });
+      transaction.set(characterRef, {
+        ...docData,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      transaction.update(projectRef, {
+        characterCount: nextCharacterCount,
+        updatedAt: serverTimestamp(),
+      });
     });
-    batch.update(doc(db, 'projects', projectId), {
-      characterCount: nextCharacterCount,
-      updatedAt: serverTimestamp(),
-    });
-    await batch.commit();
     return docData;
   } catch (err) {
+    if (err instanceof Error && err.message.startsWith('Permanent character code "')) throw err;
     handleFirestoreError(err, OperationType.CREATE, path);
   }
 }
@@ -494,13 +612,19 @@ export async function updateCharacterProfile(
   updates: Partial<CharacterProfile>
 ): Promise<void> {
   const path = `projects/${projectId}/characters/${characterId}`;
+  if (updates.permanentCharacterCode !== undefined) {
+    throw new Error('Permanent character codes cannot be changed. Create a new character identity instead.');
+  }
+  if (updates.voiceProfileId !== undefined || updates.voiceProfileRevision !== undefined) {
+    throw new Error('Voice profile identity and revision are managed automatically; edit voice settings instead.');
+  }
   try {
+    const referenceFieldsChanged =
+      updates.referenceAssetId !== undefined ||
+      updates.referenceAssetHash !== undefined ||
+      updates.additionalRefAssetIds !== undefined ||
+      updates.additionalRefAssetHashes !== undefined;
     const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
-    if (updates.permanentCharacterCode !== undefined)
-      payload.permanentCharacterCode = updates.permanentCharacterCode
-        .toUpperCase()
-        .replace(/[^A-Z0-9-]/g, '')
-        .slice(0, 32);
     if (updates.name !== undefined) payload.name = updates.name.trim().slice(0, 100);
     if (updates.role !== undefined) payload.role = updates.role.trim().slice(0, 100);
     if (updates.ageRange !== undefined) payload.ageRange = updates.ageRange.slice(0, 80);
@@ -537,12 +661,42 @@ export async function updateCharacterProfile(
     if (updates.referenceImageName !== undefined)
       payload.referenceImageName = updates.referenceImageName.slice(0, 255);
     if (updates.additionalRefAssetIds !== undefined)
-      payload.additionalRefAssetIds = updates.additionalRefAssetIds.slice(0, 6);
+      payload.additionalRefAssetIds = updates.additionalRefAssetIds;
+    if (updates.additionalRefAssetHashes !== undefined)
+      payload.additionalRefAssetHashes = updates.additionalRefAssetHashes;
     if (updates.continuityLocked !== undefined) payload.continuityLocked = updates.continuityLocked;
     if (updates.rightsAuthorized !== undefined) payload.rightsAuthorized = updates.rightsAuthorized;
 
-    await updateDoc(doc(db, `projects/${projectId}/characters`, characterId), payload);
+    const characterRef = doc(db, `projects/${projectId}/characters`, characterId);
+    // Always transact against the latest profile so simultaneous voice edits cannot reuse a revision.
+    await runTransaction(db, async (transaction) => {
+      const current = await transaction.get(characterRef);
+      if (!current.exists()) throw new Error('Character profile no longer exists.');
+      const existing = current.data() as CharacterProfile;
+      if (referenceFieldsChanged) {
+        assertCharacterReferenceSet({
+          referenceAssetId: updates.referenceAssetId !== undefined ? updates.referenceAssetId : existing.referenceAssetId,
+          referenceAssetHash: updates.referenceAssetHash !== undefined ? updates.referenceAssetHash : existing.referenceAssetHash,
+          additionalRefAssetIds: updates.additionalRefAssetIds !== undefined ? updates.additionalRefAssetIds : existing.additionalRefAssetIds,
+          additionalRefAssetHashes: updates.additionalRefAssetHashes !== undefined ? updates.additionalRefAssetHashes : existing.additionalRefAssetHashes,
+        });
+      }
+      const voiceProfile = resolveVoiceProfileRevision(existing, updates);
+      payload.voiceProfileId = voiceProfile.voiceProfileId;
+      payload.voiceProfileRevision = voiceProfile.voiceProfileRevision;
+      transaction.update(characterRef, payload);
+    });
   } catch (err) {
+    // Keep deterministic character-reference validation feedback readable in the UI.
+    // Only genuine Firestore/network failures should be wrapped with operation metadata.
+    if (
+      err instanceof Error &&
+      (err.message.startsWith('Primary character reference') ||
+        err.message.startsWith('Additional character reference') ||
+        err.message === 'Character profile no longer exists.')
+    ) {
+      throw err;
+    }
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
 }
@@ -636,9 +790,23 @@ export async function createEpisode(
 export async function updateEpisode(
   projectId: string,
   episodeId: string,
-  updates: Partial<Episode>
+  updates: Partial<Episode>,
+  characterRoster?: CharacterProfile[]
 ): Promise<void> {
   const path = `projects/${projectId}/episodes/${episodeId}`;
+  // Freeze missing per-scene identity references at save time. Existing snapshots
+  // always win, so later character-profile edits cannot rewrite episode history.
+  const scenesWithIdentitySnapshots = updates.scenes === undefined
+    ? undefined
+    : attachMissingSceneCharacterReferences(
+        updates.scenes,
+        characterRoster ?? await listProjectCharacters(projectId)
+      );
+  // Validate identity snapshots before the Firestore write. Keep validation outside
+  // the Firestore catch so actionable integrity errors are not masked.
+  if (scenesWithIdentitySnapshots !== undefined) {
+    assertEpisodeSceneReferenceBindings(scenesWithIdentitySnapshots);
+  }
   try {
     const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
     if (updates.episodeNumber !== undefined) {
@@ -655,7 +823,7 @@ export async function updateEpisode(
     if (updates.voiceDirectionNotes !== undefined)
       payload.voiceDirectionNotes = updates.voiceDirectionNotes.slice(0, 12000);
     if (updates.aiModelUsed !== undefined) payload.aiModelUsed = updates.aiModelUsed;
-    if (updates.scenes !== undefined) payload.scenes = updates.scenes.slice(0, 60);
+    if (scenesWithIdentitySnapshots !== undefined) payload.scenes = scenesWithIdentitySnapshots.slice(0, 60);
     if (updates.reviewStatus !== undefined) payload.reviewStatus = updates.reviewStatus;
     if (updates.syntheticDisclosureLabel !== undefined)
       payload.syntheticDisclosureLabel = updates.syntheticDisclosureLabel.slice(0, 240);
@@ -677,60 +845,130 @@ export async function applyFullAnalysisResults(
     extractedCharacters?: Array<Partial<CharacterProfile>>;
   }
 ): Promise<{ addedCharacters: number }> {
-  const mergedBible = [project.storyBible, result.storyBibleAddition].filter(Boolean).join('\n\n');
-  await updateDramaProject(project.id, {
-    storyBible: mergedBible,
-    ...(result.storyAnalysis ? { storyAnalysis: result.storyAnalysis } : {}),
-    ...(result.locations ? { locations: result.locations } : {}),
-  });
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Authentication required.');
 
-  let addedCharacters = 0;
-  const existingCodes = new Set(existingCharacters.map((c) => c.permanentCharacterCode));
+  const mergedBible = [project.storyBible, result.storyBibleAddition].filter(Boolean).join('\\n\\n');
+  assertTextWithinLimit(mergedBible, 'Story Bible', MAX_STORY_BIBLE_CHARS);
+
+  const existingCodes = new Set(existingCharacters.map((c) => c.permanentCharacterCode.toUpperCase()));
   const existingNames = new Set(existingCharacters.map((c) => c.name.trim().toLowerCase()));
+  const pending: Array<{ ref: ReturnType<typeof doc>; codeRef: ReturnType<typeof doc>; data: CharacterProfile }> = [];
 
   for (const ch of result.extractedCharacters || []) {
     const rawName = (ch.name || '').trim();
     if (!rawName) continue;
     const code = (
-      ch.permanentCharacterCode || `CHAR-${String(existingCharacters.length + addedCharacters + 1).padStart(3, '0')}`
-    )
-      .toUpperCase()
-      .replace(/[^A-Z0-9-]/g, '');
+      ch.permanentCharacterCode || `CHAR-${String(existingCharacters.length + pending.length + 1).padStart(3, '0')}`
+    ).toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 32);
+    if (!code) throw new Error('An extracted character has an invalid permanent character code.');
+    if (existingCodes.has(code) || existingNames.has(rawName.toLowerCase())) continue;
 
-    if (existingCodes.has(code) || existingNames.has(rawName.toLowerCase())) {
-      continue;
-    }
-
-    addedCharacters += 1;
-    await createCharacterProfile(
-      project.id,
-      {
-        permanentCharacterCode: code,
-        name: rawName,
-        role: ch.role || 'Supporting Character',
-        ageRange: ch.ageRange || '[UNKNOWN - NEEDS REVIEW]',
-        facialFeatures: ch.facialFeatures || '[UNKNOWN - NEEDS REVIEW]',
-        hairstyle: ch.hairstyle || '[UNKNOWN - NEEDS REVIEW]',
-        hairColour: ch.hairColour || '[UNKNOWN - NEEDS REVIEW]',
-        bodyBuild: ch.bodyBuild || '[UNKNOWN - NEEDS REVIEW]',
-        identifyingTraits: ch.identifyingTraits || '',
-        wardrobeContinuity: ch.wardrobeContinuity || '[UNKNOWN - NEEDS REVIEW]',
-        speakingStyle: ch.speakingStyle || '',
-        relationships: ch.relationships || '',
-        characterDevelopment: ch.characterDevelopment || '',
-        voiceProfileName: ch.voiceProfileName || `${rawName.replace(/\s+/g, '-')}-Urdu`,
-        voiceDeliveryStyle: ch.voiceDeliveryStyle || 'calm',
-        voiceProviderRef: 'human-actor-direct',
-        continuityLocked: false,
-        rightsAuthorized: true,
-      },
-      existingCharacters.length + addedCharacters
-    );
+    const id = makeSafeId('char');
+    const characterRef = doc(db, `projects/${project.id}/characters`, id);
+    const codeRef = doc(db, `projects/${project.id}/characterCodes`, code);
+    const data: CharacterProfile = {
+      id,
+      projectId: project.id,
+      ownerId: uid,
+      permanentCharacterCode: code,
+      name: rawName.slice(0, 100),
+      role: (ch.role || 'Supporting Character').trim().slice(0, 100) || 'Supporting Character',
+      ageRange: (ch.ageRange || '[UNKNOWN - NEEDS REVIEW]').slice(0, 80),
+      appearanceNotes: (ch.appearanceNotes || '').slice(0, 2000),
+      facialFeatures: (ch.facialFeatures || '[UNKNOWN - NEEDS REVIEW]').slice(0, 1000),
+      hairstyle: (ch.hairstyle || '[UNKNOWN - NEEDS REVIEW]').slice(0, 400),
+      hairColour: (ch.hairColour || '[UNKNOWN - NEEDS REVIEW]').slice(0, 120),
+      bodyBuild: (ch.bodyBuild || '[UNKNOWN - NEEDS REVIEW]').slice(0, 240),
+      identifyingTraits: (ch.identifyingTraits || '').slice(0, 1000),
+      wardrobeContinuity: (ch.wardrobeContinuity || '[UNKNOWN - NEEDS REVIEW]').slice(0, 2000),
+      speakingStyle: (ch.speakingStyle || '').slice(0, 600),
+      relationships: (ch.relationships || '').slice(0, 1500),
+      characterDevelopment: (ch.characterDevelopment || '').slice(0, 1500),
+      voiceProfileName: (ch.voiceProfileName || `${rawName.replace(/\\s+/g, '-')}-Urdu`).slice(0, 120),
+      voiceTone: (ch.voiceTone || '').slice(0, 400),
+      voiceDeliveryStyle: (ch.voiceDeliveryStyle || 'calm').slice(0, 120),
+      voiceProviderRef: 'human-actor-direct',
+      voiceConsentVerified: Boolean(ch.voiceConsentVerified),
+      referenceAssetId: '',
+      referenceAssetHash: '',
+      referenceImageName: '',
+      additionalRefAssetIds: [],
+      continuityLocked: false,
+      // Text extracted from a story cannot establish media usage rights.
+      rightsAuthorized: false,
+    };
+    assertCharacterReferenceSet(data);
+    pending.push({ ref: characterRef, codeRef, data });
+    existingCodes.add(code);
+    existingNames.add(rawName.toLowerCase());
   }
 
-  return { addedCharacters };
-}
+  // Firestore transactions support at most 500 writes. Each new character
+  // reserves one permanent code and creates one profile, plus one project update.
+  if (pending.length > 249) {
+    throw new Error('This analysis produced too many new characters for one safe save. Split the character list into batches of 249 or fewer.');
+  }
 
+  const projectRef = doc(db, 'projects', project.id);
+  try {
+    await runTransaction(db, async (transaction) => {
+      const projectSnapshot = await transaction.get(projectRef);
+      if (!projectSnapshot.exists() || projectSnapshot.data().ownerId !== uid) {
+        throw new Error('Project not found or access denied. No analysis changes were saved.');
+      }
+
+      const codeSnapshots = await Promise.all(pending.map(({ codeRef }) => transaction.get(codeRef)));
+      const duplicateIndex = codeSnapshots.findIndex((snapshot) => snapshot.exists());
+      if (duplicateIndex >= 0) {
+        const duplicateCode = pending[duplicateIndex].data.permanentCharacterCode;
+        throw new Error(`Permanent character code "${duplicateCode}" is already in use. Refresh the character list and retry.`);
+      }
+
+      const projectData = projectSnapshot.data();
+      const nextCharacterCount = getProjectCharacterCountAfterAdd(
+        projectData.characterCount,
+        existingCharacters.length,
+        pending.length
+      );
+
+      const timestamp = serverTimestamp();
+      for (const item of pending) {
+        transaction.set(item.codeRef, {
+          ownerId: uid,
+          projectId: project.id,
+          permanentCharacterCode: item.data.permanentCharacterCode,
+          characterId: item.data.id,
+          createdAt: timestamp,
+        });
+        transaction.set(item.ref, {
+          ...item.data,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        });
+      }
+
+      const projectUpdates: Record<string, unknown> = {
+        storyBible: mergedBible,
+        characterCount: nextCharacterCount,
+        updatedAt: timestamp,
+      };
+      if (result.storyAnalysis !== undefined) projectUpdates.storyAnalysis = result.storyAnalysis;
+      if (result.locations !== undefined) projectUpdates.locations = result.locations.slice(0, 60);
+      transaction.update(projectRef, projectUpdates);
+    });
+  } catch (err) {
+    if (err instanceof Error && (
+      err.message.startsWith('Permanent character code "') ||
+      err.message.startsWith('Project not found') ||
+      err.message.startsWith('This analysis produced') ||
+      err.message.startsWith('This project can contain at most 500 characters')
+    )) throw err;
+    handleFirestoreError(err, OperationType.UPDATE, `projects/${project.id}`);
+  }
+
+  return { addedCharacters: pending.length };
+}
 export async function applyEpisodePlanResults(
   projectId: string,
   existingEpisodes: Episode[],
@@ -740,6 +978,7 @@ export async function applyEpisodePlanResults(
   if (!plans || plans.length === 0) return 0;
   let createdOrUpdated = 0;
   let count = existingEpisodes.length;
+  const characterRoster = await listProjectCharacters(projectId);
 
   for (const plan of plans) {
     const match = existingEpisodes.find((e) => e.episodeNumber === plan.episodeNumber);
@@ -754,7 +993,7 @@ export async function applyEpisodePlanResults(
         scenes: plan.scenes,
         aiModelUsed: model,
         status: 'scripted',
-      });
+      }, characterRoster);
     } else {
       count += 1;
       const created = await createEpisode(
@@ -774,7 +1013,7 @@ export async function applyEpisodePlanResults(
         scenes: plan.scenes,
         aiModelUsed: model,
         status: 'scripted',
-      });
+      }, characterRoster);
     }
     createdOrUpdated += 1;
   }
@@ -808,14 +1047,60 @@ export async function registerProjectAsset(
     fileName: asset.fileName.slice(0, 255),
     mimeType: asset.mimeType.slice(0, 120),
   };
+  const assetRef = doc(db, `projects/${projectId}/assets`, asset.id);
+  const payload = {
+    ...docData,
+    createdAt: serverTimestamp(),
+  };
   try {
-    await setDoc(doc(db, `projects/${projectId}/assets`, asset.id), {
-      ...docData,
-      createdAt: serverTimestamp(),
+    // A transaction makes create-or-verify atomic. Two uploads that race for
+    // the same asset ID cannot overwrite one another's metadata.
+    return await runTransaction(db, async (transaction) => {
+      const existing = await transaction.get(assetRef);
+      if (existing.exists()) {
+        if (isEquivalentRegisteredAsset(existing.data(), docData)) {
+          return existing.data() as ProjectAsset;
+        }
+        throw new Error(
+          'An asset with this ID is already registered with different metadata. The uploaded file was kept unchanged.'
+        );
+      }
+      transaction.set(assetRef, payload);
+      return docData;
     });
-    return docData;
-  } catch (err) {
-    handleFirestoreError(err, OperationType.CREATE, path);
+  } catch (firstError) {
+    // If the transaction committed but its acknowledgement was lost, a
+    // second transaction reads the committed record and returns it. If the
+    // first transaction did not commit, this safely retries the same create.
+    try {
+      return await runTransaction(db, async (transaction) => {
+        const existing = await transaction.get(assetRef);
+        if (existing.exists()) {
+          if (isEquivalentRegisteredAsset(existing.data(), docData)) {
+            return existing.data() as ProjectAsset;
+          }
+          throw new Error(
+            'An asset with this ID is already registered with different metadata. The uploaded file was kept unchanged.'
+          );
+        }
+        transaction.set(assetRef, payload);
+        return docData;
+      });
+    } catch (recoveryError) {
+      if (
+        recoveryError instanceof Error &&
+        recoveryError.message.startsWith('An asset with this ID')
+      ) {
+        throw recoveryError;
+      }
+      const recoveryMessage = recoveryError instanceof Error
+        ? recoveryError.message
+        : String(recoveryError);
+      const firstMessage = firstError instanceof Error ? firstError.message : String(firstError);
+      throw new Error(
+        `Asset registration could not be confirmed. The uploaded file was kept to prevent data loss. Check the project assets before retrying. Original error: ${firstMessage}. Verification error: ${recoveryMessage}`
+      );
+    }
   }
 }
 

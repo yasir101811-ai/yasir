@@ -1,4 +1,6 @@
 import 'dotenv/config';
+import { validateCharacterExportReferences } from './server/characterExportIntegrity.ts';
+import { MAX_EXPORT_ASSET_BYTES, verifyExportAsset } from './server/exportAssetIntegrity.ts';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -6,6 +8,8 @@ import crypto from 'node:crypto';
 import JSZip from 'jszip';
 import { initializeApp as initializeAdminApp, getApps as getAdminApps, getApp as getAdminApp } from 'firebase-admin/app';
 import { getAuth as getAdminAuth } from 'firebase-admin/auth';
+import { getFirestore as getAdminFirestore } from 'firebase-admin/firestore';
+import { verifyProjectOwnership } from './server/projectOwnership.ts';
 import {
   FREE_MODE_DAILY_LIMIT,
   FREE_TIER_MODELS,
@@ -24,7 +28,18 @@ import {
   type JobType,
 } from './server/jobStore.ts';
 import { extractStoryFromBuffer } from './server/storyExtractor.ts';
+import { assertUploadMimeMatches, assertUploadSize, decodeStrictBase64, sanitizeUploadFileName } from './server/uploadValidation.ts';
+import { writeNewFileAtomic } from './server/atomicAssetFile.ts';
+import { ensureRealDirectoryTree, readRegularAssetFile } from './server/assetFilesystem.ts';
+import { deleteOwnedAssetFiles } from './server/assetDeletion.ts';
+import { getAssetDeletionHttpStatus } from './server/assetDeletionHttp.ts';
+import { createJobRouter } from './server/jobRoutes.ts';
+import { createProjectExportAuthorizationMiddleware } from './server/projectExportAccess.ts';
 import { getProviderMatrix, probeGeminiTextAccess } from './server/providers/providerRegistry.ts';
+import { resolveAppPort } from './server/listenPort.ts';
+import { resolveDataDirectory } from './server/storagePaths.ts';
+import { acquireSingleInstanceLock } from './server/singleInstanceLock.ts';
+import { probeStorageDirectory } from './server/storageDiagnostics.ts';
 
 const firebaseConfigPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
 const firebaseConfig = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf-8')) as {
@@ -36,8 +51,10 @@ const adminApp = getAdminApps().length
   ? getAdminApp()
   : initializeAdminApp({ projectId: firebaseConfig.projectId });
 const adminAuth = getAdminAuth(adminApp);
+const adminDb = getAdminFirestore(adminApp, firebaseConfig.firestoreDatabaseId);
 
-const ASSETS_BASE_DIR = path.resolve(process.cwd(), 'data', 'assets');
+const DATA_DIR = resolveDataDirectory(process.env.DASTAAN_DATA_DIR);
+const ASSETS_BASE_DIR = path.join(DATA_DIR, 'assets');
 if (!fs.existsSync(ASSETS_BASE_DIR)) {
   fs.mkdirSync(ASSETS_BASE_DIR, { recursive: true });
 }
@@ -49,6 +66,27 @@ interface AuthenticatedRequest extends Request {
 
 function isValidSafeId(val: unknown): val is string {
   return typeof val === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(val);
+}
+
+async function ensureProjectOwner(req: AuthenticatedRequest, res: Response, projectId: unknown): Promise<boolean> {
+  if (!isValidSafeId(projectId)) {
+    res.status(400).json({ error: 'Invalid projectId.' });
+    return false;
+  }
+  const result = await verifyProjectOwnership(req.uid!, projectId, async (id) => {
+    const snapshot = await adminDb.collection('projects').doc(id).get();
+    if (!snapshot.exists) return null;
+    const data = snapshot.data();
+    return typeof data?.ownerId === 'string' ? data.ownerId : null;
+  });
+  if (result.ok) return true;
+  if (result.reason === 'unavailable') {
+    console.error('Project ownership lookup failed; request denied.');
+    res.status(503).json({ error: 'Project ownership could not be verified. Please retry.' });
+    return false;
+  }
+  res.status(403).json({ error: 'Project not found or access denied.' });
+  return false;
 }
 
 function resolveConfinedPath(baseDir: string, ...segments: string[]): string {
@@ -81,9 +119,11 @@ async function requireAuth(req: AuthenticatedRequest, res: Response, next: NextF
     req.userEmail = decoded.email;
     next();
   } catch (err) {
+    // Keep Firebase verifier internals out of client responses.
+    // The client only needs to know that the supplied session is invalid.
+    console.warn('Firebase ID token verification failed.');
     res.status(401).json({
       error: 'Invalid or expired authentication token.',
-      details: err instanceof Error ? err.message : String(err),
     });
   }
 }
@@ -101,7 +141,8 @@ const ALLOWED_JOB_TYPES: readonly JobType[] = [
 async function startServer() {
   const app = express();
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '40mb' }));
+  // 35 MB binary uploads expand to roughly 47 MB when base64-encoded.
+  app.use(express.json({ limit: '48mb' }));
 
   app.get('/api/health', (_req, res) => {
     const hasGeminiKey = Boolean(
@@ -114,9 +155,7 @@ async function startServer() {
       paidFeaturesEnabled: false,
       allowedModels: FREE_TIER_MODELS,
       dailyLimit: FREE_MODE_DAILY_LIMIT,
-      hasGeminiKey,
-      firebaseProjectId: firebaseConfig.projectId,
-      firestoreDatabaseId: firebaseConfig.firestoreDatabaseId,
+      // Keep public health limited to operational status and non-sensitive policy.
     });
   });
 
@@ -143,40 +182,54 @@ async function startServer() {
         preserveFile?: boolean;
       };
 
+      if (preserveFile !== false && !await ensureProjectOwner(req, res, projectId)) return;
       if (!fileName || !base64Data) {
         res.status(400).json({ error: 'fileName and base64Data are required.' });
         return;
       }
 
-      const rawBase64 = base64Data.includes(',') ? base64Data.split(',')[1] : base64Data;
-      const buffer = Buffer.from(rawBase64, 'base64');
+      const safeFileName = sanitizeUploadFileName(fileName);
+
+      const buffer = decodeStrictBase64(base64Data);
       if (buffer.length === 0 || buffer.length > 25 * 1024 * 1024) {
         res.status(400).json({ error: 'Story file must be between 1 byte and 25 MB.' });
         return;
       }
 
-      const extraction = await extractStoryFromBuffer(buffer, path.basename(fileName), mimeType);
+      const extension = path.extname(safeFileName).toLowerCase();
+      const resolvedMime = mimeType && mimeType !== 'application/octet-stream'
+        ? mimeType
+        : extension === '.txt' ? 'text/plain'
+          : extension === '.pdf' ? 'application/pdf'
+            : extension === '.docx' ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+              : '';
+      assertUploadMimeMatches(resolvedMime, buffer);
+      const extraction = await extractStoryFromBuffer(buffer, safeFileName, resolvedMime);
       const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
 
       let assetId: string | undefined;
       if (preserveFile !== false && isValidSafeId(projectId)) {
         assetId = `story_${crypto.randomBytes(6).toString('hex')}`;
         const projectDir = resolveConfinedPath(ASSETS_BASE_DIR, req.uid!, projectId);
-        fs.mkdirSync(projectDir, { recursive: true });
-        fs.writeFileSync(resolveConfinedPath(projectDir, `${assetId}.bin`), buffer);
-        fs.writeFileSync(
-          resolveConfinedPath(projectDir, `${assetId}.meta.json`),
-          JSON.stringify({
+        ensureRealDirectoryTree(ASSETS_BASE_DIR, req.uid!, projectId);
+        const assetPath = resolveConfinedPath(projectDir, `${assetId}.bin`);
+        const metaPath = resolveConfinedPath(projectDir, `${assetId}.meta.json`);
+        writeNewFileAtomic(assetPath, buffer);
+        try {
+          writeNewFileAtomic(metaPath, Buffer.from(JSON.stringify({
             assetId,
             projectId,
             ownerId: req.uid,
-            fileName: path.basename(fileName).slice(0, 200),
-            mimeType: mimeType || 'application/octet-stream',
+            fileName: safeFileName.slice(0, 200),
+            mimeType: resolvedMime,
             byteSize: buffer.length,
             sha256,
             createdAt: new Date().toISOString(),
-          })
-        );
+          })));
+        } catch (error) {
+          try { fs.unlinkSync(assetPath); } catch { /* keep original metadata error */ }
+          throw error;
+        }
       }
 
       res.json({
@@ -205,7 +258,8 @@ async function startServer() {
 
       res.json({
         freeMode: true,
-        eligibleOnFreeTier: true,
+        eligibleOnFreeTier: null,
+        eligibilityStatus: 'unverified',
         jobType: jobType || 'scene_breakdown',
         model: verifiedModel,
         plannedUnits: units,
@@ -216,9 +270,8 @@ async function startServer() {
         remainingToday: usage.remaining,
         idempotencyKey,
         warning:
-          usage.remaining <= 5
-            ? `Low daily free-tier quota remaining (${usage.remaining}/${usage.limit}).`
-            : `Free Mode active: $0.00 estimated cost (${usage.remaining} of ${usage.limit} daily requests remaining).`,
+          `The model is on the app allowlist, but access for this Gemini project/local endpoint has not been verified. The request may fail. The app temporarily reserves one daily quota slot while the job is queued or retried, commits it only after successful generation, and releases it after a terminal failure. This local JSON ledger is not safe for multiple server instances. ${usage.remaining <= 5 ? `Low daily quota: ${usage.remaining}/${usage.limit} remaining.` : `${usage.remaining} of ${usage.limit} daily requests remain.`}`,
+
       });
     } catch (err) {
       res.status(403).json({
@@ -258,6 +311,7 @@ async function startServer() {
             permanentCharacterCode: string;
             name: string;
             role: string;
+            ageRange?: string;
             appearanceNotes?: string;
             facialFeatures?: string;
             hairstyle?: string;
@@ -265,13 +319,19 @@ async function startServer() {
             bodyBuild?: string;
             identifyingTraits?: string;
             wardrobeContinuity?: string;
+            speakingStyle?: string;
             voiceProfileName: string;
             voiceTone?: string;
+            voiceDeliveryStyle?: string;
+            referenceAssetId?: string;
+            referenceAssetHash?: string;
+            additionalRefAssetIds?: string[];
             continuityLocked: boolean;
           }>;
         };
       };
 
+      if (!await ensureProjectOwner(req, res, projectId)) return;
       if (confirmed !== true) {
         res.status(400).json({ error: 'Explicit user confirmation is required before running an AI job.' });
         return;
@@ -321,57 +381,19 @@ async function startServer() {
     }
   });
 
-  app.get('/api/jobs', requireAuth, async (req: AuthenticatedRequest, res) => {
-    const projectId = typeof req.query.projectId === 'string' ? req.query.projectId : undefined;
-    if (projectId && !isValidSafeId(projectId)) {
-      res.status(400).json({ error: 'Invalid projectId filter.' });
-      return;
-    }
-    const jobs = await listUserJobs(req.uid!, projectId);
-    res.json({ jobs, usage: getUserUsage(req.uid!) });
-  });
-
-  app.get('/api/jobs/:id', requireAuth, async (req: AuthenticatedRequest, res) => {
-    if (!isValidSafeId(req.params.id)) {
-      res.status(400).json({ error: 'Invalid job ID.' });
-      return;
-    }
-    const job = await getUserJob(req.uid!, req.params.id);
-    if (!job) {
-      res.status(404).json({ error: 'Job not found.' });
-      return;
-    }
-    res.json({ job });
-  });
-
-  app.post('/api/jobs/:id/retry', requireAuth, async (req: AuthenticatedRequest, res) => {
-    if (!isValidSafeId(req.params.id)) {
-      res.status(400).json({ error: 'Invalid job ID.' });
-      return;
-    }
-    try {
-      const job = await retryUserJob(req.uid!, req.params.id);
-      res.json({ job, usage: getUserUsage(req.uid!) });
-    } catch (err) {
-      res.status(400).json({ error: err instanceof Error ? err.message : 'Retry failed.' });
-    }
-  });
-
-  app.post('/api/jobs/:id/cancel', requireAuth, async (req: AuthenticatedRequest, res) => {
-    if (!isValidSafeId(req.params.id)) {
-      res.status(400).json({ error: 'Invalid job ID.' });
-      return;
-    }
-    try {
-      const job = await cancelUserJob(req.uid!, req.params.id);
-      res.json({ job });
-    } catch (err) {
-      res.status(400).json({ error: err instanceof Error ? err.message : 'Cancel failed.' });
-    }
-  });
+  app.use('/api/jobs', createJobRouter({
+    requireAuth,
+    getUid: (req) => (req as AuthenticatedRequest).uid!,
+    ensureProjectOwner: (req, res, projectId) => ensureProjectOwner(req as AuthenticatedRequest, res, projectId),
+    listUserJobs,
+    getUserJob,
+    retryUserJob,
+    cancelUserJob,
+    getUserUsage,
+  }));
 
   // Persistent Manual Asset Upload (character refs, manual MP4/WebM clips, WAV/MP3 audio, story files)
-  app.post('/api/assets/upload', requireAuth, (req: AuthenticatedRequest, res) => {
+  app.post('/api/assets/upload', requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const { projectId, assetId, fileName, mimeType, base64Data, rightsAuthorized } = req.body as {
         projectId?: string;
@@ -382,6 +404,7 @@ async function startServer() {
         rightsAuthorized?: boolean;
       };
 
+      if (!await ensureProjectOwner(req, res, projectId)) return;
       if (!isValidSafeId(projectId) || !isValidSafeId(assetId)) {
         res.status(400).json({ error: 'Invalid projectId or assetId.' });
         return;
@@ -395,53 +418,36 @@ async function startServer() {
         return;
       }
 
-      const allowedMimePrefixes = [
-        'image/png',
-        'image/jpeg',
-        'image/webp',
-        'audio/',
-        'video/mp4',
-        'video/webm',
-        'text/plain',
-        'application/pdf',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      ];
-      if (!allowedMimePrefixes.some((p) => mimeType.startsWith(p))) {
-        res.status(400).json({ error: `Unsupported file MIME type: ${mimeType}` });
-        return;
-      }
-
-      const rawBase64 = base64Data.includes(',') ? base64Data.split(',')[1] : base64Data;
-      const buffer = Buffer.from(rawBase64, 'base64');
-      if (buffer.length === 0 || buffer.length > 35 * 1024 * 1024) {
-        res.status(400).json({ error: 'File must be between 1 byte and 35 MB.' });
-        return;
-      }
-
+      const buffer = decodeStrictBase64(base64Data);
+      assertUploadSize(mimeType, buffer.length);
+      assertUploadMimeMatches(mimeType, buffer);
+      const safeFileName = sanitizeUploadFileName(fileName);
       const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
       const projectDir = resolveConfinedPath(ASSETS_BASE_DIR, req.uid!, projectId);
-      fs.mkdirSync(projectDir, { recursive: true });
+      ensureRealDirectoryTree(ASSETS_BASE_DIR, req.uid!, projectId);
       const filePath = resolveConfinedPath(projectDir, `${assetId}.bin`);
       const metaPath = resolveConfinedPath(projectDir, `${assetId}.meta.json`);
 
-      fs.writeFileSync(filePath, buffer);
-      fs.writeFileSync(
-        metaPath,
-        JSON.stringify({
+      writeNewFileAtomic(filePath, buffer);
+      try {
+        writeNewFileAtomic(metaPath, Buffer.from(JSON.stringify({
           assetId,
           projectId,
           ownerId: req.uid,
-          fileName: path.basename(fileName).slice(0, 200),
+          fileName: safeFileName.slice(0, 200),
           mimeType,
           byteSize: buffer.length,
           sha256,
           createdAt: new Date().toISOString(),
-        })
-      );
+        })));
+      } catch (error) {
+        try { fs.unlinkSync(filePath); } catch { /* keep original metadata error */ }
+        throw error;
+      }
 
       res.status(201).json({
         assetId,
-        fileName: path.basename(fileName).slice(0, 200),
+        fileName: safeFileName.slice(0, 200),
         mimeType,
         byteSize: buffer.length,
         sha256,
@@ -451,9 +457,31 @@ async function startServer() {
     }
   });
 
-  app.get('/api/assets/:projectId/:assetId/download', requireAuth, (req: AuthenticatedRequest, res) => {
+  app.delete('/api/assets/:projectId/:assetId', requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const { projectId, assetId } = req.params;
+      if (!await ensureProjectOwner(req, res, projectId)) return;
+      if (!isValidSafeId(projectId) || !isValidSafeId(assetId)) {
+        res.status(400).json({ error: 'Invalid asset parameters.' });
+        return;
+      }
+      deleteOwnedAssetFiles({
+        baseDir: ASSETS_BASE_DIR,
+        ownerId: req.uid!,
+        projectId,
+        assetId,
+      });
+      res.status(204).end();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Asset deletion failed.';
+      res.status(getAssetDeletionHttpStatus(err)).json({ error: message });
+    }
+  });
+
+  app.get('/api/assets/:projectId/:assetId/download', requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const { projectId, assetId } = req.params;
+      if (!await ensureProjectOwner(req, res, projectId)) return;
       if (!isValidSafeId(projectId) || !isValidSafeId(assetId)) {
         res.status(400).json({ error: 'Invalid asset parameters.' });
         return;
@@ -465,24 +493,49 @@ async function startServer() {
         res.status(404).json({ error: 'Asset not found.' });
         return;
       }
-      const meta = JSON.parse(fs.readFileSync(metaPath, 'utf-8')) as {
-        fileName: string;
-        mimeType: string;
-        sha256: string;
+      const meta = JSON.parse(readRegularAssetFile(metaPath).toString('utf-8')) as {
+        assetId?: unknown;
+        projectId?: unknown;
+        ownerId?: unknown;
+        fileName?: unknown;
+        mimeType?: unknown;
+        sha256?: unknown;
+        byteSize?: unknown;
       };
-      const fileBytes = fs.readFileSync(filePath);
+      if (meta.assetId !== assetId || meta.projectId !== projectId || meta.ownerId !== req.uid) {
+        res.status(500).json({ error: 'Asset ownership metadata is invalid.' });
+        return;
+      }
+      const safeFileName = sanitizeUploadFileName(meta.fileName);
+      if (typeof meta.mimeType !== 'string') {
+        res.status(500).json({ error: 'Asset MIME metadata is invalid.' });
+        return;
+      }
+      const fileBytes = readRegularAssetFile(filePath);
+      try {
+        assertUploadSize(meta.mimeType, fileBytes.length);
+      } catch {
+        res.status(500).json({ error: 'Stored asset size is invalid.' });
+        return;
+      }
+      if (meta.byteSize !== fileBytes.length) {
+        res.status(500).json({ error: 'Stored asset size metadata does not match file contents.' });
+        return;
+      }
       const actualHash = crypto.createHash('sha256').update(fileBytes).digest('hex');
-      if (actualHash !== meta.sha256) {
+      if (typeof meta.sha256 !== 'string' || actualHash !== meta.sha256) {
         res.status(500).json({ error: 'File integrity checksum mismatch detected.' });
         return;
       }
+      assertUploadMimeMatches(meta.mimeType, fileBytes);
       const asAttachment = req.query.download === '1';
+      const asciiFileName = safeFileName.replace(/[^a-zA-Z0-9._-]/g, '_').replace(/"/g, '');
       res.setHeader('Content-Type', meta.mimeType);
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('X-Asset-SHA256', actualHash);
       res.setHeader(
         'Content-Disposition',
-        `${asAttachment ? 'attachment' : 'inline'}; filename="${meta.fileName.replace(/"/g, '')}"`
+        `${asAttachment ? 'attachment' : 'inline'}; filename="${asciiFileName}"; filename*=UTF-8''${encodeURIComponent(safeFileName)}`
       );
       res.send(fileBytes);
     } catch (err) {
@@ -491,7 +544,7 @@ async function startServer() {
   });
 
   // Optional Flat ZIP Export (strictly NO nested ZIPs, preserves numeric order)
-  app.post('/api/exports/zip', requireAuth, async (req: AuthenticatedRequest, res) => {
+  app.post('/api/exports/zip', requireAuth, createProjectExportAuthorizationMiddleware(ensureProjectOwner), async (req: AuthenticatedRequest, res) => {
     try {
       const { project, characters, episodes, includeAssets } = req.body as {
         project?: {
@@ -517,13 +570,46 @@ async function startServer() {
           syntheticDisclosureLabel?: string;
           scenes: Array<Record<string, unknown>>;
         }>;
-        includeAssets?: Array<{ assetId: string; fileName: string; folder?: string }>;
+        includeAssets?: Array<{ assetId: string; fileName: string; folder?: string; kind?: string; mimeType?: string; byteSize?: number; sha256?: string; characterId?: string; episodeId?: string; rightsAuthorized?: boolean; archived?: boolean; sourceType?: string; dramaOrder?: number; episodeOrder?: number; sceneOrder?: number; clipOrder?: number; durationSeconds?: number }>;
       };
 
+      // Keep the body shape narrowed for the ZIP builder; authorization itself
+      // has already been completed by createProjectExportAuthorizationMiddleware.
       if (!project || !isValidSafeId(project.id)) {
         res.status(400).json({ error: 'Valid project object is required.' });
         return;
       }
+
+      // Refuse export if any character or saved scene identity reference
+      // is missing, unverified, belongs to another owner, or has changed.
+      const projectDir = resolveConfinedPath(ASSETS_BASE_DIR, req.uid!, project.id);
+      const verifyCharacterReference = (assetId: unknown, expectedHash: unknown, label: string) => {
+        if (assetId === undefined || assetId === null || assetId === '') return;
+        if (typeof assetId !== 'string' || !isValidSafeId(assetId)) {
+          throw new Error(`Export blocked: ${label} has an invalid reference asset ID.`);
+        }
+        if (typeof expectedHash !== 'string' || !/^[a-f0-9]{64}$/i.test(expectedHash)) {
+          throw new Error(`Export blocked: ${label} has no valid SHA-256 identity checksum. Re-upload the approved reference image.`);
+        }
+        const filePath = resolveConfinedPath(projectDir, `${assetId}.bin`);
+        const metaPath = resolveConfinedPath(projectDir, `${assetId}.meta.json`);
+        if (!fs.existsSync(filePath) || !fs.existsSync(metaPath)) {
+          throw new Error(`Export blocked: ${label} reference image is missing from project storage.`);
+        }
+        const bytes = readRegularAssetFile(filePath);
+        const metadata = JSON.parse(readRegularAssetFile(metaPath).toString('utf-8')) as { sha256?: string; projectId?: string; ownerId?: string; assetId?: string };
+        const actualHash = crypto.createHash('sha256').update(bytes).digest('hex');
+        if (
+          actualHash !== expectedHash.toLowerCase() ||
+          metadata.sha256 !== actualHash ||
+          metadata.projectId !== project.id ||
+          metadata.ownerId !== req.uid ||
+          metadata.assetId !== assetId
+        ) {
+          throw new Error(`Export blocked: ${label} reference image failed ownership or SHA-256 integrity verification.`);
+        }
+      };
+      validateCharacterExportReferences(characters, episodes, verifyCharacterReference);
 
       const zip = new JSZip();
       const fileHashes: Record<string, { bytes: number; sha256: string }> = {};
@@ -575,18 +661,76 @@ async function startServer() {
         );
       }
 
-      // Include non-archive raw media files only (strictly NO nested ZIPs!)
+      // Machine-readable snapshot makes the verified ZIP suitable for a future
+      // restore workflow; human-readable exports above remain available too.
+      addVerifiedFile(
+        'project-data.json',
+        JSON.stringify(
+          {
+            format: 'dastaan-studio-project-pack',
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            project,
+            characters: characters ?? [],
+            episodes: safeEpisodes,
+            // Nested ZIP assets are intentionally omitted from the bundle, so
+            // they must also be omitted from the restore manifest snapshot.
+            assets: (includeAssets ?? [])
+              .filter((asset) => typeof asset.fileName === 'string' && !asset.fileName.toLowerCase().endsWith('.zip'))
+              .map((asset) => ({ ...asset })),
+            mediaRestoreNote: 'Media binaries are stored as separate ZIP entries and verified by MANIFEST.sha256.json. Asset IDs must be remapped on restore.',
+          },
+          null,
+          2
+        )
+      );
+
+      // Include only verified, owner-scoped media files (strictly NO nested ZIPs).
+      if (includeAssets !== undefined && !Array.isArray(includeAssets)) {
+        throw new Error('Export blocked: media asset list is malformed.');
+      }
+      if (Array.isArray(includeAssets) && includeAssets.length > 60) {
+        throw new Error('Export blocked: no more than 60 media assets can be included at once.');
+      }
       if (Array.isArray(includeAssets) && includeAssets.length > 0) {
-        const projectDir = resolveConfinedPath(ASSETS_BASE_DIR, req.uid!, project.id);
-        for (const item of includeAssets.slice(0, 60)) {
-          if (!isValidSafeId(item.assetId)) continue;
-          const cleanName = path.basename(item.fileName || `${item.assetId}.bin`);
-          if (cleanName.toLowerCase().endsWith('.zip')) continue; // Prevent ZIP inside ZIP
+        const usedMediaPaths = new Set<string>();
+        let totalMediaBytes = 0;
+        const maxTotalMediaBytes = 250 * 1024 * 1024;
+        for (const item of includeAssets) {
+          if (!item || typeof item !== 'object') {
+            throw new Error('Export blocked: media asset entry is malformed.');
+          }
+          if (!isValidSafeId(item.assetId)) {
+            throw new Error('Export blocked: media asset has an invalid ID.');
+          }
           const filePath = resolveConfinedPath(projectDir, `${item.assetId}.bin`);
-          if (fs.existsSync(filePath)) {
-            const bytes = fs.readFileSync(filePath);
-            const subFolder = item.folder ? `${item.folder.replace(/[^a-zA-Z0-9_-]/g, '')}/` : 'media/';
-            addVerifiedFile(`${subFolder}${cleanName}`, bytes);
+          const metaPath = resolveConfinedPath(projectDir, `${item.assetId}.meta.json`);
+          if (!fs.existsSync(filePath) || !fs.existsSync(metaPath)) {
+            throw new Error(`Export blocked: media asset "${item.assetId}" is missing from project storage.`);
+          }
+          const bytes = readRegularAssetFile(filePath);
+          const metadataBytes = readRegularAssetFile(metaPath);
+          if (bytes.length < 1 || bytes.length > MAX_EXPORT_ASSET_BYTES) {
+            throw new Error('Export blocked: media asset is empty, not a regular file, or exceeds the 35 MB per-file limit.');
+          }
+          totalMediaBytes += bytes.length;
+          if (totalMediaBytes > maxTotalMediaBytes) {
+            throw new Error('Export blocked: combined media files exceed the 250 MB ZIP export limit.');
+          }
+          const metadata = JSON.parse(metadataBytes.toString('utf-8')) as {
+            assetId?: unknown; projectId?: unknown; ownerId?: unknown;
+            fileName?: unknown; sha256?: unknown; byteSize?: unknown; mimeType?: unknown;
+          };
+          if (typeof metadata.mimeType !== 'string') {
+            throw new Error('Export blocked: media asset MIME metadata is missing or invalid.');
+          }
+          assertUploadMimeMatches(metadata.mimeType, bytes);
+          const verified = verifyExportAsset(item, project.id, req.uid!, metadata, bytes, usedMediaPaths);
+          if (verified) {
+            if (Object.prototype.hasOwnProperty.call(fileHashes, verified.zipPath)) {
+              throw new Error(`Export blocked: media filename conflicts with an existing export file "${verified.zipPath}".`);
+            }
+            addVerifiedFile(verified.zipPath, verified.bytes);
           }
         }
       }
@@ -630,15 +774,17 @@ async function startServer() {
       const slug = project.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project';
       const bundleName = `${slug}-production-pack.zip`;
 
-      res.json({
-        bundleName,
-        fileCount: entryNames.length,
-        totalBytes: zipBuffer.length,
-        zipSha256,
-        integrityVerified: true,
-        includedSections: ['original-story', 'story-bible', 'characters', 'episodes', 'urdu-scripts', 'prompts', 'media', 'manifest'],
-        zipBase64: zipBuffer.toString('base64'),
-      });
+      const includedSections = ['original-story', 'story-bible', 'characters', 'episodes', 'urdu-scripts', 'prompts', 'media', 'manifest'];
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', `attachment; filename="${bundleName}"`);
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Export-Bundle-Name', encodeURIComponent(bundleName));
+      res.setHeader('X-Export-File-Count', String(entryNames.length));
+      res.setHeader('X-Export-Total-Bytes', String(zipBuffer.length));
+      res.setHeader('X-Export-SHA256', zipSha256);
+      res.setHeader('X-Export-Integrity-Verified', 'true');
+      res.setHeader('X-Export-Included-Sections', JSON.stringify(includedSections));
+      res.send(zipBuffer);
     } catch (err) {
       res.status(500).json({
         error: err instanceof Error ? err.message : 'ZIP export failed integrity verification.',
@@ -659,7 +805,7 @@ async function startServer() {
     checks.push({
       name: 'Application Health',
       status: 'pass',
-      detail: 'Express + Vite server running on port 3000 in strict Free Mode.',
+      detail: `Express + Vite server running on port ${process.env.PORT || '3000'} in strict Free Mode.`,
       affectedFeature: 'All Studio UI & REST Endpoints',
     });
 
@@ -670,27 +816,18 @@ async function startServer() {
       affectedFeature: 'Account Isolation & Protected Routes',
     });
 
-    // Storage write/read test
-    try {
-      const probePath = resolveConfinedPath(ASSETS_BASE_DIR, req.uid!, '.diag_probe');
-      fs.mkdirSync(path.dirname(probePath), { recursive: true });
-      fs.writeFileSync(probePath, 'ok');
-      const readBack = fs.readFileSync(probePath, 'utf-8');
-      fs.unlinkSync(probePath);
-      checks.push({
-        name: 'File Storage',
-        status: readBack === 'ok' ? 'pass' : 'fail',
-        detail: 'Server local asset directory writable, readable, and path-confined.',
-        affectedFeature: 'Manual Media Uploads & Story File Preservation',
-      });
-    } catch (err) {
-      checks.push({
-        name: 'File Storage',
-        status: 'fail',
-        detail: err instanceof Error ? err.message : 'Storage check failed.',
-        affectedFeature: 'Manual Media Uploads',
-      });
-    }
+    // Probe the actual shared data directory used by jobs, quota and media.
+    // A successful fsync/rename probe still cannot prove host-level persistence.
+    const storageProbe = probeStorageDirectory(DATA_DIR);
+    checks.push({
+      name: 'File Storage',
+      status: storageProbe.ok ? 'warn' : 'fail',
+      detail: `${storageProbe.detail} Data directory is ${process.env.DASTAAN_DATA_DIR?.trim() ? 'explicitly configured' : 'using the default local ./data path'}; a persistent mounted volume across redeploys must still be verified with the hosting provider.`,
+      affectedFeature: 'Manual Media Uploads, Job Queue & Quota Preservation',
+      troubleshooting: storageProbe.ok
+        ? 'Attach a persistent volume at DASTAAN_DATA_DIR and verify data survives a host restart and redeploy. Keep one server instance.'
+        : 'Check DASTAAN_DATA_DIR permissions, available disk space, and whether the configured path is a writable directory.',
+    });
 
     // Real AI Text probe
     const aiProbe = await probeGeminiTextAccess();
@@ -740,16 +877,16 @@ async function startServer() {
 
     const jobs = await listUserJobs(req.uid!);
     checks.push({
-      name: 'Persistent Job Queue',
-      status: 'pass',
-      detail: `Disk-backed job store active (${jobs.length} persisted jobs for your account).`,
+      name: 'Job Queue Storage Durability',
+      status: 'warn',
+      detail: `Local JSON disk store is readable (${jobs.length} jobs for your account), but cross-restart, redeploy, and multi-instance durability/coordination are not verified. Production durability is not established.`,
       affectedFeature: 'Background Analysis & Retry',
     });
 
     checks.push({
       name: 'Security Rules & Free-Mode Policy',
-      status: 'pass',
-      detail: `Paid-only models blocked (${FREE_TIER_MODELS.join(', ')} allowlist active); Firestore owner-only rules deployed.`,
+      status: 'warn',
+      detail: `Paid-only model allowlist is active (${FREE_TIER_MODELS.join(', ')}). Firestore rules passed emulator allow/deny tests in CI; deployment to the live Firebase project is not verified by this diagnostic.`,
       affectedFeature: 'Zero-Budget Guard & Data Isolation',
     });
 
@@ -775,11 +912,37 @@ async function startServer() {
     });
   }
 
-  const PORT = 3000;
-  app.listen(PORT, '0.0.0.0', () => {
+  // JSON job/quota files are not safe for concurrent server processes. Acquire
+  // an exclusive lock before recovery or any background worker can touch them.
+  const releaseStorageLock = acquireSingleInstanceLock(DATA_DIR);
+  process.once('exit', releaseStorageLock);
+
+  let httpServer: ReturnType<typeof app.listen> | undefined;
+  const shutdown = (exitCode: number) => () => {
+    if (!httpServer) {
+      releaseStorageLock();
+      process.exit(exitCode);
+      return;
+    }
+    httpServer.close(() => {
+      releaseStorageLock();
+      process.exit(exitCode);
+    });
+  };
+  process.once('SIGINT', shutdown(130));
+  process.once('SIGTERM', shutdown(143));
+
+  // Recover queued jobs and reconcile quota reservations before accepting API traffic.
+  // If persisted state is corrupt, fail startup visibly instead of serving an empty/reset view.
+  await resumePendingJobs();
+
+  const PORT = resolveAppPort(process.env.PORT);
+  httpServer = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Dastaan Studio server running on http://0.0.0.0:${PORT} (Free Mode active)`);
-    void resumePendingJobs();
   });
 }
 
-void startServer();
+void startServer().catch((error) => {
+  console.error('Dastaan Studio startup failed; API was not opened:', error);
+  process.exitCode = 1;
+});

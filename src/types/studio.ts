@@ -75,6 +75,16 @@ export interface SceneShot {
   timeOfDay: string;
   charactersPresent: string[];
   characterCodes: string[];
+  characterReferenceBindings?: Array<{
+    permanentCharacterCode: string;
+    characterName: string;
+    referenceAssetId?: string;
+    referenceAssetHash?: string;
+    additionalRefAssetIds: string[];
+    additionalRefAssetHashes?: Record<string, string>;
+    identityLocked: boolean;
+  }>;
+  continuityWarnings?: string[];
   characterActions?: string;
   facialExpressions?: string;
   speakerId?: string;
@@ -93,7 +103,6 @@ export interface SceneShot {
   durationSeconds: number;
   clipCount?: number;
   continuityNotes: string;
-  continuityWarnings?: string[];
   mediaFileName?: string;
   manualMediaAssetId?: string;
   manualMediaName?: string;
@@ -146,6 +155,10 @@ export interface CharacterProfile {
   relationships?: string;
   characterDevelopment?: string;
   voiceProfileName: string;
+  /** Stable project character voice identity reused across every episode. */
+  voiceProfileId?: string;
+  /** Incremented whenever the voice configuration changes. */
+  voiceProfileRevision?: number;
   voiceTone?: string;
   voiceDeliveryStyle?: VoiceDeliveryStyle | string;
   voiceProviderRef?: string;
@@ -154,6 +167,7 @@ export interface CharacterProfile {
   referenceAssetHash?: string;
   referenceImageName?: string;
   additionalRefAssetIds?: string[];
+  additionalRefAssetHashes?: Record<string, string>;
   continuityLocked: boolean;
   rightsAuthorized: boolean;
   createdAt?: unknown;
@@ -189,6 +203,7 @@ export interface ProjectAsset {
     | 'character_ref'
     | 'manual_video'
     | 'manual_audio'
+    | 'generated_audio'
     | 'script_export'
     | 'zip_bundle'
     | 'story_source'
@@ -270,6 +285,7 @@ export interface ProviderStatusInfo {
   id: string;
   modality: 'text' | 'image' | 'video' | 'tts' | 'lipsync';
   name: string;
+  configured: boolean;
   connected: boolean;
   freeTierEligible: boolean;
   modelOrEndpoint: string;

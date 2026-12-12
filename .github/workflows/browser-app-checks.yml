@@ -1,0 +1,178 @@
+name: Browser App Checks
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install dependencies (retry transient registry failures)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if npm install --no-audit --no-fund --legacy-peer-deps; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Dependency installation failed (attempt $attempt/3); retrying after 10 seconds."
+              sleep 10
+            fi
+          done
+          echo "Dependency installation failed after 3 attempts."
+          exit 1
+      - name: Type-check application
+        run: npm run lint
+      - name: Test honest AI provider availability reporting
+        run: npm run test:provider-registry
+      - name: Test validated Gemini TTS adapter
+        run: npm run test:tts-provider
+      - name: Test speech job contract and cross-episode speaker identity
+        run: npm run test:speech-job-contract
+      - name: Test speech job quota and verified WAV execution
+        run: npm run test:speech-job-execution
+      - name: Test owner-scoped speech audio persistence
+        run: npm run test:speech-asset-storage
+      - name: Test persistent character voice profile revisioning
+        run: npm run test:voice-profile-revision
+      - name: Test API response parsing
+        run: npm run test:api-response
+      - name: Test actionable Google Sign-In error guidance
+        run: npm run test:google-signin-errors
+      - name: Lint Firestore security rules
+        run: npm run lint:rules
+      - name: Test story length safety
+        run: npm run test:story-limits
+      - name: Test oversized story job rejection before quota or provider use
+        run: npm run test:story-limit-job-integration
+      - name: Test lossless story chunking
+        run: npm run test:story-chunking
+      - name: Test long-story analysis merge foundation
+        run: npm run test:story-analysis-merge
+      - name: Test lossless long-story analysis plan
+        run: npm run test:story-analysis-plan
+      - name: Test long-story execution and crash recovery
+        run: npm run test:story-analysis-execution
+      - name: Test ordered long-story chunk worker
+        run: npm run test:story-analysis-worker
+      - name: Test persisted long-story job validation
+        run: npm run test:job-story-persistence
+      - name: Test chunked story Job System integration
+        run: npm run test:story-analysis-job-integration
+      - name: Test quota reservation ledger
+        run: npm run test:quota-ledger
+      - name: Test automatic retry quota policy
+        run: npm run test:job-retry-policy
+      - name: Test persisted job retry quota integration
+        run: npm run test:job-retry-integration
+      - name: Test provider call state and restart safety
+        run: npm run test:provider-call-ledger
+      - name: Test atomic JSON persistence
+        run: npm run test:atomic-json
+      - name: Test story save limits
+        run: npm run test:story-input-limits
+      - name: Test atomic project-wide character limit calculation
+        run: npm run test:project-character-limit
+      - name: Test Free Mode model allowlist
+        run: npm run test:free-tier-models
+      - name: Test upload payload and MIME validation
+        run: npm run test:upload-validation
+      - name: Test atomic asset writes
+        run: npm run test:atomic-assets
+      - name: Firestore security rules emulator tests
+        run: npm run test:rules
+      - name: Test character reference binding and identity continuity
+        run: npm run test:character-reference-bindings
+      - name: Test persistent character reference integrity
+        run: npm run test:character-reference-integrity
+      - name: Test episode scene identity snapshot integrity
+        run: npm run test:episode-scene-integrity
+      - name: Test automatic per-scene character identity snapshot persistence
+        run: npm run test:scene-character-snapshots
+      - name: Test character identity integrity before export
+        run: npm run test:character-export-integrity
+      - name: Test media ownership and integrity before ZIP export
+        run: npm run test:export-asset-integrity
+      - name: Test project pack manifest and media integrity
+        run: npm run test:project-pack-integrity
+      - name: Test browser ZIP restore validation
+        run: npm run test:browser-project-pack
+      - name: Test project duplicate media safety
+        run: npm run test:project-duplicate-safety
+      - name: Test asset filesystem path safety
+        run: npm run test:asset-filesystem
+      - name: Test owner-verified asset deletion
+        run: npm run test:asset-deletion
+      - name: Test ambiguous asset registration recovery identity
+        run: npm run test:asset-registration-recovery
+      - name: Test Firestore project ownership enforcement
+        run: npm run test:project-ownership
+      - name: Test owner-scoped job access before read or mutation
+        run: npm run test:job-project-access
+      - name: Test actual job API HTTP routes and owner enforcement
+        run: npm run test:job-routes-http
+      - name: Test project ZIP export HTTP authorization
+        run: npm run test:project-export-http
+      - name: Test asset deletion HTTP response mapping
+        run: npm run test:asset-deletion-http
+      - name: Test lossless story text extraction
+        run: npm run test:story-extractor
+      - name: Test configurable hosting port
+        run: npm run test:listen-port
+      - name: Test configurable persistent storage directory
+        run: npm run test:storage-paths
+      - name: Test single-instance JSON storage lock
+        run: npm run test:single-instance-lock
+      - name: Test durable-storage capability probe
+        run: npm run test:storage-diagnostics
+      - name: Build browser application
+        run: npm run build
+      - name: Build deployment container image
+        run: docker build --tag dastaan-studio:ci .
+      - name: Smoke-test deployment container health endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          container_id=$(docker run --detach --publish 3000:3000 dastaan-studio:ci)
+          cleanup() { docker logs "$container_id" || true; docker rm --force "$container_id" >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+          for attempt in $(seq 1 30); do
+            if health_response=$(curl --fail --silent http://127.0.0.1:3000/api/health); then
+              export HEALTH_RESPONSE="$health_response"
+              node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          const health = JSON.parse(process.env.HEALTH_RESPONSE ?? '');
+          assert.equal(health.ok, true, 'health endpoint must report ok=true');
+          assert.equal(health.service, 'Dastaan Studio API');
+          assert.equal(health.freeMode, true, 'container must stay in Free Mode');
+          assert.equal(health.paidFeaturesEnabled, false, 'paid features must remain disabled');
+          assert.ok(Array.isArray(health.allowedModels), 'health response must expose the model allowlist');
+          assert.ok(health.allowedModels.length > 0, 'model allowlist must not be empty');
+          assert.equal(Object.hasOwn(health, 'hasGeminiKey'), false, 'public health must not reveal provider key configuration');
+          assert.equal(Object.hasOwn(health, 'firebaseProjectId'), false, 'public health must not disclose Firebase project identifiers');
+          assert.equal(Object.hasOwn(health, 'firestoreDatabaseId'), false, 'public health must not disclose Firestore database identifiers');
+          console.log('Container health response and strict Free Mode flags verified.');
+          NODE
+              exit 0
+            fi
+            sleep 2
+          done
+          echo 'Container health endpoint did not become ready.'
+          exit 1

@@ -102,9 +102,9 @@ service cloud.firestore {
           'name', 'role', 'ageRange', 'appearanceNotes',
           'facialFeatures', 'hairstyle', 'hairColour', 'bodyBuild', 'identifyingTraits',
           'wardrobeContinuity', 'speakingStyle', 'relationships', 'characterDevelopment',
-          'voiceProfileName', 'voiceTone', 'voiceDeliveryStyle', 'voiceProviderRef', 'voiceConsentVerified',
+          'voiceProfileName', 'voiceProfileId', 'voiceProfileRevision', 'voiceTone', 'voiceDeliveryStyle', 'voiceProviderRef', 'voiceConsentVerified',
           'referenceAssetId', 'referenceAssetHash', 'referenceImageName', 'additionalRefAssetIds',
-          'continuityLocked', 'rightsAuthorized', 'createdAt', 'updatedAt'
+          'additionalRefAssetHashes', 'continuityLocked', 'rightsAuthorized', 'createdAt', 'updatedAt'
         ])
         && data.id == characterId
         && data.projectId == projectId
@@ -124,8 +124,11 @@ service cloud.firestore {
         && (!('relationships' in data) || (data.relationships is string && data.relationships.size() <= 1500))
         && (!('characterDevelopment' in data) || (data.characterDevelopment is string && data.characterDevelopment.size() <= 1500))
         && data.voiceProfileName is string && data.voiceProfileName.size() >= 1 && data.voiceProfileName.size() <= 120
+        && (!('voiceProfileId' in data) || (data.voiceProfileId is string && data.voiceProfileId.matches('^voice_[A-Za-z0-9_-]{1,120}$')))
+        && (!('voiceProfileRevision' in data) || (data.voiceProfileRevision is int && data.voiceProfileRevision >= 1 && data.voiceProfileRevision <= 1000000))
         && (!('voiceTone' in data) || (data.voiceTone is string && data.voiceTone.size() <= 400))
         && (!('voiceDeliveryStyle' in data) || (data.voiceDeliveryStyle is string && data.voiceDeliveryStyle.size() <= 120))
+        && (!('additionalRefAssetHashes' in data) || (data.additionalRefAssetHashes is map && data.additionalRefAssetHashes.size() <= 6))
         && (!('voiceProviderRef' in data) || (data.voiceProviderRef is string && data.voiceProviderRef.size() <= 200))
         && (!('voiceConsentVerified' in data) || data.voiceConsentVerified is bool)
         && (!('referenceAssetId' in data) || (data.referenceAssetId is string && data.referenceAssetId.size() <= 128))
@@ -181,7 +184,7 @@ service cloud.firestore {
         && data.id == assetId
         && data.projectId == projectId
         && data.ownerId == request.auth.uid
-        && data.kind in ['character_ref', 'manual_video', 'manual_audio', 'script_export', 'zip_bundle', 'story_source', 'manual_document']
+        && data.kind in ['character_ref', 'manual_video', 'manual_audio', 'generated_audio', 'script_export', 'zip_bundle', 'story_source', 'manual_document']
         && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 255
         && data.mimeType is string && data.mimeType.size() >= 3 && data.mimeType.size() <= 120
         && data.byteSize is int && data.byteSize >= 0 && data.byteSize <= 524288000
@@ -257,6 +260,8 @@ service cloud.firestore {
         && isValidId(userId)
         && request.auth.uid == userId
         && isValidUserProfile(incoming(), userId)
+        && incoming().dailyFreeAiCalls == 0
+        && incoming().storageBytesUsed == 0
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isVerified()
@@ -268,7 +273,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'displayName', 'dailyFreeAiCalls', 'dailyQuotaDate', 'storageBytesUsed', 'updatedAt'
+          'displayName', 'updatedAt'
         ]);
       allow delete: if false;
     }
@@ -304,6 +309,8 @@ service cloud.firestore {
         allow create: if isProjectOwner(projectId)
           && isValidId(characterId)
           && isValidCharacter(incoming(), projectId, characterId)
+          && existsAfter(/databases/$(database)/documents/projects/$(projectId)/characterCodes/$(incoming().permanentCharacterCode))
+          && getAfter(/databases/$(database)/documents/projects/$(projectId)/characterCodes/$(incoming().permanentCharacterCode)).data.characterId == characterId
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time;
         allow update: if isProjectOwner(projectId)
@@ -315,24 +322,52 @@ service cloud.firestore {
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
+          && incoming().permanentCharacterCode == existing().permanentCharacterCode
           && (
             !existing().continuityLocked
             || (
-              incoming().permanentCharacterCode == existing().permanentCharacterCode
-              && incoming().voiceProfileName == existing().voiceProfileName
-              && (!('voiceProviderRef' in existing()) || incoming().voiceProviderRef == existing().voiceProviderRef)
-              && (!('referenceAssetHash' in existing()) || incoming().referenceAssetHash == existing().referenceAssetHash)
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'relationships', 'characterDevelopment', 'continuityLocked',
+                'rightsAuthorized', 'additionalRefAssetIds', 'additionalRefAssetHashes', 'updatedAt'
+              ])
+              && (
+                !('additionalRefAssetIds' in existing())
+                || (
+                  'additionalRefAssetIds' in incoming()
+                  && incoming().additionalRefAssetIds.size() >= existing().additionalRefAssetIds.size()
+                  && incoming().additionalRefAssetIds.hasAll(existing().additionalRefAssetIds)
+                )
+              )
+
             )
           )
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'permanentCharacterCode', 'name', 'role', 'ageRange', 'appearanceNotes',
+            'name', 'role', 'ageRange', 'appearanceNotes',
             'facialFeatures', 'hairstyle', 'hairColour', 'bodyBuild', 'identifyingTraits',
             'wardrobeContinuity', 'speakingStyle', 'relationships', 'characterDevelopment',
-            'voiceProfileName', 'voiceTone', 'voiceDeliveryStyle', 'voiceProviderRef', 'voiceConsentVerified',
+            'voiceProfileName', 'voiceProfileId', 'voiceProfileRevision', 'voiceTone', 'voiceDeliveryStyle', 'voiceProviderRef', 'voiceConsentVerified',
             'referenceAssetId', 'referenceAssetHash', 'referenceImageName', 'additionalRefAssetIds',
-            'continuityLocked', 'rightsAuthorized', 'updatedAt'
+            'additionalRefAssetHashes', 'continuityLocked', 'rightsAuthorized', 'updatedAt'
           ]);
         allow delete: if isProjectOwner(projectId) && isValidId(characterId) && !existing().continuityLocked;
+      }
+
+      // Permanent character IDs are reserved once and never recycled.
+      match /characterCodes/{codeId} {
+        allow get: if isProjectOwner(projectId) && isValidId(codeId);
+        allow list: if false;
+        allow create: if isProjectOwner(projectId)
+          && isValidId(codeId)
+          && incoming().keys().hasAll(['ownerId', 'projectId', 'permanentCharacterCode', 'characterId', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'projectId', 'permanentCharacterCode', 'characterId', 'createdAt'])
+          && incoming().ownerId == request.auth.uid
+          && incoming().projectId == projectId
+          && incoming().permanentCharacterCode == codeId
+          && incoming().characterId is string
+          && incoming().characterId.size() >= 1
+          && incoming().characterId.size() <= 128
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
       }
 
       match /episodes/{episodeId} {

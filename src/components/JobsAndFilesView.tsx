@@ -38,6 +38,7 @@ import {
 } from '../lib/firestoreService';
 
 interface Props {
+  lang: 'en' | 'ur';
   activeSection: 'jobs' | 'files' | 'downloads';
   project: DramaProject;
   characters: CharacterProfile[];
@@ -68,6 +69,7 @@ function sortAssetsChronologically(list: ProjectAsset[]): ProjectAsset[] {
 }
 
 export const JobsAndFilesView: React.FC<Props> = ({
+  lang,
   activeSection,
   project,
   characters,
@@ -78,6 +80,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
   onRefresh,
   onRefreshJobs,
 }) => {
+  const tx = (en: string, ur: string) => (lang === 'ur' ? ur : en);
   const [applyingJobId, setApplyingJobId] = useState<string | null>(null);
   const [jobActionMsg, setJobActionMsg] = useState('');
 
@@ -114,7 +117,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
       if (job.jobType === 'full_story_analysis') {
         const res = await applyFullAnalysisResults(project, characters, job.result);
         setJobActionMsg(
-          `Applied complete Story Analysis to project (${res.addedCharacters} new character profiles created).`
+          lang === 'ur' ? `مکمل کہانی کا تجزیہ پروجیکٹ میں شامل کر دیا گیا؛ ${res.addedCharacters} نئے کرداروں کے پروفائل بنائے گئے۔` : `Applied complete Story Analysis to project (${res.addedCharacters} new character profiles created).`
         );
       } else if (job.jobType === 'episode_plan' && job.result.episodePlans) {
         const count = await applyEpisodePlanResults(
@@ -123,13 +126,13 @@ export const JobsAndFilesView: React.FC<Props> = ({
           job.result.episodePlans,
           job.model
         );
-        setJobActionMsg(`Applied ${count} planned episode(s) and scene shot lists to Firestore.`);
+        setJobActionMsg(lang === 'ur' ? `${count} منصوبہ بند اقساط اور مناظر کی شاٹ فہرستیں Firestore میں شامل کر دی گئیں۔` : `Applied ${count} planned episode(s) and scene shot lists to Firestore.`);
       } else if (job.jobType === 'story_outline' && job.result.storyBibleAddition) {
         const merged = [project.storyBible, job.result.storyBibleAddition]
           .filter(Boolean)
           .join('\n\n---\n\n');
         await updateDramaProject(project.id, { storyBible: merged });
-        setJobActionMsg(`Appended story outline expansion to Story Bible.`);
+        setJobActionMsg(tx('Appended story outline expansion to Story Bible.', 'کہانی کے خاکے کی توسیع اسٹوری بائبل میں شامل کر دی گئی۔'));
       } else if (job.episodeId) {
         const target = episodes.find((e) => e.id === job.episodeId);
         if (target) {
@@ -156,7 +159,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
       }
       await onRefresh();
     } catch (err) {
-      setJobActionMsg(err instanceof Error ? err.message : 'Could not apply job output.');
+      setJobActionMsg(err instanceof Error ? err.message : tx('Could not apply job output.', 'جاب کا نتیجہ لاگو نہیں ہو سکا۔'));
     } finally {
       setApplyingJobId(null);
     }
@@ -168,9 +171,9 @@ export const JobsAndFilesView: React.FC<Props> = ({
       const { job } = await retryJob(jobId);
       await syncJobToFirestore(job);
       await onRefreshJobs();
-      setJobActionMsg(`Re-queued job ${jobId} for durable background execution.`);
+      setJobActionMsg(lang === 'ur' ? `جاب ${jobId} کو پس منظر میں دوبارہ قطار میں شامل کر دیا گیا۔` : `Re-queued job ${jobId} for durable background execution.`);
     } catch (err) {
-      setJobActionMsg(err instanceof Error ? err.message : 'Retry failed.');
+      setJobActionMsg(err instanceof Error ? err.message : tx('Retry failed.', 'دوبارہ کوشش ناکام ہو گئی۔'));
     }
   };
 
@@ -180,9 +183,9 @@ export const JobsAndFilesView: React.FC<Props> = ({
       const { job } = await cancelJob(jobId);
       await syncJobToFirestore(job);
       await onRefreshJobs();
-      setJobActionMsg(`Cancelled job ${jobId}.`);
+      setJobActionMsg(lang === 'ur' ? `جاب ${jobId} منسوخ کر دی گئی۔` : `Cancelled job ${jobId}.`);
     } catch (err) {
-      setJobActionMsg(err instanceof Error ? err.message : 'Cancel failed.');
+      setJobActionMsg(err instanceof Error ? err.message : tx('Cancel failed.', 'منسوخی ناکام ہو گئی۔'));
     }
   };
 
@@ -190,7 +193,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
     setDownloadingId(asset.id);
     setDownloadMsg('');
     try {
-      const { blob } = await downloadAssetBlob(project.id, asset.id, true);
+      const { blob } = await downloadAssetBlob(project.id, asset.id, true, asset.sha256);
       triggerBlobDownload(blob, asset.fileName);
       setDownloadMsg(`Downloaded ${asset.fileName} (${(asset.byteSize / 1024).toFixed(1)} KB).`);
     } catch (err) {
@@ -202,14 +205,14 @@ export const JobsAndFilesView: React.FC<Props> = ({
 
   const handleBatchNormalDownloads = async (targetAssets: ProjectAsset[], label: string) => {
     if (targetAssets.length === 0) {
-      setDownloadMsg(`No uploaded media files found for ${label}.`);
+      setDownloadMsg(lang === 'ur' ? `${label} کے لیے کوئی اپ لوڈ شدہ میڈیا فائل نہیں ملی۔` : `No uploaded media files found for ${label}.`);
       return;
     }
-    setDownloadMsg(`Downloading ${targetAssets.length} file(s) sequentially (${label})...`);
+    setDownloadMsg(lang === 'ur' ? `${label} کی ${targetAssets.length} فائلیں ترتیب سے ڈاؤن لوڈ ہو رہی ہیں...` : `Downloading ${targetAssets.length} file(s) sequentially (${label})...`);
     let okCount = 0;
     for (const a of targetAssets) {
       try {
-        const { blob } = await downloadAssetBlob(project.id, a.id, true);
+        const { blob } = await downloadAssetBlob(project.id, a.id, true, a.sha256);
         triggerBlobDownload(blob, a.fileName);
         okCount += 1;
         await new Promise((r) => setTimeout(r, 250));
@@ -231,23 +234,23 @@ export const JobsAndFilesView: React.FC<Props> = ({
       return;
     }
     if (targetAssets.length === 0) {
-      setDownloadMsg('No uploaded files available to write to folder.');
+      setDownloadMsg(tx('No uploaded files available to write to folder.', 'فولڈر میں محفوظ کرنے کے لیے کوئی اپ لوڈ شدہ فائل موجود نہیں۔'));
       return;
     }
     try {
       const dirHandle = await picker();
       let written = 0;
       for (const a of targetAssets) {
-        const { blob } = await downloadAssetBlob(project.id, a.id, true);
+        const { blob } = await downloadAssetBlob(project.id, a.id, true, a.sha256);
         const fileHandle = await dirHandle.getFileHandle(a.fileName, { create: true });
         const writable = await fileHandle.createWritable();
         await writable.write(blob);
         await writable.close();
         written += 1;
       }
-      setDownloadMsg(`Saved ${written} individual files directly to chosen local folder.`);
+      setDownloadMsg(lang === 'ur' ? `${written} الگ فائلیں منتخب مقامی فولڈر میں محفوظ کر دی گئیں۔` : `Saved ${written} individual files directly to chosen local folder.`);
     } catch (err) {
-      setDownloadMsg(err instanceof Error ? err.message : 'Folder save cancelled or unsupported.');
+      setDownloadMsg(err instanceof Error ? err.message : tx('Folder save cancelled or unsupported.', 'فولڈر میں محفوظ کرنا منسوخ ہوا یا براؤزر میں دستیاب نہیں۔'));
     }
   };
 
@@ -262,11 +265,34 @@ export const JobsAndFilesView: React.FC<Props> = ({
     setDownloadMsg('');
     try {
       const activeAssets = orderedAssets.filter((a) => !a.archived);
+      // Character identity references are mandatory backup material even if an
+      // operator previously archived the corresponding media record.
+      const requiredReferenceIds = new Set(
+        characters.flatMap((character) => [
+          ...(character.referenceAssetId ? [character.referenceAssetId] : []),
+          ...(character.additionalRefAssetIds || []),
+        ])
+      );
+      const assetsById = new Map(orderedAssets.map((asset) => [asset.id, asset]));
+      const missingReferenceIds = [...requiredReferenceIds].filter((id) => !assetsById.has(id));
+      if (missingReferenceIds.length > 0) {
+        throw new Error(
+          `Backup blocked: ${missingReferenceIds.length} character reference image record(s) are missing from this project's asset list. Re-upload them before exporting.`
+        );
+      }
+      const backupAssets = new Map(activeAssets.map((asset) => [asset.id, asset]));
+      for (const id of requiredReferenceIds) {
+        const asset = assetsById.get(id);
+        if (asset) backupAssets.set(id, asset);
+      }
+      if (backupAssets.size > 60) {
+        throw new Error(tx('Backup blocked: this project needs more than 60 media files. Reduce the media selection or export in smaller groups.', 'بیک اپ روک دیا گیا: اس پروجیکٹ میں 60 سے زیادہ میڈیا فائلیں ہیں۔ فائلیں کم کریں یا چھوٹے گروپس میں ایکسپورٹ کریں۔'));
+      }
       const res = await exportVerifiedZipBundle({
         project,
         characters,
         episodes,
-        includeAssets: activeAssets.map((a) => ({ assetId: a.id, fileName: a.fileName })),
+        includeAssets: [...backupAssets.values()].map((a) => ({ ...a, assetId: a.id })),
       });
 
       await recordExportHistory(project.id, {
@@ -278,13 +304,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
         includedSections: res.includedSections,
       });
 
-      const binary = atob(res.zipBase64);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) {
-        bytes[i] = binary.charCodeAt(i);
-      }
-      const blob = new Blob([bytes], { type: 'application/zip' });
-      triggerBlobDownload(blob, res.bundleName);
+      triggerBlobDownload(res.blob, res.bundleName);
       await onRefresh();
       setDownloadMsg(
         `Verified flat ZIP downloaded (${res.fileCount} files, no nested ZIPs, SHA-256 ${res.zipSha256.slice(0, 12)}…).`
@@ -298,6 +318,8 @@ export const JobsAndFilesView: React.FC<Props> = ({
 
   const handleBackupJson = () => {
     const backup = {
+      format: 'dastaan-studio-project-data',
+      version: 1,
       exportedAt: new Date().toISOString(),
       freeMode: true,
       project,
@@ -305,9 +327,11 @@ export const JobsAndFilesView: React.FC<Props> = ({
       episodes,
       assets,
       exportsHistory,
+      mediaIncluded: false,
     };
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-    triggerBlobDownload(blob, `${project.id}-full-backup.json`);
+    triggerBlobDownload(blob, `${project.id}-project-data-no-media.json`);
+    setDownloadMsg('Project data JSON downloaded. This file contains asset metadata only; use Verified Flat ZIP to include media and character reference images.');
   };
 
   // Section 13: Production Jobs
@@ -317,10 +341,10 @@ export const JobsAndFilesView: React.FC<Props> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
           <div>
             <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-              13. Durable Production Jobs Queue
+              {tx('13. Durable Production Jobs Queue', '13۔ مستقل پروڈکشن جابز کی قطار')}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Jobs persist on the server across browser reloads/closures · Pending, processing, completed, failed, and cancelled states tracked cleanly
+              {tx('Jobs persist on the server across browser reloads/closures · Pending, processing, completed, failed, and cancelled states tracked cleanly', 'جابز براؤزر ریفریش یا بند ہونے کے بعد بھی سرور پر محفوظ رہتی ہیں؛ زیرِ انتظار، جاری، مکمل، ناکام اور منسوخ حالتیں واضح طور پر دکھائی جاتی ہیں۔')}
             </p>
           </div>
           <button
@@ -329,7 +353,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            Refresh Queue
+            {tx('Refresh Queue', 'قطار تازہ کریں')}
           </button>
         </div>
 
@@ -339,19 +363,19 @@ export const JobsAndFilesView: React.FC<Props> = ({
 
         {jobs.length === 0 ? (
           <p className="text-sm text-slate-500 py-8 text-center">
-            No background AI jobs queued for this drama project yet.
+            {tx('No background AI jobs queued for this drama project yet.', 'اس ڈرامہ پروجیکٹ کے لیے ابھی کوئی بیک گراؤنڈ AI جاب موجود نہیں۔')}
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
-                  <th className="py-2.5 pr-4 font-medium">Job</th>
-                  <th className="py-2.5 pr-4 font-medium">Model</th>
-                  <th className="py-2.5 pr-4 font-medium">Status</th>
-                  <th className="py-2.5 pr-4 font-medium text-right">Attempts</th>
-                  <th className="py-2.5 pr-4 font-medium text-right">Cost</th>
-                  <th className="py-2.5 font-medium text-right">Actions</th>
+                  <th className="py-2.5 pr-4 font-medium">{tx('Job', 'جاب')}</th>
+                  <th className="py-2.5 pr-4 font-medium">{tx('Model', 'ماڈل')}</th>
+                  <th className="py-2.5 pr-4 font-medium">{tx('Status', 'حالت')}</th>
+                  <th className="py-2.5 pr-4 font-medium text-right">{tx('Attempts', 'کوششیں')}</th>
+                  <th className="py-2.5 pr-4 font-medium text-right">{tx('Cost', 'لاگت')}</th>
+                  <th className="py-2.5 font-medium text-right">{tx('Actions', 'اقدامات')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -395,7 +419,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
                           disabled={applyingJobId === job.id}
                           className="px-2.5 py-1 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-md"
                         >
-                          {applyingJobId === job.id ? 'Applying...' : 'Apply to Project'}
+                          {applyingJobId === job.id ? tx('Applying...', 'لاگو ہو رہا ہے...') : tx('Apply to Project', 'پروجیکٹ میں شامل کریں')}
                         </button>
                       )}
                       {job.status === 'failed' && (
@@ -404,7 +428,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
                           onClick={() => void handleRetryJob(job.id)}
                           className="px-2.5 py-1 text-xs font-medium text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
                         >
-                          Retry
+                          {tx('Retry', 'دوبارہ کوشش')}
                         </button>
                       )}
                       {(job.status === 'pending' || job.status === 'queued' || job.status === 'processing') && (
@@ -413,7 +437,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
                           onClick={() => void handleCancelJob(job.id)}
                           className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-red-700 dark:text-red-400 border border-red-200 dark:border-red-900 rounded-md"
                         >
-                          <XCircle className="w-3 h-3" /> Cancel
+                          <XCircle className="w-3 h-3" /> {tx('Cancel', 'منسوخ کریں')}
                         </button>
                       )}
                     </td>
@@ -445,7 +469,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
           <div>
             <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-              14. Chronological File Manager & Asset Storage
+              {tx('14. Chronological File Manager & Asset Storage', '14۔ ترتیب وار فائل مینیجر اور میڈیا اسٹوریج')}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Sorted strictly by numeric drama/episode/scene/clip order · Total storage:{' '}
@@ -461,7 +485,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg"
             >
               <Download className="w-3.5 h-3.5" />
-              Download Selected ({selectedAssetsList.length})
+              {tx('Download Selected', 'منتخب فائلیں ڈاؤن لوڈ کریں')} ({selectedAssetsList.length})
             </button>
           )}
         </div>
@@ -473,7 +497,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search filename..."
+              placeholder={tx('Search filename...', 'فائل کا نام تلاش کریں...')}
               className="w-full pl-8 pr-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
             />
           </div>
@@ -482,21 +506,21 @@ export const JobsAndFilesView: React.FC<Props> = ({
             onChange={(e) => setKindFilter(e.target.value)}
             className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-slate-900 dark:text-slate-100"
           >
-            <option value="all">All File Types ({orderedAssets.length})</option>
-            <option value="manual_video">Video Clips (MP4/WebM)</option>
-            <option value="manual_audio">Voice & Audio (WAV/MP3)</option>
-            <option value="character_ref">Character Reference Images</option>
-            <option value="story_source">Original Story Documents</option>
+            <option value="all">{tx('All File Types', 'تمام فائل اقسام')} ({orderedAssets.length})</option>
+            <option value="manual_video">{tx('Video Clips (MP4/WebM)', 'ویڈیو کلپس (MP4/WebM)')}</option>
+            <option value="manual_audio">{tx('Voice & Audio (WAV/MP3)', 'آواز اور آڈیو (WAV/MP3)')}</option>
+            <option value="character_ref">{tx('Character Reference Images', 'کرداروں کی حوالہ تصاویر')}</option>
+            <option value="story_source">{tx('Original Story Documents', 'اصل کہانی کی دستاویزات')}</option>
           </select>
           <select
             value={selectedEpFilter}
             onChange={(e) => setSelectedEpFilter(e.target.value)}
             className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-slate-900 dark:text-slate-100"
           >
-            <option value="all">All Episodes</option>
+            <option value="all">{tx('All Episodes', 'تمام اقساط')}</option>
             {episodes.map((ep) => (
               <option key={ep.id} value={ep.id}>
-                Episode {ep.episodeNumber}: {ep.title}
+                {tx('Episode', 'قسط')} {ep.episodeNumber}: {ep.title}
               </option>
             ))}
           </select>
@@ -510,7 +534,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
 
         {filteredAssets.length === 0 ? (
           <p className="text-sm text-slate-500 py-8 text-center">
-            No files match this filter. Upload reference portraits, story files, MP4 clips, or WAV/MP3 audio in studio tabs.
+            {tx('No files match this filter. Upload reference portraits, story files, MP4 clips, or WAV/MP3 audio in studio tabs.', 'اس فلٹر سے کوئی فائل نہیں ملی۔ اسٹوڈیو ٹیبز میں کرداروں کی حوالہ تصاویر، کہانی کی فائلیں، MP4 کلپس یا WAV/MP3 آڈیو اپ لوڈ کریں۔')}
           </p>
         ) : (
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -526,7 +550,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
                   <div className="min-w-0">
                     <div className="font-medium text-slate-900 dark:text-slate-100 truncate">
                       {asset.fileName}{' '}
-                      {asset.archived && <span className="text-amber-700 dark:text-amber-400">(Archived)</span>}
+                      {asset.archived && <span className="text-amber-700 dark:text-amber-400">({tx('Archived', 'آرکائیو شدہ')})</span>}
                     </div>
                     <div className="font-mono text-[11px] text-slate-500">
                       {asset.kind} · {(asset.byteSize / 1024).toFixed(1)} KB
@@ -545,7 +569,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    Download
+                    {tx('Download', 'ڈاؤن لوڈ')}
                   </button>
                   <button
                     type="button"
@@ -556,7 +580,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-200"
                   >
                     <Archive className="w-3.5 h-3.5" />
-                    {asset.archived ? 'Restore' : 'Archive'}
+                    {asset.archived ? tx('Restore', 'بحال کریں') : tx('Archive', 'آرکائیو کریں')}
                   </button>
                   {asset.archived && (
                     <button
@@ -568,7 +592,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-red-200 dark:border-red-900 rounded-lg text-red-700 dark:text-red-400"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                      Delete
+                      {tx('Delete', 'حذف کریں')}
                     </button>
                   )}
                 </div>
@@ -590,10 +614,10 @@ export const JobsAndFilesView: React.FC<Props> = ({
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
           <div>
             <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-              15. Direct Clip Downloads & Optional Flat ZIP Export
+              {tx('15. Direct Clip Downloads & Optional Flat ZIP Export', '15۔ کلپس ڈاؤن لوڈ اور اختیاری ZIP ایکسپورٹ')}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Download normal individual MP4 clips & scripts directly in chronological order (no nested ZIP-inside-ZIP archives)
+              {tx('Download normal individual MP4 clips & scripts directly in chronological order (no nested ZIP-inside-ZIP archives)', 'انفرادی MP4 کلپس اور اسکرپٹس کو ترتیب وار براہِ راست ڈاؤن لوڈ کریں؛ ZIP کے اندر ZIP نہیں بنائی جاتی۔')}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -603,7 +627,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg"
             >
               <Download className="w-3.5 h-3.5" />
-              JSON Backup
+              {tx('Project Data JSON (No Media)', 'پروجیکٹ ڈیٹا JSON (میڈیا کے بغیر)')}
             </button>
             <button
               type="button"
@@ -611,7 +635,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
             >
               <FolderDown className="w-3.5 h-3.5" />
-              Save to Local Folder
+              {tx('Save to Local Folder', 'مقامی فولڈر میں محفوظ کریں')}
             </button>
             <button
               type="button"
@@ -620,7 +644,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg disabled:opacity-50"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
-              {exportingZip ? 'Verifying Flat ZIP...' : 'Optional Flat ZIP Pack'}
+              {exportingZip ? tx('Verifying Flat ZIP...', 'ZIP کی تصدیق ہو رہی ہے...') : tx('Optional Flat ZIP Pack', 'اختیاری ZIP پیک')}
             </button>
           </div>
         </div>
@@ -635,9 +659,9 @@ export const JobsAndFilesView: React.FC<Props> = ({
         {/* Batch Download Controls */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
           <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
-            <div className="font-semibold text-slate-900 dark:text-slate-100">Whole Drama Video Clips</div>
+            <div className="font-semibold text-slate-900 dark:text-slate-100">{tx('Whole Drama Video Clips', 'پورے ڈرامے کے ویڈیو کلپس')}</div>
             <p className="text-slate-500 dark:text-slate-400">
-              {videoAssets.length} uploaded MP4/WebM clip(s) ordered Ep 01 → Scene 01 → Clip 001.
+              {tx(`${videoAssets.length} uploaded MP4/WebM clip(s) ordered Ep 01 → Scene 01 → Clip 001.`, `${videoAssets.length} اپ لوڈ شدہ MP4/WebM کلپس قسط، منظر اور کلپ کی ترتیب سے۔`)}
             </p>
             <button
               type="button"
@@ -645,14 +669,14 @@ export const JobsAndFilesView: React.FC<Props> = ({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg"
             >
               <Download className="w-3.5 h-3.5" />
-              Download All Drama Clips
+              {tx('Download All Drama Clips', 'ڈرامے کے تمام کلپس ڈاؤن لوڈ کریں')}
             </button>
           </div>
 
           <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
-            <div className="font-semibold text-slate-900 dark:text-slate-100">Episode Scripts (TXT)</div>
+            <div className="font-semibold text-slate-900 dark:text-slate-100">{tx('Episode Scripts (TXT)', 'اقساط کے اسکرپٹس (TXT)')}</div>
             <p className="text-slate-500 dark:text-slate-400">
-              Download UTF-8 Urdu & voice-cue scripts episode by episode.
+              {tx('Download UTF-8 Urdu & voice-cue scripts episode by episode.', 'UTF-8 اردو اور آواز کی ہدایات والے اسکرپٹس ہر قسط کے حساب سے ڈاؤن لوڈ کریں۔')}
             </p>
             <div className="flex flex-wrap gap-1.5">
               {episodes.map((ep) => (
@@ -665,14 +689,14 @@ export const JobsAndFilesView: React.FC<Props> = ({
                   <FileText className="w-3 h-3" /> Ep {String(ep.episodeNumber).padStart(2, '0')}
                 </button>
               ))}
-              {episodes.length === 0 && <span className="text-slate-400">No episodes yet</span>}
+              {episodes.length === 0 && <span className="text-slate-400">{tx('No episodes yet', 'ابھی کوئی قسط نہیں')}</span>}
             </div>
           </div>
 
           <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
-            <div className="font-semibold text-slate-900 dark:text-slate-100">Per-Episode Clip Batch</div>
+            <div className="font-semibold text-slate-900 dark:text-slate-100">{tx('Per-Episode Clip Batch', 'ہر قسط کے کلپس کا مجموعہ')}</div>
             <p className="text-slate-500 dark:text-slate-400">
-              Download all MP4/audio files for a single episode in sequence.
+              {tx('Download all MP4/audio files for a single episode in sequence.', 'ایک قسط کی تمام MP4 اور آڈیو فائلیں ترتیب سے ڈاؤن لوڈ کریں۔')}
             </p>
             <div className="flex flex-wrap gap-1.5">
               {episodes.map((ep) => {
@@ -695,11 +719,11 @@ export const JobsAndFilesView: React.FC<Props> = ({
         {/* Individual Clip & Media Table */}
         <div className="space-y-2">
           <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-            Individual Uploaded Media Files ({allActiveMedia.length})
+            {tx('Individual Uploaded Media Files', 'انفرادی اپ لوڈ شدہ میڈیا فائلیں')} ({allActiveMedia.length})
           </h3>
           {allActiveMedia.length === 0 ? (
             <p className="text-xs text-slate-500 py-4">
-              No uploaded MP4, audio, or portrait files yet. Every file uploaded appears here with its own direct Download button.
+              {tx('No uploaded MP4, audio, or portrait files yet. Every file uploaded appears here with its own direct Download button.', 'ابھی کوئی MP4، آڈیو یا تصویر اپ لوڈ نہیں ہوئی۔ ہر اپ لوڈ شدہ فائل یہاں اپنے ڈاؤن لوڈ بٹن کے ساتھ نظر آئے گی۔')}
             </p>
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl px-4">
@@ -718,7 +742,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    {downloadingId === a.id ? 'Downloading...' : 'Download File'}
+                    {downloadingId === a.id ? tx('Downloading...', 'ڈاؤن لوڈ ہو رہا ہے...') : tx('Download File', 'فائل ڈاؤن لوڈ کریں')}
                   </button>
                 </div>
               ))}
@@ -730,17 +754,17 @@ export const JobsAndFilesView: React.FC<Props> = ({
         {exportsHistory.length > 0 && (
           <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-              Verified ZIP Export History
+              {tx('Verified ZIP Export History', 'تصدیق شدہ ZIP ایکسپورٹ کی تاریخ')}
             </h3>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
-                    <th className="py-2 pr-4 font-medium">Bundle</th>
-                    <th className="py-2 pr-4 font-medium text-right">Files</th>
-                    <th className="py-2 pr-4 font-medium text-right">Size</th>
+                    <th className="py-2 pr-4 font-medium">{tx('Bundle', 'پیک')}</th>
+                    <th className="py-2 pr-4 font-medium text-right">{tx('Files', 'فائلیں')}</th>
+                    <th className="py-2 pr-4 font-medium text-right">{tx('Size', 'سائز')}</th>
                     <th className="py-2 pr-4 font-medium">SHA-256</th>
-                    <th className="py-2 font-medium">Status</th>
+                    <th className="py-2 font-medium">{tx('Status', 'حالت')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -753,7 +777,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
                       </td>
                       <td className="py-2 pr-4 font-mono text-slate-500">{ex.zipSha256.slice(0, 18)}…</td>
                       <td className="py-2 text-emerald-700 dark:text-emerald-400 font-medium">
-                        {ex.integrityVerified ? 'Verified Flat ZIP' : 'Unverified'}
+                        {ex.integrityVerified ? tx('Verified Flat ZIP', 'تصدیق شدہ ZIP') : tx('Unverified', 'غیر تصدیق شدہ')}
                       </td>
                     </tr>
                   ))}

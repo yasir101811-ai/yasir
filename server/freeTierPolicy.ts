@@ -1,8 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { resolveDataDirectory } from './storagePaths.ts';
+import { readJsonFile, writeJsonFileAtomic } from './atomicJsonFile.ts';
 import { getProviderMatrix } from './providers/providerRegistry.ts';
+import { commitQuota, getQuotaSnapshot, reconcileQuotaReservations, releaseQuota, reserveQuota, reserveQuotaBatch, type UserUsageLedger } from './quotaLedger.ts';
 
-export const FREE_TIER_MODELS = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'local-llm'] as const;
+export const FREE_TIER_MODELS = ['gemini-4-hydrogen', 'local-llm'] as const;
 export type FreeTierModel = (typeof FREE_TIER_MODELS)[number];
 
 export const PAID_ONLY_MODELS = [
@@ -55,7 +58,7 @@ export const STUDIO_FEATURES = {
   continuity_audit: {
     label: 'Character Continuity Audit',
     availableInFreeMode: true,
-    model: 'gemini-3.5-flash-lite' as FreeTierModel,
+    model: 'gemini-4-hydrogen' as FreeTierModel,
     freeAlternative: 'Review locked character IDs, wardrobe notes, and voice tags side-by-side.',
   },
   ai_image_generation: {
@@ -95,7 +98,7 @@ export function isFreeTierModel(model: string): model is FreeTierModel {
 export function assertFreeTierModel(model: string): FreeTierModel {
   if (!isFreeTierModel(model)) {
     throw new Error(
-      `${UNAVAILABLE_IN_FREE_MODE_MSG} Model "${model}" is not on the verified Free Mode allowlist (${FREE_TIER_MODELS.join(', ')}).`
+      `${UNAVAILABLE_IN_FREE_MODE_MSG} Model "${model}" is not on the app's Free Mode allowlist (${FREE_TIER_MODELS.join(', ')}).`
     );
   }
   if (model === 'local-llm' && !process.env.LOCAL_LLM_BASE_URL?.trim()) {
@@ -119,14 +122,11 @@ export function getFullCapabilitiesPayload(uid: string) {
   };
 }
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+const DATA_DIR = resolveDataDirectory(process.env.DASTAAN_DATA_DIR);
 const USAGE_FILE = path.join(DATA_DIR, 'usage.json');
 
 interface UsageRecord {
-  [uid: string]: {
-    date: string;
-    count: number;
-  };
+  [uid: string]: UserUsageLedger;
 }
 
 function ensureDataDir(): void {
@@ -139,54 +139,152 @@ function todayKey(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+function isUsageRecord(value: unknown): value is UsageRecord {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  return Object.values(value as Record<string, unknown>).every((entry) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return false;
+    const record = entry as Record<string, unknown>;
+    if (record.date !== undefined && typeof record.date !== 'string') return false;
+    if (record.count !== undefined && (typeof record.count !== 'number' || !Number.isFinite(record.count) || record.count < 0)) return false;
+    if (record.days === undefined) return true;
+    if (!record.days || typeof record.days !== 'object' || Array.isArray(record.days)) return false;
+    return Object.values(record.days as Record<string, unknown>).every((day) => {
+      if (!day || typeof day !== 'object' || Array.isArray(day)) return false;
+      const value = day as Record<string, unknown>;
+      if (typeof value.used !== 'number' || !Number.isFinite(value.used) || value.used < 0) return false;
+      if (!value.reservations || typeof value.reservations !== 'object' || Array.isArray(value.reservations)) return false;
+      return Object.values(value.reservations as Record<string, unknown>).every(
+        (state) => state === 'reserved' || state === 'committed' || state === 'released'
+      );
+    });
+  });
+}
+
 function readUsage(): UsageRecord {
   ensureDataDir();
-  if (!fs.existsSync(USAGE_FILE)) {
-    return {};
-  }
-  try {
-    return JSON.parse(fs.readFileSync(USAGE_FILE, 'utf-8')) as UsageRecord;
-  } catch {
-    return {};
-  }
+  return readJsonFile<UsageRecord>(USAGE_FILE, {}, isUsageRecord);
 }
 
 function writeUsage(usage: UsageRecord): void {
-  ensureDataDir();
-  const tmp = `${USAGE_FILE}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(usage, null, 2), 'utf-8');
-  fs.renameSync(tmp, USAGE_FILE);
+  writeJsonFileAtomic(USAGE_FILE, usage);
 }
 
-export function getUserUsage(uid: string): { date: string; used: number; limit: number; remaining: number } {
+export function getUserUsage(uid: string): {
+  date: string;
+  used: number;
+  committed: number;
+  reserved: number;
+  limit: number;
+  remaining: number;
+} {
   const today = todayKey();
+  return getQuotaSnapshot(readUsage()[uid], today, FREE_MODE_DAILY_LIMIT);
+}
+
+export function reserveUserQuota(
+  uid: string,
+  reservationId: string
+): ReturnType<typeof getUserUsage> {
+  const today = todayKey();
+  const usage = readUsage();
+  usage[uid] = reserveQuota(usage[uid], today, reservationId, FREE_MODE_DAILY_LIMIT);
+  writeUsage(usage);
+  return getQuotaSnapshot(usage[uid], today, FREE_MODE_DAILY_LIMIT);
+}
+
+/**
+ * Persist an all-or-nothing reservation for a planned multi-provider-call job.
+ * The returned ledger is written once, so callers never reserve only a prefix
+ * of the planned calls when the daily free allowance is insufficient.
+ */
+export function reserveUserQuotaBatch(
+  uid: string,
+  reservationIds: string[]
+): ReturnType<typeof getUserUsage> {
+  if (!uid.trim()) throw new Error('A user ID is required for quota reservation.');
+  const today = todayKey();
+  const usage = readUsage();
+  usage[uid] = reserveQuotaBatch(usage[uid], today, reservationIds, FREE_MODE_DAILY_LIMIT);
+  writeUsage(usage);
+  return getQuotaSnapshot(usage[uid], today, FREE_MODE_DAILY_LIMIT);
+}
+
+export function commitUserQuota(uid: string, reservationId: string): ReturnType<typeof getUserUsage> {
   const usage = readUsage();
   const entry = usage[uid];
-  const used = entry && entry.date === today ? entry.count : 0;
-  return {
-    date: today,
-    used,
-    limit: FREE_MODE_DAILY_LIMIT,
-    remaining: Math.max(0, FREE_MODE_DAILY_LIMIT - used),
-  };
+  const reservationDate = Object.entries(entry?.days || {}).find(
+    ([, day]) => Object.prototype.hasOwnProperty.call(day.reservations || {}, reservationId)
+  )?.[0] || entry?.date || todayKey();
+  usage[uid] = commitQuota(entry, reservationDate, reservationId);
+  writeUsage(usage);
+  return getQuotaSnapshot(usage[uid], todayKey(), FREE_MODE_DAILY_LIMIT);
 }
 
-export function consumeUserQuota(uid: string): { date: string; used: number; limit: number; remaining: number } {
-  const today = todayKey();
+export function releaseUserQuota(uid: string, reservationId: string): ReturnType<typeof getUserUsage> {
   const usage = readUsage();
-  const current = usage[uid] && usage[uid].date === today ? usage[uid].count : 0;
-  if (current >= FREE_MODE_DAILY_LIMIT) {
-    throw new Error(
-      `Daily Free Mode limit reached (${FREE_MODE_DAILY_LIMIT} free AI requests per day). Edit scripts manually or try again after UTC midnight.`
-    );
-  }
-  const nextCount = current + 1;
-  usage[uid] = { date: today, count: nextCount };
+  const entry = usage[uid];
+  const reservationDate = Object.entries(entry?.days || {}).find(
+    ([, day]) => Object.prototype.hasOwnProperty.call(day.reservations || {}, reservationId)
+  )?.[0] || entry?.date || todayKey();
+  usage[uid] = releaseQuota(entry, reservationDate, reservationId);
   writeUsage(usage);
-  return {
-    date: today,
-    used: nextCount,
-    limit: FREE_MODE_DAILY_LIMIT,
-    remaining: Math.max(0, FREE_MODE_DAILY_LIMIT - nextCount),
-  };
+  return getQuotaSnapshot(usage[uid], todayKey(), FREE_MODE_DAILY_LIMIT);
+}
+
+export function reconcileQuotaForPersistedJobs(
+  jobs: Array<{
+    ownerId: string;
+    quotaReservationId?: string;
+    status: string;
+    providerCalls?: Array<{ reservationId: string; state: string }>;
+  }>
+): void {
+  const usage = readUsage();
+  const statusesByOwner: Record<string, Record<string, string>> = {};
+  for (const job of jobs) {
+    statusesByOwner[job.ownerId] ||= {};
+    const mapped = statusesByOwner[job.ownerId];
+    if (job.providerCalls?.length) {
+      for (const call of job.providerCalls) {
+        // A committed/settled call means the provider may have received it:
+        // preserve its charge even if a crash interrupted the job write.
+        if (call.state === 'committed' || call.state === 'succeeded' || call.state === 'failed') {
+          mapped[call.reservationId] = 'completed';
+        } else if (call.state === 'released') {
+          mapped[call.reservationId] = 'failed';
+        } else {
+          mapped[call.reservationId] =
+            ['pending', 'queued', 'processing', 'running'].includes(job.status)
+              ? job.status
+              : 'failed';
+        }
+      }
+    }
+    // Legacy jobs may not yet have a providerCalls array.
+    if (job.quotaReservationId && !mapped[job.quotaReservationId]) {
+      mapped[job.quotaReservationId] = job.status;
+    }
+  }
+
+  let changed = false;
+  for (const [uid, entry] of Object.entries(usage)) {
+    const reconciled = reconcileQuotaReservations(entry, statusesByOwner[uid] || {});
+    if (JSON.stringify(reconciled) !== JSON.stringify(entry)) {
+      usage[uid] = reconciled || entry;
+      changed = true;
+    }
+  }
+  if (changed) writeUsage(usage);
+}
+
+export function getUserQuotaReservationState(
+  uid: string,
+  reservationId: string
+): 'reserved' | 'committed' | 'released' | undefined {
+  const entry = readUsage()[uid];
+  for (const day of Object.values(entry?.days || {})) {
+    const state = day.reservations?.[reservationId];
+    if (state) return state;
+  }
+  return undefined;
 }

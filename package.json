@@ -58,7 +58,8 @@
     "test:speech-job-execution": "tsx server/providers/speechJobExecution.test.ts",
     "test:speech-asset-storage": "tsx server/providers/speechAssetStorage.test.ts",
     "test:project-ownership": "tsx server/projectOwnership.test.ts",
-    "test:job-project-access": "tsx server/jobProjectAccess.test.ts"
+    "test:job-project-access": "tsx server/jobProjectAccess.test.ts",
+    "test:job-routes-http": "tsx server/jobRoutes.http.test.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

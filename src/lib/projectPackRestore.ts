@@ -40,7 +40,10 @@ export async function verifyBrowserProjectPack(file: File): Promise<VerifiedBrow
   if (file.size < 1 || file.size > MAX_ZIP_BYTES) {
     throw new Error('ZIP فائل خالی ہے یا 300 MB حد سے بڑی ہے۔');
   }
-  const zip = await JSZip.loadAsync(file, { checkCRC32: true, createFolders: false });
+  // Do not ask JSZip to CRC-scan entries during load: that can decompress them
+  // before the central-directory expanded-size limits below are enforced.
+  // Every extracted entry is authenticated against the SHA-256 manifest instead.
+  const zip = await JSZip.loadAsync(file, { checkCRC32: false, createFolders: false });
   const names = Object.keys(zip.files).filter((name) => !zip.files[name].dir);
   if (names.length < 2 || names.length > MAX_FILES) {
     throw new Error('ZIP میں فائلوں کی تعداد درست نہیں۔');

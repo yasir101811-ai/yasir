@@ -287,7 +287,38 @@ async function run() {
       validProject('owner_3', 'project_5'),
     ));
 
-    console.log('Firestore rules emulator tests passed (20 allow/deny assertions, including locked character identity invariants).');
+    // Asset records must be archived by their owner before deletion.
+    const assetData = (id: string) => ({
+      id,
+      projectId: 'project_1',
+      ownerId: 'owner_1',
+      kind: 'manual_video',
+      fileName: `${id}.mp4`,
+      mimeType: 'video/mp4',
+      byteSize: 1024,
+      sha256: 'e'.repeat(64),
+      rightsAuthorized: true,
+      archived: false,
+      createdAt: serverTimestamp(),
+    });
+    const ownerAsset = doc(owner, 'projects/project_1/assets/asset_owner');
+    await assertSucceeds(setDoc(ownerAsset, assetData('asset_owner')));
+    await assertFails(deleteDoc(ownerAsset));
+    await assertFails(updateDoc(doc(otherVerifiedUser, 'projects/project_1/assets/asset_owner'), {
+      archived: true,
+    }));
+    await assertSucceeds(updateDoc(ownerAsset, { archived: true }));
+    await assertFails(updateDoc(ownerAsset, { sha256: 'f'.repeat(64) }));
+    await assertSucceeds(deleteDoc(ownerAsset));
+
+    const protectedAsset = doc(owner, 'projects/project_1/assets/asset_protected');
+    await assertSucceeds(setDoc(protectedAsset, assetData('asset_protected')));
+    await assertFails(deleteDoc(doc(otherVerifiedUser, 'projects/project_1/assets/asset_protected')));
+    await assertFails(updateDoc(doc(otherVerifiedUser, 'projects/project_1/assets/asset_protected'), {
+      archived: true,
+    }));
+
+    console.log('Firestore rules emulator tests passed (29 allow/deny assertions, including locked character identity invariants).');
   } finally {
     await testEnv.cleanup();
   }

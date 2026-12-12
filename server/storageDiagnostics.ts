@@ -23,9 +23,26 @@ export function probeStorageDirectory(directory: string): StorageProbeResult {
   let ok = false;
   let detail = 'Storage write probe failed.';
   let cleanupError: string | undefined;
+  let directoryValidated = false;
 
   try {
-    fs.mkdirSync(directory, { recursive: true });
+    // Create and inspect every path component without accepting symlinked parents.
+    const absoluteDirectory = path.resolve(directory);
+    const parsed = path.parse(absoluteDirectory);
+    let current = parsed.root;
+    for (const segment of path.relative(parsed.root, absoluteDirectory).split(path.sep).filter(Boolean)) {
+      current = path.join(current, segment);
+      try {
+        fs.mkdirSync(current);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      }
+      const stat = fs.lstatSync(current);
+      if (!stat.isDirectory() || stat.isSymbolicLink()) {
+        throw new Error('Storage probe path must contain only real directories, not symlinks or special files.');
+      }
+    }
+    directoryValidated = true;
     fd = fs.openSync(source, 'wx', 0o600);
     fs.writeFileSync(fd, payload, 'utf-8');
     fs.fsyncSync(fd);
@@ -48,7 +65,7 @@ export function probeStorageDirectory(directory: string): StorageProbeResult {
         cleanupError ??= error instanceof Error ? error.message.slice(0, 200) : 'Could not close probe file.';
       }
     }
-    for (const file of [source, target]) {
+    for (const file of (directoryValidated ? [source, target] : [])) {
       try {
         fs.unlinkSync(file);
       } catch (error) {

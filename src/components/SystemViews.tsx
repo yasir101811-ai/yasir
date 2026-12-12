@@ -102,7 +102,7 @@ export const SystemViews: React.FC<Props> = ({
         <div className="border-b border-slate-200 dark:border-slate-800 pb-4">
           <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <Cpu className="w-5 h-5" />
-            16. Provider-Independent Media & AI Architecture
+            {tx('16. Provider-Independent Media & AI Architecture', '16۔ فراہم کنندہ سے آزاد میڈیا اور AI نظام')}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             {tx('Swap or connect free local open-source providers via environment configuration without altering studio workflows. Paid providers remain blocked.', 'اسٹوڈیو کا طریقۂ کار بدلے بغیر مفت مقامی اوپن سورس فراہم کنندگان تبدیل یا منسلک کریں۔ بامعاوضہ فراہم کنندگان بند رہیں گے۔')}
@@ -379,7 +379,7 @@ export const SystemViews: React.FC<Props> = ({
               }`}
             >
               <Globe className="w-4 h-4" />
-              English (LTR)
+              {tx('English (LTR)', 'English (LTR)')}
             </button>
             <button
               type="button"

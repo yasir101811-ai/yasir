@@ -46,6 +46,8 @@ jobs:
         run: npm run test:tts-provider
       - name: Test speech job contract and cross-episode speaker identity
         run: npm run test:speech-job-contract
+      - name: Test speech job quota and audio persistence execution
+        run: npm run test:speech-job-execution
       - name: Test persistent character voice profile revisioning
         run: npm run test:voice-profile-revision
       - name: Test API response parsing

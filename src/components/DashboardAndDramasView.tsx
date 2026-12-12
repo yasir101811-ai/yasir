@@ -24,7 +24,13 @@ import {
   duplicateDramaProject,
   restoreProjectFromBackup,
   updateDramaProject,
+  listProjectCharacters,
+  listProjectEpisodes,
+  registerProjectAsset,
+  updateCharacterProfile,
 } from '../lib/firestoreService';
+import { uploadManualAsset } from '../lib/api';
+import { verifyBrowserProjectPack } from '../lib/projectPackRestore';
 
 interface Props {
   mode: 'dashboard' | 'dramas';
@@ -262,6 +268,107 @@ export const DashboardAndDramasView: React.FC<Props> = ({
     }
   };
 
+  const handleRestoreZipBackup = async (file: File) => {
+    setStatusMsg('ZIP کی فائلوں اور SHA-256 Manifest کی تصدیق ہو رہی ہے…');
+    setStatusIsError(false);
+    let restoredProjectId: string | null = null;
+    try {
+      const verified = await verifyBrowserProjectPack(file);
+      if (verified.media.some(({ metadata }) => metadata.rightsAuthorized !== true)) {
+        throw new Error('ZIP میں ایسی میڈیا فائل ہے جس کے حقوق کی اجازت محفوظ نہیں؛ Restore روک دیا گیا۔');
+      }
+      const restored = await restoreProjectFromBackup({
+        project: verified.snapshot.project as unknown as DramaProject,
+        characters: verified.snapshot.characters as unknown as CharacterProfile[],
+        episodes: verified.snapshot.episodes as unknown as Episode[],
+      });
+      restoredProjectId = restored.id;
+
+      const restoredCharacters = await listProjectCharacters(restored.id);
+      const restoredEpisodes = await listProjectEpisodes(restored.id);
+      const characterByCode = new Map(restoredCharacters.map((character) => [character.permanentCharacterCode, character]));
+      const episodeByNumber = new Map(restoredEpisodes.map((episode) => [episode.episodeNumber, episode]));
+      const oldCharacterById = new Map(verified.snapshot.characters.map((character) => [String(character.id || ''), String(character.permanentCharacterCode || '')]));
+      const oldEpisodeById = new Map(verified.snapshot.episodes.map((episode) => [String(episode.id || ''), Number(episode.episodeNumber || 0)]));
+      const assetIdMap = new Map<string, { id: string; sha256: string }>();
+      let uploaded = 0;
+
+      for (const { metadata, bytes } of verified.media) {
+        const originalId = String(metadata.assetId);
+        const fileName = String(metadata.fileName).split(/[\\/]/).pop() || 'restored-media';
+        const assetId = `restore_${crypto.randomUUID().replace(/-/g, '')}`;
+        let binary = '';
+        const chunkSize = 0x8000;
+        for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+          binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length)));
+        }
+        const uploadedAsset = await uploadManualAsset({
+          projectId: restored.id,
+          assetId,
+          fileName,
+          mimeType: String(metadata.mimeType),
+          base64Data: btoa(binary),
+          rightsAuthorized: true,
+        });
+        const kind = ['character_ref', 'manual_video', 'manual_audio', 'script_export', 'zip_bundle', 'story_source', 'manual_document'].includes(String(metadata.kind))
+          ? metadata.kind as ProjectAsset['kind']
+          : String(metadata.mimeType).startsWith('image/') ? 'character_ref'
+            : String(metadata.mimeType).startsWith('video/') ? 'manual_video'
+              : String(metadata.mimeType).startsWith('audio/') ? 'manual_audio' : 'manual_document';
+        const oldCharacterCode = metadata.characterId ? oldCharacterById.get(String(metadata.characterId)) : undefined;
+        const oldEpisodeNumber = metadata.episodeId ? oldEpisodeById.get(String(metadata.episodeId)) : undefined;
+        await registerProjectAsset(restored.id, {
+          id: assetId,
+          kind,
+          fileName: uploadedAsset.fileName,
+          mimeType: uploadedAsset.mimeType,
+          byteSize: uploadedAsset.byteSize,
+          sha256: uploadedAsset.sha256,
+          ...(oldCharacterCode && characterByCode.get(oldCharacterCode) ? { characterId: characterByCode.get(oldCharacterCode)!.id } : {}),
+          ...(oldEpisodeNumber && episodeByNumber.get(oldEpisodeNumber) ? { episodeId: episodeByNumber.get(oldEpisodeNumber)!.id } : {}),
+          ...(typeof metadata.dramaOrder === 'number' ? { dramaOrder: metadata.dramaOrder } : {}),
+          ...(typeof metadata.episodeOrder === 'number' ? { episodeOrder: metadata.episodeOrder } : {}),
+          ...(typeof metadata.sceneOrder === 'number' ? { sceneOrder: metadata.sceneOrder } : {}),
+          ...(typeof metadata.clipOrder === 'number' ? { clipOrder: metadata.clipOrder } : {}),
+          ...(typeof metadata.durationSeconds === 'number' ? { durationSeconds: metadata.durationSeconds } : {}),
+          sourceType: metadata.sourceType === 'sample_demo' || metadata.sourceType === 'ai_generated' ? metadata.sourceType : 'manual_upload',
+          rightsAuthorized: true,
+          archived: Boolean(metadata.archived),
+        });
+        assetIdMap.set(originalId, { id: assetId, sha256: uploadedAsset.sha256 });
+        uploaded += 1;
+      }
+
+      for (const original of verified.snapshot.characters) {
+        const code = String(original.permanentCharacterCode || '');
+        const restoredCharacter = characterByCode.get(code);
+        if (!restoredCharacter) continue;
+        const primary = original.referenceAssetId ? assetIdMap.get(String(original.referenceAssetId)) : undefined;
+        const additional = (Array.isArray(original.additionalRefAssetIds) ? original.additionalRefAssetIds : [])
+          .map((id) => assetIdMap.get(String(id)))
+          .filter((entry): entry is { id: string; sha256: string } => Boolean(entry));
+        const additionalHashes = Object.fromEntries(additional.map((entry) => [entry.id, entry.sha256]));
+        if (primary || additional.length) {
+          await updateCharacterProfile(restored.id, restoredCharacter.id, {
+            ...(primary ? { referenceAssetId: primary.id, referenceAssetHash: primary.sha256, referenceImageName: String(original.referenceImageName || '') } : {}),
+            ...(additional.length ? { additionalRefAssetIds: additional.map((entry) => entry.id), additionalRefAssetHashes: additionalHashes } : {}),
+          });
+        }
+      }
+
+      await onReloadProjects();
+      onSelectProject(restored.id);
+      setStatusMsg(`Verified ZIP restored: "${restored.title}". ${verified.snapshot.characters.length} کردار، ${verified.snapshot.episodes.length} اقساط اور ${uploaded} میڈیا فائلیں واپس آ گئیں؛ ${verified.fileCount} فائلوں کی Manifest اور SHA-256 تصدیق کامیاب رہی۔`);
+    } catch (err) {
+      setStatusMsg(
+        err instanceof Error
+          ? `ZIP Restore مکمل نہ ہو سکا: ${err.message}${restoredProjectId ? ' ایک نیا جزوی پروجیکٹ بن چکا ہو سکتا ہے؛ اسے چیک کیے بغیر اصل پروجیکٹ حذف نہ کریں۔' : ''}`
+          : 'ZIP Restore مکمل نہ ہو سکا۔'
+      );
+      setStatusIsError(true);
+    }
+  };
+
   const totalScenes = episodes.reduce((s, e) => s + (e.scenes?.length || 0), 0);
   const totalClipPlans = episodes.reduce(
     (s, e) => s + (e.scenes || []).reduce((cs, sc) => cs + (sc.clipCount || 1), 0),
@@ -419,6 +526,20 @@ export const DashboardAndDramasView: React.FC<Props> = ({
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   if (f) void handleRestoreJsonBackup(f);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+            <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-white bg-slate-900 dark:bg-amber-400 dark:text-slate-950 rounded-lg hover:opacity-90 cursor-pointer">
+              <Archive className="w-3.5 h-3.5" />
+              <span>Restore Verified ZIP</span>
+              <input
+                type="file"
+                accept=".zip,application/zip"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void handleRestoreZipBackup(f);
                   e.target.value = '';
                 }}
               />

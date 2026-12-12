@@ -555,9 +555,9 @@ export const CharacterBibleTab: React.FC<Props> = ({
                   onChange={(e) => setLocInExt(e.target.value as 'INT' | 'EXT' | 'INT/EXT')}
                   className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100"
                 >
-                  <option value="INT">INT</option>
-                  <option value="EXT">EXT</option>
-                  <option value="INT/EXT">INT/EXT</option>
+                  <option value="INT">{isUrdu ? 'اندرونی مقام (INT)' : 'INT'}</option>
+                  <option value="EXT">{isUrdu ? 'بیرونی مقام (EXT)' : 'EXT'}</option>
+                  <option value="INT/EXT">{isUrdu ? 'اندرونی / بیرونی (INT/EXT)' : 'INT/EXT'}</option>
                 </select>
                 <input
                   type="text"
@@ -1013,7 +1013,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
               onClick={() => setShowAddChar(true)}
               className="px-4 py-2 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg"
             >
-              Register First Character
+              {isUrdu ? 'پہلا کردار رجسٹر کریں' : 'Register First Character'}
             </button>
           </div>
         ) : (
@@ -1041,7 +1041,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
                   </div>
                   {c.referenceAssetId && previewErrors[c.referenceAssetId] && (
                     <p role="alert" className="max-w-xs text-xs text-red-700 dark:text-red-300">
-                      Reference integrity warning: {previewErrors[c.referenceAssetId]}
+                      {isUrdu ? 'حوالہ تصویر کی سالمیت کا انتباہ:' : 'Reference integrity warning:'} {previewErrors[c.referenceAssetId]}
                     </p>
                   )}
 
@@ -1056,7 +1056,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
                           {c.ageRange && (
                             <>
                               <span>·</span>
-                              <span>Age {c.ageRange}</span>
+                              <span>{isUrdu ? 'عمر' : 'Age'} {c.ageRange}</span>
                             </>
                           )}
                           <span>·</span>
@@ -1199,7 +1199,7 @@ const IdentityDetailEditor: React.FC<{
             {primaryUrl ? (
               <img src={primaryUrl} alt={character.name} className="w-full h-full object-cover" />
             ) : (
-              <span className="font-mono text-xs text-slate-500">Primary Portrait</span>
+              <span className="font-mono text-xs text-slate-500">{isUrdu ? 'بنیادی پورٹریٹ' : 'Primary Portrait'}</span>
             )}
           </div>
           <div className="flex flex-col gap-1.5">

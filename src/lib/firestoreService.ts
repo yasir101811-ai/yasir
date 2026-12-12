@@ -672,6 +672,16 @@ export async function updateCharacterProfile(
 
     await updateDoc(doc(db, `projects/${projectId}/characters`, characterId), payload);
   } catch (err) {
+    // Keep deterministic character-reference validation feedback readable in the UI.
+    // Only genuine Firestore/network failures should be wrapped with operation metadata.
+    if (
+      err instanceof Error &&
+      (err.message.startsWith('Primary character reference') ||
+        err.message.startsWith('Additional character reference') ||
+        err.message === 'Character profile no longer exists.')
+    ) {
+      throw err;
+    }
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
 }

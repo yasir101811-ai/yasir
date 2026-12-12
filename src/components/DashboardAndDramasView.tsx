@@ -284,7 +284,7 @@ export const DashboardAndDramasView: React.FC<Props> = ({
         project: verified.snapshot.project as unknown as DramaProject,
         characters: verified.snapshot.characters as unknown as CharacterProfile[],
         episodes: verified.snapshot.episodes as unknown as Episode[],
-      });
+      }, { deferCharacterIdentityLocks: true });
       restoredProjectId = restored.id;
 
       const restoredCharacters = await listProjectCharacters(restored.id);
@@ -353,12 +353,13 @@ export const DashboardAndDramasView: React.FC<Props> = ({
           .map((id) => assetIdMap.get(String(id)))
           .filter((entry): entry is { id: string; sha256: string } => Boolean(entry));
         const additionalHashes = Object.fromEntries(additional.map((entry) => [entry.id, entry.sha256]));
-        if (primary || additional.length) {
-          await updateCharacterProfile(restored.id, restoredCharacter.id, {
-            ...(primary ? { referenceAssetId: primary.id, referenceAssetHash: primary.sha256, referenceImageName: String(original.referenceImageName || '') } : {}),
-            ...(additional.length ? { additionalRefAssetIds: additional.map((entry) => entry.id), additionalRefAssetHashes: additionalHashes } : {}),
-          });
-        }
+        // Apply primary reference fields while the restored character is unlocked.
+        // Firestore intentionally freezes primary identity references after locking.
+        await updateCharacterProfile(restored.id, restoredCharacter.id, {
+          ...(primary ? { referenceAssetId: primary.id, referenceAssetHash: primary.sha256, referenceImageName: String(original.referenceImageName || '') } : {}),
+          ...(additional.length ? { additionalRefAssetIds: additional.map((entry) => entry.id), additionalRefAssetHashes: additionalHashes } : {}),
+          continuityLocked: Boolean(original.continuityLocked),
+        });
       }
 
       await onReloadProjects();

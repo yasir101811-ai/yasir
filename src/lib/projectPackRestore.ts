@@ -36,6 +36,115 @@ async function sha256(bytes: Uint8Array): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+
+/**
+ * Reject backups whose scene-level identity snapshots drift from the permanent
+ * character registry. This prevents a ZIP restore from silently attaching a
+ * different face/reference set to the same character code in later episodes.
+ */
+function validateSnapshotCharacterContinuity(
+  snapshot: ProjectPackSnapshot,
+  media: VerifiedBrowserProjectPack['media'],
+): void {
+  const charactersByCode = new Map<string, Record<string, unknown>>();
+  const mediaById = new Map(media.map(({ metadata }) => [metadata.assetId as string, metadata]));
+  const normalizedIds = (value: unknown, label: string): string[] => {
+    if (value === undefined) return [];
+    if (!Array.isArray(value) || value.some((id) => typeof id !== 'string' || !id.trim())) {
+      throw new Error(`ZIP میں ${label} کے ریفرنس IDs درست نہیں۔`);
+    }
+    const ids = value as string[];
+    if (new Set(ids).size !== ids.length) throw new Error(`ZIP میں ${label} کے ریفرنس IDs دہرائے گئے ہیں۔`);
+    return [...ids].sort();
+  };
+  const assertRegisteredReference = (id: unknown, hash: unknown, label: string): void => {
+    if (id === undefined || id === null || id === '') {
+      if (hash !== undefined && hash !== '') throw new Error(`ZIP میں ${label} کا hash بغیر ریفرنس تصویر کے موجود ہے۔`);
+      return;
+    }
+    if (typeof id !== 'string' || typeof hash !== 'string' || !/^[a-f0-9]{64}$/i.test(hash)) {
+      throw new Error(`ZIP میں ${label} کی شناخت یا SHA-256 درست نہیں۔`);
+    }
+    const asset = mediaById.get(id);
+    if (!asset || asset.kind !== 'character_ref' || asset.sha256 !== hash.toLowerCase()) {
+      throw new Error(`ZIP میں ${label} کی ریفرنس تصویر رجسٹرڈ یا تصدیق شدہ نہیں۔`);
+    }
+  };
+
+  for (const raw of snapshot.characters) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      throw new Error('ZIP میں کرداروں کا شناختی ریکارڈ خراب ہے۔');
+    }
+    const character = raw as Record<string, unknown>;
+    const code = typeof character.permanentCharacterCode === 'string'
+      ? character.permanentCharacterCode.trim().toUpperCase() : '';
+    if (!code || charactersByCode.has(code)) {
+      throw new Error('ZIP میں کردار کا مستقل کوڈ خالی یا دہرایا گیا ہے۔');
+    }
+    if (typeof character.continuityLocked !== 'boolean') {
+      throw new Error(`ZIP میں کردار ${code} کا شناختی لاک درست نہیں۔`);
+    }
+    charactersByCode.set(code, character);
+    assertRegisteredReference(character.referenceAssetId, character.referenceAssetHash, `${code} کی بنیادی تصویر`);
+    const extraIds = normalizedIds(character.additionalRefAssetIds, `${code}`);
+    const hashes = character.additionalRefAssetHashes && typeof character.additionalRefAssetHashes === 'object'
+      && !Array.isArray(character.additionalRefAssetHashes)
+      ? character.additionalRefAssetHashes as Record<string, unknown> : {};
+    if (Object.keys(hashes).some((id) => !extraIds.includes(id))) {
+      throw new Error(`ZIP میں ${code} کے اضافی ریفرنس hash غیر متعلقہ ہیں۔`);
+    }
+    for (const id of extraIds) assertRegisteredReference(id, hashes[id], `${code} کی اضافی تصویر`);
+  }
+
+  for (const episode of snapshot.episodes) {
+    if (!episode || typeof episode !== 'object' || Array.isArray(episode)) {
+      throw new Error('ZIP میں قسط کا ریکارڈ خراب ہے۔');
+    }
+    const scenes = (episode as Record<string, unknown>).scenes;
+    if (scenes === undefined) continue;
+    if (!Array.isArray(scenes)) throw new Error('ZIP میں قسط کے سینز کی فہرست درست نہیں۔');
+    for (const scene of scenes) {
+      if (!scene || typeof scene !== 'object' || Array.isArray(scene)) {
+        throw new Error('ZIP میں سین کا ریکارڈ خراب ہے۔');
+      }
+      const bindings = (scene as Record<string, unknown>).characterReferenceBindings;
+      if (bindings === undefined) continue;
+      if (!Array.isArray(bindings)) throw new Error('ZIP میں سین کے کردار ریفرنس درست نہیں۔');
+      for (const bindingValue of bindings) {
+        if (!bindingValue || typeof bindingValue !== 'object' || Array.isArray(bindingValue)) {
+          throw new Error('ZIP میں سین کا کردار شناختی ریکارڈ خراب ہے۔');
+        }
+        const binding = bindingValue as Record<string, unknown>;
+        const code = typeof binding.permanentCharacterCode === 'string'
+          ? binding.permanentCharacterCode.trim().toUpperCase() : '';
+        const character = charactersByCode.get(code);
+        if (!character) throw new Error(`ZIP میں سین کا کردار کوڈ ${code || '(خالی)'} مستقل کردار لائبریری میں موجود نہیں۔`);
+        const same = (a: unknown, b: unknown) => (a ?? '') === (b ?? '');
+        if (
+          !same(binding.referenceAssetId, character.referenceAssetId) ||
+          !same(binding.referenceAssetHash, character.referenceAssetHash) ||
+          binding.identityLocked !== character.continuityLocked ||
+          JSON.stringify(normalizedIds(binding.additionalRefAssetIds, code)) !==
+            JSON.stringify(normalizedIds(character.additionalRefAssetIds, code))
+        ) {
+          throw new Error(`ZIP میں ${code} کی سین والی شناخت مستقل کردار لائبریری سے مختلف ہے۔`);
+        }
+        const bindingHashes = binding.additionalRefAssetHashes && typeof binding.additionalRefAssetHashes === 'object'
+          && !Array.isArray(binding.additionalRefAssetHashes)
+          ? binding.additionalRefAssetHashes as Record<string, unknown> : {};
+        const characterHashes = character.additionalRefAssetHashes && typeof character.additionalRefAssetHashes === 'object'
+          && !Array.isArray(character.additionalRefAssetHashes)
+          ? character.additionalRefAssetHashes as Record<string, unknown> : {};
+        for (const id of normalizedIds(character.additionalRefAssetIds, code)) {
+          if (!same(bindingHashes[id], characterHashes[id])) {
+            throw new Error(`ZIP میں ${code} کی اضافی سین ریفرنس تصویر مستقل لائبریری سے مختلف ہے۔`);
+          }
+        }
+      }
+    }
+  }
+}
+
 export async function verifyBrowserProjectPack(file: File): Promise<VerifiedBrowserProjectPack> {
   if (file.size < 1 || file.size > MAX_ZIP_BYTES) {
     throw new Error('ZIP فائل خالی ہے یا 300 MB حد سے بڑی ہے۔');
@@ -150,5 +259,6 @@ export async function verifyBrowserProjectPack(file: File): Promise<VerifiedBrow
     }
     media.push({ metadata, bytes });
   }
+  validateSnapshotCharacterContinuity(snapshot, media);
   return { snapshot, media, fileCount: names.length, totalBytes };
 }

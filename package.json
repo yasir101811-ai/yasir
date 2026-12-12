@@ -17,6 +17,7 @@
     "test:quota-ledger": "tsx server/quotaLedger.test.ts",
     "test:atomic-json": "tsx server/atomicJsonFile.test.ts",
     "test:story-input-limits": "tsx src/lib/storyInputLimits.test.ts",
+    "test:project-character-limit": "tsx src/lib/projectCharacterLimit.test.ts",
     "test:free-tier-models": "tsx server/freeTierPolicy.test.ts",
     "test:upload-validation": "tsx server/uploadValidation.test.ts",
     "test:atomic-assets": "tsx server/atomicAssetFile.test.ts",

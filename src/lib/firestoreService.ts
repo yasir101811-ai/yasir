@@ -19,6 +19,7 @@ import { assertTextWithinLimit, MAX_ORIGINAL_STORY_CHARS, MAX_STORY_BIBLE_CHARS 
 import { assertProjectMediaCanBeDuplicated } from './projectDuplicateSafety';
 import { deleteManualAsset } from './api';
 import { assertCharacterReferenceSet } from './characterReferenceIntegrity';
+import { getProjectCharacterCountAfterAdd } from './projectCharacterLimit';
 import { assertEpisodeSceneReferenceBindings } from './episodeSceneIntegrity';
 import { attachMissingSceneCharacterReferences } from './sceneCharacterSnapshots';
 import { isEquivalentRegisteredAsset } from './assetRegistrationRecovery';
@@ -919,17 +920,11 @@ export async function applyFullAnalysisResults(
       }
 
       const projectData = projectSnapshot.data();
-      const currentCharacterCount = Math.max(
-        Number(projectData.characterCount) || 0,
-        existingCharacters.length
+      const nextCharacterCount = getProjectCharacterCountAfterAdd(
+        projectData.characterCount,
+        existingCharacters.length,
+        pending.length
       );
-      if (!Number.isSafeInteger(currentCharacterCount)
-        || currentCharacterCount < 0
-        || currentCharacterCount + pending.length > 500) {
-        throw new Error(
-          `This project can contain at most 500 characters. It currently has ${currentCharacterCount}, and this analysis would add ${pending.length}. No analysis changes were saved.`
-        );
-      }
 
       const timestamp = serverTimestamp();
       for (const item of pending) {
@@ -949,7 +944,7 @@ export async function applyFullAnalysisResults(
 
       const projectUpdates: Record<string, unknown> = {
         storyBible: mergedBible,
-        characterCount: currentCharacterCount + pending.length,
+        characterCount: nextCharacterCount,
         updatedAt: timestamp,
       };
       if (result.storyAnalysis !== undefined) projectUpdates.storyAnalysis = result.storyAnalysis;

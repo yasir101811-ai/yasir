@@ -78,6 +78,8 @@ jobs:
         run: npm run test:atomic-json
       - name: Test story save limits
         run: npm run test:story-input-limits
+      - name: Test atomic project-wide character limit calculation
+        run: npm run test:project-character-limit
       - name: Test Free Mode model allowlist
         run: npm run test:free-tier-models
       - name: Test upload payload and MIME validation

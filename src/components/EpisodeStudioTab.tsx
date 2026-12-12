@@ -1170,7 +1170,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                                   </div>
                                 ) : (
                                   <div className="mt-1 text-amber-700 dark:text-amber-400">
-                                    {lang === 'ur' ? 'حوالہ جاتی تصویر موجود نہیں — کریکٹر بائبل میں شامل کریں۔' : 'Reference photo missing — add one in Character Bible'
+                                    {lang === 'ur' ? 'حوالہ جاتی تصویر موجود نہیں — کریکٹر بائبل میں شامل کریں۔' : 'Reference photo missing — add one in Character Bible'}
                                   </div>
                                 )}
                               </div>

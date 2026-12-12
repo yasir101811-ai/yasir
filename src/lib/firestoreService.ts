@@ -838,312 +838,123 @@ export async function applyFullAnalysisResults(
     extractedCharacters?: Array<Partial<CharacterProfile>>;
   }
 ): Promise<{ addedCharacters: number }> {
-  const mergedBible = [project.storyBible, result.storyBibleAddition].filter(Boolean).join('\n\n');
-  await updateDramaProject(project.id, {
-    storyBible: mergedBible,
-    ...(result.storyAnalysis ? { storyAnalysis: result.storyAnalysis } : {}),
-    ...(result.locations ? { locations: result.locations } : {}),
-  });
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Authentication required.');
 
-  let addedCharacters = 0;
+  const mergedBible = [project.storyBible, result.storyBibleAddition].filter(Boolean).join('\\n\\n');
+  assertTextWithinLimit(mergedBible, 'Story Bible', MAX_STORY_BIBLE_CHARS);
+
   const existingCodes = new Set(existingCharacters.map((c) => c.permanentCharacterCode.toUpperCase()));
   const existingNames = new Set(existingCharacters.map((c) => c.name.trim().toLowerCase()));
+  const pending: Array<{ ref: ReturnType<typeof doc>; codeRef: ReturnType<typeof doc>; data: CharacterProfile }> = [];
 
   for (const ch of result.extractedCharacters || []) {
     const rawName = (ch.name || '').trim();
     if (!rawName) continue;
     const code = (
-      ch.permanentCharacterCode || `CHAR-${String(existingCharacters.length + addedCharacters + 1).padStart(3, '0')}`
-    )
-      .toUpperCase()
-      .replace(/[^A-Z0-9-]/g, '');
+      ch.permanentCharacterCode || `CHAR-${String(existingCharacters.length + pending.length + 1).padStart(3, '0')}`
+    ).toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 32);
+    if (!code) throw new Error('An extracted character has an invalid permanent character code.');
+    if (existingCodes.has(code) || existingNames.has(rawName.toLowerCase())) continue;
 
-    if (existingCodes.has(code) || existingNames.has(rawName.toLowerCase())) {
-      continue;
-    }
-
-    addedCharacters += 1;
-    await createCharacterProfile(
-      project.id,
-      {
-        permanentCharacterCode: code,
-        name: rawName,
-        role: ch.role || 'Supporting Character',
-        ageRange: ch.ageRange || '[UNKNOWN - NEEDS REVIEW]',
-        facialFeatures: ch.facialFeatures || '[UNKNOWN - NEEDS REVIEW]',
-        hairstyle: ch.hairstyle || '[UNKNOWN - NEEDS REVIEW]',
-        hairColour: ch.hairColour || '[UNKNOWN - NEEDS REVIEW]',
-        bodyBuild: ch.bodyBuild || '[UNKNOWN - NEEDS REVIEW]',
-        identifyingTraits: ch.identifyingTraits || '',
-        wardrobeContinuity: ch.wardrobeContinuity || '[UNKNOWN - NEEDS REVIEW]',
-        speakingStyle: ch.speakingStyle || '',
-        relationships: ch.relationships || '',
-        characterDevelopment: ch.characterDevelopment || '',
-        voiceProfileName: ch.voiceProfileName || `${rawName.replace(/\s+/g, '-')}-Urdu`,
-        voiceDeliveryStyle: ch.voiceDeliveryStyle || 'calm',
-        voiceProviderRef: 'human-actor-direct',
-        continuityLocked: false,
-        // Story analysis creates text-only character records; it cannot attest
-        // that future reference images, recordings, or other media are licensed.
-        // Keep rights authorization false until the creator explicitly confirms it.
-        rightsAuthorized: false,
-      },
-      existingCharacters.length + addedCharacters
-    );
-    // Keep the in-memory indexes in sync so repeated names/codes in this same
-    // analysis result are skipped before another Firestore write is attempted.
+    const id = makeSafeId('char');
+    const characterRef = doc(db, `projects/${project.id}/characters`, id);
+    const codeRef = doc(db, `projects/${project.id}/characterCodes`, code);
+    const data: CharacterProfile = {
+      id,
+      projectId: project.id,
+      ownerId: uid,
+      permanentCharacterCode: code,
+      name: rawName.slice(0, 100),
+      role: (ch.role || 'Supporting Character').trim().slice(0, 100) || 'Supporting Character',
+      ageRange: (ch.ageRange || '[UNKNOWN - NEEDS REVIEW]').slice(0, 80),
+      appearanceNotes: (ch.appearanceNotes || '').slice(0, 2000),
+      facialFeatures: (ch.facialFeatures || '[UNKNOWN - NEEDS REVIEW]').slice(0, 1000),
+      hairstyle: (ch.hairstyle || '[UNKNOWN - NEEDS REVIEW]').slice(0, 400),
+      hairColour: (ch.hairColour || '[UNKNOWN - NEEDS REVIEW]').slice(0, 120),
+      bodyBuild: (ch.bodyBuild || '[UNKNOWN - NEEDS REVIEW]').slice(0, 240),
+      identifyingTraits: (ch.identifyingTraits || '').slice(0, 1000),
+      wardrobeContinuity: (ch.wardrobeContinuity || '[UNKNOWN - NEEDS REVIEW]').slice(0, 2000),
+      speakingStyle: (ch.speakingStyle || '').slice(0, 600),
+      relationships: (ch.relationships || '').slice(0, 1500),
+      characterDevelopment: (ch.characterDevelopment || '').slice(0, 1500),
+      voiceProfileName: (ch.voiceProfileName || `${rawName.replace(/\\s+/g, '-')}-Urdu`).slice(0, 120),
+      voiceTone: (ch.voiceTone || '').slice(0, 400),
+      voiceDeliveryStyle: (ch.voiceDeliveryStyle || 'calm').slice(0, 120),
+      voiceProviderRef: 'human-actor-direct',
+      voiceConsentVerified: Boolean(ch.voiceConsentVerified),
+      referenceAssetId: '',
+      referenceAssetHash: '',
+      referenceImageName: '',
+      additionalRefAssetIds: [],
+      continuityLocked: false,
+      // Text extracted from a story cannot establish media usage rights.
+      rightsAuthorized: false,
+    };
+    assertCharacterReferenceSet(data);
+    pending.push({ ref: characterRef, codeRef, data });
     existingCodes.add(code);
     existingNames.add(rawName.toLowerCase());
   }
 
-  return { addedCharacters };
-}
-
-export async function applyEpisodePlanResults(
-  projectId: string,
-  existingEpisodes: Episode[],
-  plans: NonNullable<GenerationJob['result']>['episodePlans'],
-  model: GenerationJob['model']
-): Promise<number> {
-  if (!plans || plans.length === 0) return 0;
-  let createdOrUpdated = 0;
-  let count = existingEpisodes.length;
-  const characterRoster = await listProjectCharacters(projectId);
-
-  for (const plan of plans) {
-    const match = existingEpisodes.find((e) => e.episodeNumber === plan.episodeNumber);
-    if (match) {
-      await updateEpisode(projectId, match.id, {
-        title: plan.title,
-        synopsis: plan.synopsis,
-        targetDurationMinutes: plan.targetDurationMinutes,
-        storyDivisionSummary: plan.storyDivisionSummary,
-        urduScript: plan.urduScript,
-        voiceDirectionNotes: plan.voiceDirectionNotes,
-        scenes: plan.scenes,
-        aiModelUsed: model,
-        status: 'scripted',
-      }, characterRoster);
-    } else {
-      count += 1;
-      const created = await createEpisode(
-        projectId,
-        {
-          episodeNumber: plan.episodeNumber,
-          title: plan.title,
-          synopsis: plan.synopsis,
-          targetDurationMinutes: plan.targetDurationMinutes,
-          storyDivisionSummary: plan.storyDivisionSummary,
-        },
-        count
-      );
-      await updateEpisode(projectId, created.id, {
-        urduScript: plan.urduScript,
-        voiceDirectionNotes: plan.voiceDirectionNotes,
-        scenes: plan.scenes,
-        aiModelUsed: model,
-        status: 'scripted',
-      }, characterRoster);
-    }
-    createdOrUpdated += 1;
+  // Firestore transactions support at most 500 writes. Each new character
+  // reserves one permanent code and creates one profile, plus one project update.
+  if (pending.length > 249) {
+    throw new Error('This analysis produced too many new characters for one safe save. Split the character list into batches of 249 or fewer.');
   }
-  return createdOrUpdated;
-}
 
-export async function listProjectAssets(projectId: string): Promise<ProjectAsset[]> {
-  const uid = auth.currentUser?.uid;
-  if (!uid) return [];
-  const path = `projects/${projectId}/assets`;
+  const projectRef = doc(db, 'projects', project.id);
   try {
-    const q = query(collection(db, path), where('ownerId', '==', uid), limit(200));
-    const snap = await getDocs(q);
-    return snap.docs.map((d) => d.data() as ProjectAsset);
-  } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, path);
-  }
-}
-
-export async function registerProjectAsset(
-  projectId: string,
-  asset: Omit<ProjectAsset, 'ownerId' | 'projectId' | 'createdAt'>
-): Promise<ProjectAsset> {
-  const uid = auth.currentUser?.uid;
-  if (!uid) throw new Error('Authentication required.');
-  const path = `projects/${projectId}/assets/${asset.id}`;
-  const docData: ProjectAsset = {
-    ...asset,
-    projectId,
-    ownerId: uid,
-    fileName: asset.fileName.slice(0, 255),
-    mimeType: asset.mimeType.slice(0, 120),
-  };
-  const assetRef = doc(db, `projects/${projectId}/assets`, asset.id);
-  const payload = {
-    ...docData,
-    createdAt: serverTimestamp(),
-  };
-  try {
-    // A transaction makes create-or-verify atomic. Two uploads that race for
-    // the same asset ID cannot overwrite one another's metadata.
-    return await runTransaction(db, async (transaction) => {
-      const existing = await transaction.get(assetRef);
-      if (existing.exists()) {
-        if (isEquivalentRegisteredAsset(existing.data(), docData)) {
-          return existing.data() as ProjectAsset;
-        }
-        throw new Error(
-          'An asset with this ID is already registered with different metadata. The uploaded file was kept unchanged.'
-        );
+    await runTransaction(db, async (transaction) => {
+      const projectSnapshot = await transaction.get(projectRef);
+      if (!projectSnapshot.exists() || projectSnapshot.data().ownerId !== uid) {
+        throw new Error('Project not found or access denied. No analysis changes were saved.');
       }
-      transaction.set(assetRef, payload);
-      return docData;
-    });
-  } catch (firstError) {
-    // If the transaction committed but its acknowledgement was lost, a
-    // second transaction reads the committed record and returns it. If the
-    // first transaction did not commit, this safely retries the same create.
-    try {
-      return await runTransaction(db, async (transaction) => {
-        const existing = await transaction.get(assetRef);
-        if (existing.exists()) {
-          if (isEquivalentRegisteredAsset(existing.data(), docData)) {
-            return existing.data() as ProjectAsset;
-          }
-          throw new Error(
-            'An asset with this ID is already registered with different metadata. The uploaded file was kept unchanged.'
-          );
-        }
-        transaction.set(assetRef, payload);
-        return docData;
-      });
-    } catch (recoveryError) {
-      if (
-        recoveryError instanceof Error &&
-        recoveryError.message.startsWith('An asset with this ID')
-      ) {
-        throw recoveryError;
+
+      const codeSnapshots = await Promise.all(pending.map(({ codeRef }) => transaction.get(codeRef)));
+      const duplicateIndex = codeSnapshots.findIndex((snapshot) => snapshot.exists());
+      if (duplicateIndex >= 0) {
+        const duplicateCode = pending[duplicateIndex].data.permanentCharacterCode;
+        throw new Error(`Permanent character code "${duplicateCode}" is already in use. Refresh the character list and retry.`);
       }
-      const recoveryMessage = recoveryError instanceof Error
-        ? recoveryError.message
-        : String(recoveryError);
-      const firstMessage = firstError instanceof Error ? firstError.message : String(firstError);
-      throw new Error(
-        `Asset registration could not be confirmed. The uploaded file was kept to prevent data loss. Check the project assets before retrying. Original error: ${firstMessage}. Verification error: ${recoveryMessage}`
-      );
-    }
-  }
-}
 
-export async function toggleAssetArchived(
-  projectId: string,
-  assetId: string,
-  archived: boolean
-): Promise<void> {
-  const path = `projects/${projectId}/assets/${assetId}`;
-  try {
-    await updateDoc(doc(db, `projects/${projectId}/assets`, assetId), {
-      archived,
+      const projectData = projectSnapshot.data();
+      const timestamp = serverTimestamp();
+      for (const item of pending) {
+        transaction.set(item.codeRef, {
+          ownerId: uid,
+          projectId: project.id,
+          permanentCharacterCode: item.data.permanentCharacterCode,
+          characterId: item.data.id,
+          createdAt: timestamp,
+        });
+        transaction.set(item.ref, {
+          ...item.data,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        });
+      }
+
+      const projectUpdates: Record<string, unknown> = {
+        storyBible: mergedBible,
+        characterCount: Math.max(
+          Number(projectData.characterCount) || 0,
+          existingCharacters.length
+        ) + pending.length,
+        updatedAt: timestamp,
+      };
+      if (result.storyAnalysis !== undefined) projectUpdates.storyAnalysis = result.storyAnalysis;
+      if (result.locations !== undefined) projectUpdates.locations = result.locations.slice(0, 60);
+      transaction.update(projectRef, projectUpdates);
     });
   } catch (err) {
-    handleFirestoreError(err, OperationType.UPDATE, path);
+    if (err instanceof Error && (
+      err.message.startsWith('Permanent character code "') ||
+      err.message.startsWith('Project not found') ||
+      err.message.startsWith('This analysis produced')
+    )) throw err;
+    handleFirestoreError(err, OperationType.UPDATE, `projects/${project.id}`);
   }
-}
 
-export async function deleteArchivedAsset(projectId: string, assetId: string): Promise<void> {
-  const path = `projects/${projectId}/assets/${assetId}`;
-  try {
-    await deleteDoc(doc(db, `projects/${projectId}/assets`, assetId));
-  } catch (err) {
-    handleFirestoreError(err, OperationType.DELETE, path);
-  }
-}
-
-export async function listProjectExports(projectId: string): Promise<ExportRecord[]> {
-  const uid = auth.currentUser?.uid;
-  if (!uid) return [];
-  const path = `projects/${projectId}/exports`;
-  try {
-    const q = query(
-      collection(db, path),
-      where('ownerId', '==', uid),
-      orderBy('createdAt', 'desc'),
-      limit(50)
-    );
-    const snap = await getDocs(q);
-    return snap.docs.map((d) => d.data() as ExportRecord);
-  } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, path);
-  }
-}
-
-export async function recordExportHistory(
-  projectId: string,
-  input: Omit<ExportRecord, 'id' | 'projectId' | 'ownerId' | 'createdAt'>
-): Promise<ExportRecord> {
-  const uid = auth.currentUser?.uid;
-  if (!uid) throw new Error('Authentication required.');
-  const id = makeSafeId('exp');
-  const path = `projects/${projectId}/exports/${id}`;
-  const docData: ExportRecord = {
-    id,
-    projectId,
-    ownerId: uid,
-    bundleName: input.bundleName.slice(0, 255),
-    fileCount: input.fileCount,
-    totalBytes: input.totalBytes,
-    zipSha256: input.zipSha256,
-    integrityVerified: input.integrityVerified,
-    includedSections: input.includedSections.slice(0, 10),
-  };
-  try {
-    await setDoc(doc(db, `projects/${projectId}/exports`, id), {
-      ...docData,
-      createdAt: serverTimestamp(),
-    });
-    return docData;
-  } catch (err) {
-    handleFirestoreError(err, OperationType.CREATE, path);
-  }
-}
-
-export async function syncJobToFirestore(job: GenerationJob): Promise<void> {
-  const uid = auth.currentUser?.uid;
-  if (!uid) return;
-  const path = `jobs/${job.id}`;
-  try {
-    const ref = doc(db, 'jobs', job.id);
-    const snap = await getDoc(ref);
-    if (!snap.exists()) {
-      await setDoc(ref, {
-        id: job.id,
-        projectId: job.projectId,
-        ownerId: uid,
-        episodeId: job.episodeId || '',
-        jobType: job.jobType,
-        provider: job.provider || 'google-gemini-free',
-        model: job.model,
-        idempotencyKey: job.idempotencyKey,
-        status: job.status,
-        attempts: job.attempts,
-        maxAttempts: job.maxAttempts,
-        estimatedCostUsd: 0,
-        errorMessage: (job.errorMessage || '').slice(0, 1000),
-        resultSummary: (job.resultSummary || '').slice(0, 1000),
-        ...(job.completedAt ? { completedAt: job.completedAt.slice(0, 64) } : {}),
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    } else if (snap.data()?.status !== 'completed') {
-      await updateDoc(ref, {
-        status: job.status,
-        attempts: job.attempts,
-        errorMessage: (job.errorMessage || '').slice(0, 1000),
-        resultSummary: (job.resultSummary || '').slice(0, 1000),
-        ...(job.completedAt ? { completedAt: job.completedAt.slice(0, 64) } : {}),
-        updatedAt: serverTimestamp(),
-      });
-    }
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, path);
-  }
+  return { addedCharacters: pending.length };
 }

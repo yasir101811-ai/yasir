@@ -203,6 +203,7 @@ export interface ProjectAsset {
     | 'character_ref'
     | 'manual_video'
     | 'manual_audio'
+    | 'generated_audio'
     | 'script_export'
     | 'zip_bundle'
     | 'story_source'

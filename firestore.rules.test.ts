@@ -355,7 +355,25 @@ async function run() {
       archived: true,
     }));
 
-    console.log('Firestore rules emulator tests passed (33 allow/deny assertions, including project counter limits and locked character identity invariants).');
+    const generatedAudio = doc(owner, 'projects/project_1/assets/asset_generated_audio');
+    await assertSucceeds(setDoc(generatedAudio, {
+      id: 'asset_generated_audio',
+      projectId: 'project_1',
+      ownerId: 'owner_1',
+      kind: 'generated_audio',
+      sourceType: 'ai_generated',
+      fileName: 'speech.wav',
+      mimeType: 'audio/wav',
+      byteSize: 46,
+      sha256: 'a'.repeat(64),
+      rightsAuthorized: false,
+      archived: false,
+      createdAt: serverTimestamp(),
+    }));
+    await assertSucceeds(updateDoc(generatedAudio, { archived: true }));
+    await assertSucceeds(deleteDoc(generatedAudio));
+
+    console.log('Firestore rules emulator tests passed (36 allow/deny assertions, including generated AI audio metadata).');
   } finally {
     await testEnv.cleanup();
   }

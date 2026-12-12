@@ -210,6 +210,18 @@ export async function uploadManualAsset(params: {
   return parseJsonResponse(res);
 }
 
+export async function deleteManualAsset(projectId: string, assetId: string): Promise<void> {
+  const headers = await getAuthHeaders();
+  const res = await fetch(
+    `/api/assets/${encodeURIComponent(projectId)}/${encodeURIComponent(assetId)}`,
+    { method: 'DELETE', headers }
+  );
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(data.error || `Asset deletion failed (HTTP ${res.status}).`);
+  }
+}
+
 export async function downloadAssetBlob(
   projectId: string,
   assetId: string,

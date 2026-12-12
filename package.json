@@ -47,7 +47,8 @@
     "test:api-response": "tsx src/lib/apiResponse.test.ts",
     "test:google-signin-errors": "tsx src/lib/googleSignInErrors.test.ts",
     "test:character-reference-integrity": "tsx src/lib/characterReferenceIntegrity.test.ts",
-    "test:episode-scene-integrity": "tsx src/lib/episodeSceneIntegrity.test.ts"
+    "test:episode-scene-integrity": "tsx src/lib/episodeSceneIntegrity.test.ts",
+    "test:scene-character-snapshots": "tsx src/lib/sceneCharacterSnapshots.test.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

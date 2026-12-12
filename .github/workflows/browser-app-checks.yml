@@ -90,6 +90,8 @@ jobs:
         run: npm run test:character-reference-integrity
       - name: Test episode scene identity snapshot integrity
         run: npm run test:episode-scene-integrity
+      - name: Test automatic per-scene character identity snapshot persistence
+        run: npm run test:scene-character-snapshots
       - name: Test character identity integrity before export
         run: npm run test:character-export-integrity
       - name: Test media ownership and integrity before ZIP export

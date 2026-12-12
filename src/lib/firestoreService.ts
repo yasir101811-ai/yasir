@@ -20,6 +20,7 @@ import { assertProjectMediaCanBeDuplicated } from './projectDuplicateSafety';
 import { deleteManualAsset } from './api';
 import { assertCharacterReferenceSet } from './characterReferenceIntegrity';
 import { assertEpisodeSceneReferenceBindings } from './episodeSceneIntegrity';
+import { attachMissingSceneCharacterReferences } from './sceneCharacterSnapshots';
 import type {
   CharacterProfile,
   DramaProject,
@@ -306,6 +307,8 @@ export async function duplicateDramaProject(sourceProject: DramaProject): Promis
     );
   }
 
+  const duplicatedCharacterRoster = await listProjectCharacters(newProject.id);
+
   for (let i = 0; i < eps.length; i++) {
     const ep = eps[i];
     const createdEp = await createEpisode(
@@ -327,7 +330,7 @@ export async function duplicateDramaProject(sourceProject: DramaProject): Promis
       reviewStatus: ep.reviewStatus,
       syntheticDisclosureLabel: ep.syntheticDisclosureLabel,
       status: ep.status,
-    });
+    }, duplicatedCharacterRoster);
   }
 
   return newProject;
@@ -452,6 +455,7 @@ export async function restoreProjectFromBackup(
     }
 
     const eps = backup.episodes || [];
+    const restoredCharacterRoster = await listProjectCharacters(restored.id);
     for (let i = 0; i < eps.length; i++) {
       const ep = eps[i];
       const createdEp = await createEpisode(
@@ -471,7 +475,7 @@ export async function restoreProjectFromBackup(
         scenes: ep.scenes || [],
         reviewStatus: ep.reviewStatus || 'draft',
         status: ep.status || 'planning',
-      });
+      }, restoredCharacterRoster);
     }
 
     return restored;
@@ -761,12 +765,23 @@ export async function createEpisode(
 export async function updateEpisode(
   projectId: string,
   episodeId: string,
-  updates: Partial<Episode>
+  updates: Partial<Episode>,
+  characterRoster?: CharacterProfile[]
 ): Promise<void> {
   const path = `projects/${projectId}/episodes/${episodeId}`;
+  // Freeze missing per-scene identity references at save time. Existing snapshots
+  // always win, so later character-profile edits cannot rewrite episode history.
+  const scenesWithIdentitySnapshots = updates.scenes === undefined
+    ? undefined
+    : attachMissingSceneCharacterReferences(
+        updates.scenes,
+        characterRoster ?? await listProjectCharacters(projectId)
+      );
   // Validate identity snapshots before the Firestore write. Keep validation outside
   // the Firestore catch so actionable integrity errors are not masked.
-  if (updates.scenes !== undefined) assertEpisodeSceneReferenceBindings(updates.scenes);
+  if (scenesWithIdentitySnapshots !== undefined) {
+    assertEpisodeSceneReferenceBindings(scenesWithIdentitySnapshots);
+  }
   try {
     const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
     if (updates.episodeNumber !== undefined) {
@@ -783,7 +798,7 @@ export async function updateEpisode(
     if (updates.voiceDirectionNotes !== undefined)
       payload.voiceDirectionNotes = updates.voiceDirectionNotes.slice(0, 12000);
     if (updates.aiModelUsed !== undefined) payload.aiModelUsed = updates.aiModelUsed;
-    if (updates.scenes !== undefined) payload.scenes = updates.scenes.slice(0, 60);
+    if (scenesWithIdentitySnapshots !== undefined) payload.scenes = scenesWithIdentitySnapshots.slice(0, 60);
     if (updates.reviewStatus !== undefined) payload.reviewStatus = updates.reviewStatus;
     if (updates.syntheticDisclosureLabel !== undefined)
       payload.syntheticDisclosureLabel = updates.syntheticDisclosureLabel.slice(0, 240);
@@ -872,6 +887,7 @@ export async function applyEpisodePlanResults(
   if (!plans || plans.length === 0) return 0;
   let createdOrUpdated = 0;
   let count = existingEpisodes.length;
+  const characterRoster = await listProjectCharacters(projectId);
 
   for (const plan of plans) {
     const match = existingEpisodes.find((e) => e.episodeNumber === plan.episodeNumber);
@@ -886,7 +902,7 @@ export async function applyEpisodePlanResults(
         scenes: plan.scenes,
         aiModelUsed: model,
         status: 'scripted',
-      });
+      }, characterRoster);
     } else {
       count += 1;
       const created = await createEpisode(
@@ -906,7 +922,7 @@ export async function applyEpisodePlanResults(
         scenes: plan.scenes,
         aiModelUsed: model,
         status: 'scripted',
-      });
+      }, characterRoster);
     }
     createdOrUpdated += 1;
   }

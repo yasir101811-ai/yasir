@@ -128,7 +128,7 @@ export async function verifyBrowserProjectPack(file: File): Promise<VerifiedBrow
     if (!metadata || typeof metadata !== 'object' ||
         typeof metadata.fileName !== 'string' || !metadata.fileName.trim() ||
         metadata.fileName.length > 255 || metadata.fileName === '.' || metadata.fileName === '..' ||
-        metadata.fileName.includes('/') || metadata.fileName.includes('\\\\') ||
+        metadata.fileName.includes('/') || metadata.fileName.includes('\\') ||
         /[\\u0000-\\u001f\\u007f]/.test(metadata.fileName) ||
         typeof metadata.assetId !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(metadata.assetId) ||
         typeof metadata.mimeType !== 'string' || !metadata.mimeType.trim() || metadata.mimeType.length > 128 ||

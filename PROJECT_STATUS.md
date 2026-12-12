@@ -7,16 +7,16 @@ Delivery target: **Chrome browser only** on desktop/laptop and mobile. No PWA in
 
 ## Current active checkpoint (2026-12-12)
 
-- Active branch: `audit/production-readiness-2026-12-11`; current head: `97892426e80c5b98203d22cd667ac60234b02070`.
+- Active branch: `audit/production-readiness-2026-12-11`; current head: `bc920796bf52911007c459b96e17a01fabdcb5e4`.
 - Draft PR #1 remains open. `main` is untouched. No deployment has been performed.
-- Latest PR CI run `48925970375` is in progress at dependency installation; do not mark this head green until it completes. Earlier runs on superseded commits are not proof for this head.
+- Latest PR CI run for the current head is not yet confirmed; the latest observed run `48926041866` was still initializing on an earlier head. Do not mark the current head green until its own run completes. Earlier runs on superseded commits are not proof for this head.
 - CI now avoids redundant push checks on the audit branch (PR checks remain enabled; main push checks remain enabled) and uses a PR-number concurrency group to cancel superseded checks.
 - Added `server/assetDeletion.ts` as a separately tested owner-verified media deletion helper. It validates owner/project/asset identifiers, confirms owner/project/asset metadata, refuses missing metadata and symlinked/special files, and now refuses symlinked storage directories. `server/assetDeletion.test.ts` covers absent/idempotent deletion, successful deletion, owner mismatch, missing metadata, traversal identifiers, file symlinks, and directory symlinks. CI runs `npm run test:asset-deletion`.
 - ZIP Restore now checks the declared expanded size from ZIP central-directory metadata before extracting entries. JSZip's eager CRC pre-scan is disabled because it can decompress entries before those limits are applied; each extracted file is still verified against the SHA-256 manifest.
 - Added a browser test with a highly compressible entry larger than the 35 MiB per-file limit; it must be rejected before entry extraction.
 - ZIP Restore failure cleanup now attempts to remove uploaded media through an authenticated, owner-metadata-verified DELETE endpoint, remove corresponding Firestore asset records, and delete the partially restored project. If cleanup itself fails, the UI reports the cleanup error. The underlying restore routine also removes a partially created project if character/episode restoration fails before returning its ID.
 - The authenticated asset DELETE endpoint refuses invalid IDs, missing ownership metadata, and owner/project/asset mismatches; it is idempotent when both files are already absent.
-- Recent implementation commits (in branch order): `e4cd3c7` expanded ZIP size precheck; `64a639c` defer CRC scanning until after size checks; `28c5a91` oversized ZIP-entry test; `6ac190a` owner-verified asset deletion endpoint; `e9dc3a2` client deletion request; `75ae1dd` rollback partial Firestore project restore; `749929c` restore UI media/project cleanup; `1493f43` cleanup guard.
+- Recent implementation commits (in branch order): `e4cd3c7` expanded ZIP size precheck; `64a639c` defer CRC scanning until after size checks; `28c5a91` oversized ZIP-entry test; `6ac190a` owner-verified asset deletion endpoint; `e9dc3a2` client deletion request; `75ae1dd` rollback partial Firestore project restore; `749929c` restore UI media/project cleanup; `1493f43` cleanup guard; `cb967a1` isolated owner-verified asset deletion helper; `8b3b3bc` deletion tests; `53408fc` CI concurrency and duplicate-run reduction; `5d18b9c` reject symlinked storage directories; `2f13657` raise full-story analysis limit to 180k while retaining 100k episode-plan limit; `9820eb9` exercise 180k worker integration; `bc92079` update planning-test evidence.
 - No live browser acceptance has yet been demonstrated. CI is repository-level evidence only.
 - The earlier sections below contain historical checkpoint notes from 2026-12-11; where they conflict with this current checkpoint or later commits, this section takes precedence.
 
@@ -36,7 +36,7 @@ Delivery target: **Chrome browser only** on desktop/laptop and mobile. No PWA in
 - Automated video generation, image generation, Urdu TTS, and lip-sync are not connected to verified providers. Current video/audio workflow is manual upload plus prompts/scripts.
 - Character identity fields, persistent references, IDs, hashes, and scene bindings are protected and tested in application logic/security rules. This does **not** prove that generated video/image outputs preserve the same face or appearance across episodes; no reference-conditioned generation provider has been integrated and tested.
 - The app is not production-ready or live-deployed. Do not claim otherwise.
-- Long-story analysis has a persisted chunk worker, quota attempt ledger, merge/recovery logic and tests, but the 100,000-character automatic-analysis safety limit remains until complete 180,000-character authenticated acceptance tests pass.
+- Full-story analysis is now configured for up to 180,000 characters through the persisted 16-chunk worker, with per-chunk quota reservations and recovery; single-call episode planning remains capped at 100,000 combined characters. A deterministic JobStore integration test now exercises an exact 180,000-character Urdu source through chunk planning, worker calls, merge, and quota settlement. The new 180k integration test is awaiting CI confirmation; real provider entitlement and authenticated browser acceptance remain unverified.
 - Jobs/quota/media currently rely on local storage safeguards and a single server process; durable redeploy behavior and cross-file transaction guarantees are not established.
 
 

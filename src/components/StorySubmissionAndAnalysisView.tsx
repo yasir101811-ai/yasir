@@ -328,7 +328,7 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
                 }
               }}
               maxLength={180000}
-              placeholder="یہاں اپنی مکمل اصل ڈرامہ کہانی لکھیں یا پیسٹ کریں (اردو یا انگریزی)... Paste or write your complete drama story here. Dastaan Studio will analyze characters, locations, events, and episodes faithfully without changing your plot."
+              placeholder={isUrdu ? 'یہاں اپنی مکمل اصل ڈرامہ کہانی لکھیں یا پیسٹ کریں (اردو یا انگریزی)۔ داستان اسٹوڈیو پلاٹ تبدیل کیے بغیر کرداروں، مقامات، واقعات اور اقساط کا تجزیہ کرے گا۔' : 'Paste or write your complete drama story here. Dastaan Studio will analyze characters, locations, events, and episodes faithfully without changing your plot.'}
               className="font-urdu w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-4 py-3 text-sm text-slate-900 dark:text-slate-100 leading-relaxed focus:outline-none focus:ring-2 focus:ring-slate-900 dark:focus:ring-amber-400"
             />
             <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">مکمل کہانی کا AI تجزیہ 180,000 حروف تک محفوظ حصوں میں چلتا ہے؛ ہر حصہ الگ روزانہ کوٹہ استعمال کرتا ہے۔ اقساط کی منصوبہ بندی کی حد 100,000 مشترکہ حروف ہے۔ AI فراہم کنندہ کی مفت دستیابی آپ کے اکاؤنٹ پر منحصر ہے۔</p>
@@ -349,9 +349,9 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
                 onChange={(e) => setAiModelChoice(e.target.value as FreeTierModel)}
                 className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs font-mono text-slate-900 dark:text-slate-100"
               >
-                <option value="gemini-4-hydrogen">gemini-4-hydrogen (Free Mode · account access unverified)</option>
+                <option value="gemini-4-hydrogen">gemini-4-hydrogen ({isUrdu ? 'مفت موڈ · اکاؤنٹ کی دستیابی کی تصدیق نہیں ہوئی' : 'Free Mode · account access unverified'})</option>
                 
-                <option value="local-llm">local-llm (Self-hosted LOCAL_LLM_BASE_URL)</option>
+                <option value="local-llm">local-llm ({isUrdu ? 'مقامی سرور · LOCAL_LLM_BASE_URL' : 'Self-hosted LOCAL_LLM_BASE_URL'})</option>
               </select>
             </div>
 

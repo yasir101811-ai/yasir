@@ -573,6 +573,15 @@ export async function updateCharacterProfile(
       payload.referenceImageName = updates.referenceImageName.slice(0, 255);
     if (updates.additionalRefAssetIds !== undefined)
       payload.additionalRefAssetIds = updates.additionalRefAssetIds.slice(0, 6);
+    if (updates.additionalRefAssetHashes !== undefined) {
+      const hashes = Object.fromEntries(
+        Object.entries(updates.additionalRefAssetHashes).slice(0, 6)
+      );
+      if (Object.values(hashes).some((hash) => typeof hash !== 'string' || !/^[a-f0-9]{64}$/i.test(hash))) {
+        throw new Error('Additional character reference hashes must be valid SHA-256 values.');
+      }
+      payload.additionalRefAssetHashes = hashes;
+    }
     if (updates.continuityLocked !== undefined) payload.continuityLocked = updates.continuityLocked;
     if (updates.rightsAuthorized !== undefined) payload.rightsAuthorized = updates.rightsAuthorized;
 

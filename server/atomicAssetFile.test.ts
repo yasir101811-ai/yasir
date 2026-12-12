@@ -13,6 +13,19 @@ try {
   assert.throws(() => writeNewFileAtomic(target, Buffer.from('replacement')), /EEXIST/);
   assert.deepEqual(fs.readFileSync(target), payload);
   assert.deepEqual(fs.readdirSync(dir), ['asset.bin']);
+
+  const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dastaan-asset-outside-'));
+  const linkedDir = path.join(dir, 'linked-directory');
+  try {
+    fs.symlinkSync(outsideDir, linkedDir, 'dir');
+    assert.throws(
+      () => writeNewFileAtomic(path.join(linkedDir, 'escaped.bin'), Buffer.from('blocked')),
+      /real directory/
+    );
+    assert.deepEqual(fs.readdirSync(outsideDir), []);
+  } finally {
+    fs.rmSync(outsideDir, { recursive: true, force: true });
+  }
 } finally {
   fs.rmSync(dir, { recursive: true, force: true });
 }

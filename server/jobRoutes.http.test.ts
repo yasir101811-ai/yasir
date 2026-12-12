@@ -137,4 +137,15 @@ async function withServer(
     });
 }
 
-console.log('Job HTTP route integration tests passed (6 scenarios; read/retry/cancel, owner denial, Firestore outage, valid owner, listing ownership, invalid IDs, missing job).');
+
+{
+  await withServer(async () => true,
+    { retry: async () => job, cancel: async () => job },
+    async (base) => {
+      const response = await fetch(base + '/');
+      assert.equal(response.status, 500, 'rejected async job-list reads must reach Express error handling');
+    },
+    async () => { throw new Error('simulated job store read failure'); });
+}
+
+console.log('Job HTTP route integration tests passed (7 scenarios; includes async storage failure forwarding).');

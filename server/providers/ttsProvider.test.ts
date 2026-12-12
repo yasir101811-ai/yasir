@@ -8,9 +8,9 @@ import {
 } from './ttsProvider.ts';
 
 function wav(): Buffer {
-  const bytes = Buffer.alloc(44);
+  const bytes = Buffer.alloc(46);
   bytes.write('RIFF', 0, 'ascii');
-  bytes.writeUInt32LE(36, 4);
+  bytes.writeUInt32LE(38, 4);
   bytes.write('WAVE', 8, 'ascii');
   bytes.write('fmt ', 12, 'ascii');
   bytes.writeUInt32LE(16, 16);
@@ -21,7 +21,8 @@ function wav(): Buffer {
   bytes.writeUInt16LE(2, 32);
   bytes.writeUInt16LE(16, 34);
   bytes.write('data', 36, 'ascii');
-  bytes.writeUInt32LE(0, 40);
+  bytes.writeUInt32LE(2, 40);
+  bytes.writeUInt16LE(0, 44);
   return bytes;
 }
 
@@ -35,6 +36,16 @@ assert.throws(() => validateSpeechRequest({ text: 'hello', voice: '../bad' }), /
 assert.throws(() => validateSpeechRequest({ text: 'hello', voice: 'Kore', style: 'x'.repeat(201) }), /200 characters/);
 assert.throws(() => decodeVerifiedWav('not base64!'), /invalid base64/);
 assert.throws(() => decodeVerifiedWav(Buffer.from('not a wav').toString('base64')), /valid WAV/);
+const malformedWav = wav();
+malformedWav.writeUInt32LE(1, 4);
+assert.throws(() => decodeVerifiedWav(malformedWav.toString('base64')), /structurally valid WAV/);
+const truncatedWav = wav();
+truncatedWav.writeUInt32LE(100, 40);
+assert.throws(() => decodeVerifiedWav(truncatedWav.toString('base64')), /chunk outside the file boundary/);
+const emptyWav = wav();
+emptyWav.writeUInt32LE(0, 40);
+emptyWav.writeUInt32LE(44, 4);
+assert.throws(() => decodeVerifiedWav(emptyWav.toString('base64')), /incomplete WAV audio stream/);
 assert.ok(MAX_TTS_AUDIO_BYTES > 0);
 
 const expected = wav();

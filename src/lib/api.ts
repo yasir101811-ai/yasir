@@ -275,7 +275,7 @@ export async function exportVerifiedZipBundle(params: {
   project: DramaProject;
   characters: CharacterProfile[];
   episodes: Episode[];
-  includeAssets: Array<{ assetId: string; fileName: string; folder?: string }>;
+  includeAssets: Array<{ assetId: string; fileName: string; folder?: string; kind?: string; mimeType?: string; byteSize?: number; sha256?: string; characterId?: string; episodeId?: string; rightsAuthorized?: boolean; archived?: boolean; sourceType?: string; dramaOrder?: number; episodeOrder?: number; sceneOrder?: number; clipOrder?: number; durationSeconds?: number }>;
 }): Promise<{
   bundleName: string;
   fileCount: number;

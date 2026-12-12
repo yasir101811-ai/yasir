@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createOwnerScopedSpeechAssetPersister } from './speechAssetStorage.ts';
+import { readRegularAssetFile } from '../assetFilesystem.ts';
+function wav(): Buffer {
+ const b=Buffer.alloc(46); b.write('RIFF',0,'ascii'); b.writeUInt32LE(38,4); b.write('WAVE',8,'ascii');
+ b.write('fmt ',12,'ascii'); b.writeUInt32LE(16,16); b.writeUInt16LE(1,20); b.writeUInt16LE(1,22);
+ b.writeUInt32LE(8000,24); b.writeUInt32LE(8000,28); b.writeUInt16LE(1,32); b.writeUInt16LE(8,34);
+ b.write('data',36,'ascii'); b.writeUInt32LE(2,40); b[44]=128; b[45]=129; return b;
+}
+const root=fs.mkdtempSync(path.join(os.tmpdir(),'dastaan-speech-assets-'));
+try {
+ fs.mkdirSync(path.join(root,'assets'));
+ const persist=createOwnerScopedSpeechAssetPersister({baseDir:root,ownerId:'user_123',createAssetId:()=> 'speech_asset_1'});
+ const request={projectId:'project_1',episodeId:'episode_1',sceneId:'scene_1',permanentCharacterCode:'CHAR_001',voiceProfileId:'voice_001',voiceProfileRevision:3,language:'ur-PK',text:'السلام علیکم',voice:'Kore',speakerIdentityKey:'a'.repeat(64)};
+ const audio={bytes:wav(),mimeType:'audio/wav' as const,model:'gemini-3.8-flash-tts'};
+ const result=await persist({request,audio}); assert.equal(result.assetId,'speech_asset_1');
+ const dir=path.join(root,'assets','user_123','project_1');
+ assert.deepEqual(readRegularAssetFile(path.join(dir,'speech_asset_1.bin')),audio.bytes);
+ const meta=JSON.parse(readRegularAssetFile(path.join(dir,'speech_asset_1.meta.json')).toString('utf8'));
+ assert.equal(meta.ownerId,'user_123'); assert.equal(meta.projectId,'project_1');
+ assert.equal(meta.permanentCharacterCode,'CHAR_001'); assert.equal(meta.voiceProfileRevision,3);
+ assert.equal(meta.speakerIdentityKey,'a'.repeat(64)); assert.equal(meta.byteSize,audio.bytes.length);
+ assert.match(meta.sha256,/^[a-f0-9]{64}$/); assert.equal(meta.mimeType,'audio/wav');
+ await assert.rejects(persist({request,audio:{...audio,bytes:Buffer.from('bad')}}),/WAV|base64/);
+ assert.throws(()=>createOwnerScopedSpeechAssetPersister({baseDir:root,ownerId:'../bad'}),/owner ID/);
+ const bad=createOwnerScopedSpeechAssetPersister({baseDir:root,ownerId:'user_123',createAssetId:()=> '../bad'});
+ await assert.rejects(bad({request,audio}),/invalid ID/);
+ console.log('Owner-scoped verified speech asset persistence tests passed.');
+} finally { fs.rmSync(root,{recursive:true,force:true}); }

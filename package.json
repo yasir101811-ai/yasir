@@ -55,7 +55,8 @@
     "test:tts-provider": "tsx server/providers/ttsProvider.test.ts",
     "test:speech-job-contract": "tsx server/providers/speechJobContract.test.ts",
     "test:voice-profile-revision": "tsx src/lib/voiceProfileRevision.test.ts",
-    "test:speech-job-execution": "tsx server/providers/speechJobExecution.test.ts"
+    "test:speech-job-execution": "tsx server/providers/speechJobExecution.test.ts",
+    "test:speech-asset-storage": "tsx server/providers/speechAssetStorage.test.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

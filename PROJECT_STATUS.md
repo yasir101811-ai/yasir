@@ -1,5 +1,43 @@
 # Dastaan Studio — Current Verified Status
 
+Last updated: 2026-12-12
+Release state: **NOT READY FOR PRODUCTION**
+Operating constraint: **Strict Free Mode** — no paid API usage, billing activation, credit card, or Firebase Blaze upgrade.
+Delivery target: **Chrome browser only** on desktop/laptop and mobile. No PWA install flow, APK, or desktop installer.
+
+## Current active checkpoint (2026-12-12)
+
+- Active branch: `audit/production-readiness-2026-12-11`; current head: `1493f43d50eff845725c759e64881327451ae059`.
+- Draft PR #1 remains open. `main` is untouched. No deployment has been performed.
+- Latest Push CI run `48925578894` and PR CI run `48925582312` are in progress; do not mark this head green until both finish.
+- ZIP Restore now checks the declared expanded size from ZIP central-directory metadata before extracting entries. JSZip's eager CRC pre-scan is disabled because it can decompress entries before those limits are applied; each extracted file is still verified against the SHA-256 manifest.
+- Added a browser test with a highly compressible entry larger than the 35 MiB per-file limit; it must be rejected before entry extraction.
+- ZIP Restore failure cleanup now attempts to remove uploaded media through an authenticated, owner-metadata-verified DELETE endpoint, remove corresponding Firestore asset records, and delete the partially restored project. If cleanup itself fails, the UI reports the cleanup error. The underlying restore routine also removes a partially created project if character/episode restoration fails before returning its ID.
+- The authenticated asset DELETE endpoint refuses invalid IDs, missing ownership metadata, and owner/project/asset mismatches; it is idempotent when both files are already absent.
+- Recent implementation commits (in branch order): `e4cd3c7` expanded ZIP size precheck; `64a639c` defer CRC scanning until after size checks; `28c5a91` oversized ZIP-entry test; `6ac190a` owner-verified asset deletion endpoint; `e9dc3a2` client deletion request; `75ae1dd` rollback partial Firestore project restore; `749929c` restore UI media/project cleanup; `1493f43` cleanup guard.
+- No live browser acceptance has yet been demonstrated. CI is repository-level evidence only.
+- The earlier sections below contain historical checkpoint notes from 2026-12-11; where they conflict with this current checkpoint or later commits, this section takes precedence.
+
+## Remaining work — ordered
+
+1. Complete Push and PR CI on `1493f43`; fix any actual failures and rerun.
+2. Add focused automated coverage for the authenticated asset deletion route and the ZIP restore cleanup path, including ownership mismatch, missing metadata, already-absent files, and cleanup failure reporting.
+3. Re-check ZIP parser metadata assumptions against the installed JSZip version; retain pre-decompression size enforcement and SHA-256 verification.
+4. Run a complete authenticated browser acceptance pass in Chrome desktop and mobile for sign-in, story import (TXT/DOCX/PDF), exact story preservation, project save/reload, character reference persistence, episode editing, media upload/download, JSON restore, ZIP restore and failure rollback.
+5. Confirm actual free-tier Gemini entitlement with the user's existing credentials only; never activate billing. Provider access is still unverified until a real successful request.
+6. Verify whether a truly free HTTPS host with durable persistent storage is available. Do not use ephemeral storage, paid hosting, paid APIs, or Firebase Blaze.
+7. Verify Firebase Admin credentials, authorized HTTPS domain, deployed Firestore rules, persistent-volume restart and backup behavior on the chosen host.
+8. Only after all release gates pass, ask for explicit approval before changing the Draft PR, merging, or deploying.
+
+## Non-negotiable limitations
+
+- Automated video generation, image generation, Urdu TTS, and lip-sync are not connected to verified providers. Current video/audio workflow is manual upload plus prompts/scripts.
+- Character identity fields, persistent references, IDs, hashes, and scene bindings are protected and tested in application logic/security rules. This does **not** prove that generated video/image outputs preserve the same face or appearance across episodes; no reference-conditioned generation provider has been integrated and tested.
+- The app is not production-ready or live-deployed. Do not claim otherwise.
+- Long-story analysis has a persisted chunk worker, quota attempt ledger, merge/recovery logic and tests, but the 100,000-character automatic-analysis safety limit remains until complete 180,000-character authenticated acceptance tests pass.
+- Jobs/quota/media currently rely on local storage safeguards and a single server process; durable redeploy behavior and cross-file transaction guarantees are not established.
+
+
 Last updated: 2026-12-11 (deployment container smoke test verified)
 Release state: **NOT READY FOR PRODUCTION**
 Operating constraint: **Strict Free Mode** — no paid API usage, billing activation, credit card, or Firebase Blaze upgrade.

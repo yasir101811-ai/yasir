@@ -710,9 +710,10 @@ export const EpisodeStudioTab: React.FC<Props> = ({
         {EpisodeSelectorStrip}
 
         <PaidFeatureNotice
-          featureName="Automated AI Video Generation"
-          unavailableMessage="Video generation is currently unavailable because no working video provider is connected."
-          freeAlternative="Copy each shot's Video Prompt below for free/external tools, or upload manually rendered MP4 clips per scene with exact Episode_XX_Scene_XX_Clip_XXX.mp4 naming."
+          lang={lang}
+          featureName={lang === 'ur' ? 'خودکار AI ویڈیو سازی' : 'Automated AI Video Generation'}
+          unavailableMessage={lang === 'ur' ? 'ویڈیو سازی فی الحال دستیاب نہیں کیونکہ کوئی فعال ویڈیو فراہم کنندہ منسلک نہیں۔' : 'Video generation is currently unavailable because no working video provider is connected.'}
+          freeAlternative={lang === 'ur' ? 'ہر شاٹ کا ویڈیو پرامپٹ نقل کر کے مفت یا بیرونی ٹولز میں استعمال کریں، یا ہر منظر کی تیار شدہ MP4 کلپ مقررہ نام کے ساتھ اپ لوڈ کریں۔' : "Copy each shot's Video Prompt below for free/external tools, or upload manually rendered MP4 clips per scene with exact Episode_XX_Scene_XX_Clip_XXX.mp4 naming."}
         />
 
         {!activeEpisode ? (
@@ -737,7 +738,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                 disabled={savingEp}
                 className="px-4 py-2 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg"
               >
-                {savingEp ? 'Saving...' : 'Save Clip Assignments'}
+                {savingEp ? (lang === 'ur' ? 'محفوظ ہو رہا ہے...' : 'Saving...') : (lang === 'ur' ? 'کلپ کی تفصیلات محفوظ کریں' : 'Save Clip Assignments')}
               </button>
             </div>
 
@@ -747,7 +748,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
 
             {scenes.length === 0 ? (
               <p className="text-sm text-slate-500 py-6 text-center">
-                No scenes in this episode yet. Add scenes in Scene & Shot Planner first.
+                {lang === 'ur' ? 'اس قسط میں ابھی کوئی منظر موجود نہیں۔ پہلے منظر اور شاٹ پلانر میں مناظر شامل کریں۔' : 'No scenes in this episode yet. Add scenes in Scene & Shot Planner first.'}
               </p>
             ) : (
               <div className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -780,11 +781,11 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-200"
                         >
                           <Copy className="w-3.5 h-3.5" />
-                          {copiedSceneIdx === idx ? 'Copied' : 'Copy Prompt'}
+                          {copiedSceneIdx === idx ? (lang === 'ur' ? 'نقل ہو گیا' : 'Copied') : (lang === 'ur' ? 'پرامپٹ نقل کریں' : 'Copy Prompt')}
                         </button>
                         <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg cursor-pointer">
                           <Upload className="w-3.5 h-3.5" />
-                          <span>{sc.manualMediaName ? 'Replace MP4' : 'Upload MP4 Clip'}</span>
+                          <span>{sc.manualMediaName ? (lang === 'ur' ? 'MP4 تبدیل کریں' : 'Replace MP4') : (lang === 'ur' ? 'MP4 کلپ اپ لوڈ کریں' : 'Upload MP4 Clip')}</span>
                           <input
                             type="file"
                             accept="video/mp4,video/webm"
@@ -814,8 +815,9 @@ export const EpisodeStudioTab: React.FC<Props> = ({
         {EpisodeSelectorStrip}
 
         <PaidFeatureNotice
-          featureName="Automated Urdu Text-to-Speech & Lip-Sync Provider"
-          freeAlternative="Generate structured Urdu dialogue scripts via Free-Tier text AI, edit Urdu script directly below, keep Background Music OFF by default, and attach human-recorded WAV/MP3 takes per scene."
+          lang={lang}
+          featureName={lang === 'ur' ? 'خودکار اردو ٹیکسٹ ٹو اسپیچ اور لپ سنک فراہم کنندہ' : 'Automated Urdu Text-to-Speech & Lip-Sync Provider'}
+          freeAlternative={lang === 'ur' ? 'مفت درجے کے ٹیکسٹ AI سے منظم اردو مکالمے تیار کریں، نیچے اسکرپٹ میں ترمیم کریں، پس منظر کی موسیقی بند رکھیں اور ہر منظر کی انسانی ریکارڈنگ WAV/MP3 منسلک کریں۔' : 'Generate structured Urdu dialogue scripts via Free-Tier text AI, edit Urdu script directly below, keep Background Music OFF by default, and attach human-recorded WAV/MP3 takes per scene.'}
         />
 
         {!activeEpisode ? (
@@ -878,34 +880,34 @@ export const EpisodeStudioTab: React.FC<Props> = ({
               <div className="space-y-4">
                 <div>
                   <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    Voice Acting, Emotion, Pause & Pronunciation Notes
+                    {lang === 'ur' ? 'اداکاریِ آواز، جذبات، وقفے اور تلفظ کے نوٹس' : 'Voice Acting, Emotion, Pause & Pronunciation Notes'}
                   </label>
                   <textarea
                     rows={5}
                     value={voiceNotes}
                     onChange={(e) => setVoiceNotes(e.target.value)}
-                    placeholder="Speaker IDs, emotional pauses, pronunciation cues, ambient SFX notes..."
+                    placeholder={lang === 'ur' ? 'اسپیکر آئی ڈیز، جذباتی وقفے، تلفظ کی ہدایات اور ماحول کی صوتی تفصیلات...' : 'Speaker IDs, emotional pauses, pronunciation cues, ambient SFX notes...'}
                     className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
                   />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                      Review Status
+                      {lang === 'ur' ? 'جائزے کی حالت' : 'Review Status'}
                     </label>
                     <select
                       value={reviewStatus}
                       onChange={(e) => setReviewStatus(e.target.value as 'draft' | 'reviewed' | 'approved')}
                       className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
                     >
-                      <option value="draft">Draft</option>
-                      <option value="reviewed">Reviewed</option>
-                      <option value="approved">Approved</option>
+                      <option value="draft">{lang === 'ur' ? 'مسودہ' : 'Draft'}</option>
+                      <option value="reviewed">{lang === 'ur' ? 'جائزہ مکمل' : 'Reviewed'}</option>
+                      <option value="approved">{lang === 'ur' ? 'منظور شدہ' : 'Approved'}</option>
                     </select>
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                      Disclosure Label
+                      {lang === 'ur' ? 'مصنوعی میڈیا کا انکشاف' : 'Disclosure Label'}
                     </label>
                     <input
                       type="text"

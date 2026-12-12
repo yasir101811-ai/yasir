@@ -87,9 +87,11 @@ function validateSnapshotCharacterContinuity(
     charactersByCode.set(code, character);
     assertRegisteredReference(character.referenceAssetId, character.referenceAssetHash, `${code} کی بنیادی تصویر`);
     const extraIds = normalizedIds(character.additionalRefAssetIds, `${code}`);
-    const hashes = character.additionalRefAssetHashes && typeof character.additionalRefAssetHashes === 'object'
-      && !Array.isArray(character.additionalRefAssetHashes)
-      ? character.additionalRefAssetHashes as Record<string, unknown> : {};
+    const rawHashes = character.additionalRefAssetHashes;
+    if (rawHashes !== undefined && (!rawHashes || typeof rawHashes !== 'object' || Array.isArray(rawHashes))) {
+      throw new Error(`ZIP میں ${code} کے اضافی ریفرنس hashes کا ریکارڈ درست نہیں۔`);
+    }
+    const hashes = (rawHashes || {}) as Record<string, unknown>;
     if (Object.keys(hashes).some((id) => !extraIds.includes(id))) {
       throw new Error(`ZIP میں ${code} کے اضافی ریفرنس hash غیر متعلقہ ہیں۔`);
     }
@@ -129,12 +131,16 @@ function validateSnapshotCharacterContinuity(
         ) {
           throw new Error(`ZIP میں ${code} کی سین والی شناخت مستقل کردار لائبریری سے مختلف ہے۔`);
         }
-        const bindingHashes = binding.additionalRefAssetHashes && typeof binding.additionalRefAssetHashes === 'object'
-          && !Array.isArray(binding.additionalRefAssetHashes)
-          ? binding.additionalRefAssetHashes as Record<string, unknown> : {};
-        const characterHashes = character.additionalRefAssetHashes && typeof character.additionalRefAssetHashes === 'object'
-          && !Array.isArray(character.additionalRefAssetHashes)
-          ? character.additionalRefAssetHashes as Record<string, unknown> : {};
+        const rawBindingHashes = binding.additionalRefAssetHashes;
+        if (rawBindingHashes !== undefined && (!rawBindingHashes || typeof rawBindingHashes !== 'object' || Array.isArray(rawBindingHashes))) {
+          throw new Error(`ZIP میں ${code} کے سین کے اضافی ریفرنس hashes کا ریکارڈ درست نہیں۔`);
+        }
+        const rawCharacterHashes = character.additionalRefAssetHashes;
+        if (rawCharacterHashes !== undefined && (!rawCharacterHashes || typeof rawCharacterHashes !== 'object' || Array.isArray(rawCharacterHashes))) {
+          throw new Error(`ZIP میں ${code} کے اضافی ریفرنس hashes کا ریکارڈ درست نہیں۔`);
+        }
+        const bindingHashes = (rawBindingHashes || {}) as Record<string, unknown>;
+        const characterHashes = (rawCharacterHashes || {}) as Record<string, unknown>;
         const expectedAdditionalIds = normalizedIds(character.additionalRefAssetIds, code);
         if (Object.keys(bindingHashes).some((id) => !expectedAdditionalIds.includes(id))) {
           throw new Error(`ZIP میں ${code} کے سین میں غیر متعلقہ اضافی ریفرنس hash موجود ہے۔`);

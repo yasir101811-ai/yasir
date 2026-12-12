@@ -52,6 +52,8 @@ assert.equal(valid.media[0].metadata.assetId, 'old_asset_1');
 const modified = new TextEncoder().encode('modified media');
 await assert.rejects(async () => verifyBrowserProjectPack(await makeZip(modified)), /SHA-256|media file|میڈیا فائل/i);
 await assert.rejects(async () => verifyBrowserProjectPack(await makeZip(bytes, '../escape.txt')), /unsafe|غیر محفوظ/i);
+// A safe-looking file that is absent from the signed manifest must not be restored.
+await assert.rejects(async () => verifyBrowserProjectPack(await makeZip(bytes, 'unlisted.txt')), /Manifest|فائلوں کی تعداد/i);
 
 // A highly compressible entry larger than the per-file expanded-size limit
 // must be rejected from central-directory metadata before entry decompression.

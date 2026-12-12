@@ -883,7 +883,10 @@ export async function applyFullAnalysisResults(
         voiceDeliveryStyle: ch.voiceDeliveryStyle || 'calm',
         voiceProviderRef: 'human-actor-direct',
         continuityLocked: false,
-        rightsAuthorized: true,
+        // Story analysis creates text-only character records; it cannot attest
+        // that future reference images, recordings, or other media are licensed.
+        // Keep rights authorization false until the creator explicitly confirms it.
+        rightsAuthorized: false,
       },
       existingCharacters.length + addedCharacters
     );

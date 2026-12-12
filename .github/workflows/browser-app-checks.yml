@@ -42,6 +42,8 @@ jobs:
         run: npm run lint
       - name: Test API response parsing
         run: npm run test:api-response
+      - name: Test actionable Google Sign-In error guidance
+        run: npm run test:google-signin-errors
       - name: Lint Firestore security rules
         run: npm run lint:rules
       - name: Test story length safety

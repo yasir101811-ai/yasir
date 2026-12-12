@@ -9,7 +9,7 @@ const snapshot = {
   format: 'dastaan-studio-project-pack',
   version: 1,
   project: { id: 'project_1', title: 'Test Drama' },
-  characters: [{ id: 'old_char_1', permanentCharacterCode: 'CHAR-001' }],
+  characters: [{ id: 'old_char_1', permanentCharacterCode: 'CHAR-001', continuityLocked: false }],
   episodes: [{ id: 'old_ep_1', episodeNumber: 1 }],
   assets: [{
     assetId: 'old_asset_1',
@@ -21,9 +21,9 @@ const snapshot = {
     rightsAuthorized: true,
   }],
 };
-async function makeZip(mediaBytes = bytes, extraPath?: string, assets = snapshot.assets): Promise<File> {
+async function makeZip(mediaBytes = bytes, extraPath?: string, assets = snapshot.assets, characters = snapshot.characters, episodes = snapshot.episodes): Promise<File> {
   const zip = new JSZip();
-  const projectBytes = new TextEncoder().encode(JSON.stringify({ ...snapshot, assets }));
+  const projectBytes = new TextEncoder().encode(JSON.stringify({ ...snapshot, assets, characters, episodes }));
   const storyBytes = new TextEncoder().encode('Original story');
   zip.file('project-data.json', projectBytes);
   zip.file('original-story.txt', storyBytes);
@@ -57,6 +57,38 @@ await assert.rejects(
   async () => verifyBrowserProjectPack(await makeZip(bytes, undefined, [{ ...snapshot.assets[0], fileName: '../ref.png' }])),
   /Metadata|نامکمل|غلط/i,
 );
+
+
+const matchingSceneBinding = {
+  permanentCharacterCode: 'char-001',
+  characterName: 'Test Character',
+  additionalRefAssetIds: [],
+  identityLocked: false,
+};
+const identityConsistent = await verifyBrowserProjectPack(await makeZip(
+  bytes, undefined, snapshot.assets, snapshot.characters,
+  [{ id: 'old_ep_1', episodeNumber: 1, scenes: [{ sceneNumber: 1, characterReferenceBindings: [matchingSceneBinding] }] }],
+));
+assert.equal(identityConsistent.snapshot.episodes.length, 1);
+
+await assert.rejects(async () => verifyBrowserProjectPack(await makeZip(
+  bytes, undefined, snapshot.assets,
+  [...snapshot.characters, { id: 'old_char_2', permanentCharacterCode: 'char-001', continuityLocked: false }],
+)), /مستقل کوڈ خالی یا دہرایا گیا/);
+
+await assert.rejects(async () => verifyBrowserProjectPack(await makeZip(
+  bytes, undefined, snapshot.assets, snapshot.characters,
+  [{ id: 'old_ep_1', episodeNumber: 1, scenes: [{ sceneNumber: 1, characterReferenceBindings: [{
+    ...matchingSceneBinding, referenceAssetId: 'different-face', referenceAssetHash: 'a'.repeat(64),
+  }] }] }],
+)), /سین والی شناخت مستقل کردار لائبریری سے مختلف/);
+
+await assert.rejects(async () => verifyBrowserProjectPack(await makeZip(
+  bytes, undefined, snapshot.assets, snapshot.characters,
+  [{ id: 'old_ep_1', episodeNumber: 1, scenes: [{ sceneNumber: 1, characterReferenceBindings: [{
+    ...matchingSceneBinding, permanentCharacterCode: 'CHAR-999',
+  }] }] }],
+)), /مستقل کردار لائبریری میں موجود نہیں/);
 
 const modified = new TextEncoder().encode('modified media');
 await assert.rejects(async () => verifyBrowserProjectPack(await makeZip(modified)), /SHA-256|media file|میڈیا فائل/i);

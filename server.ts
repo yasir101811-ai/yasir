@@ -656,7 +656,11 @@ async function startServer() {
             project,
             characters: characters ?? [],
             episodes: safeEpisodes,
-            assets: (includeAssets ?? []).map((asset) => ({ ...asset })),
+            // Nested ZIP assets are intentionally omitted from the bundle, so
+            // they must also be omitted from the restore manifest snapshot.
+            assets: (includeAssets ?? [])
+              .filter((asset) => typeof asset.fileName === 'string' && !asset.fileName.toLowerCase().endsWith('.zip'))
+              .map((asset) => ({ ...asset })),
             mediaRestoreNote: 'Media binaries are stored as separate ZIP entries and verified by MANIFEST.sha256.json. Asset IDs must be remapped on restore.',
           },
           null,

@@ -21,6 +21,7 @@ import { deleteManualAsset } from './api';
 import { assertCharacterReferenceSet } from './characterReferenceIntegrity';
 import { assertEpisodeSceneReferenceBindings } from './episodeSceneIntegrity';
 import { attachMissingSceneCharacterReferences } from './sceneCharacterSnapshots';
+import { isEquivalentRegisteredAsset } from './assetRegistrationRecovery';
 import type {
   CharacterProfile,
   DramaProject,
@@ -973,14 +974,55 @@ export async function registerProjectAsset(
     fileName: asset.fileName.slice(0, 255),
     mimeType: asset.mimeType.slice(0, 120),
   };
+  const assetRef = doc(db, `projects/${projectId}/assets`, asset.id);
+  const payload = {
+    ...docData,
+    createdAt: serverTimestamp(),
+  };
   try {
-    await setDoc(doc(db, `projects/${projectId}/assets`, asset.id), {
-      ...docData,
-      createdAt: serverTimestamp(),
-    });
+    await setDoc(assetRef, payload);
     return docData;
-  } catch (err) {
-    handleFirestoreError(err, OperationType.CREATE, path);
+  } catch (firstError) {
+    // A timed-out Firestore write may have committed even though the browser
+    // received an error. Read back before retrying so the binary is never
+    // deleted or registered twice based on an ambiguous client response.
+    try {
+      const existing = await getDoc(assetRef);
+      if (existing.exists()) {
+        if (isEquivalentRegisteredAsset(existing.data(), docData)) {
+          return existing.data() as ProjectAsset;
+        }
+        throw new Error(
+          'An asset with this ID is already registered with different metadata. The uploaded file was kept unchanged.'
+        );
+      }
+
+      // If the read confirms absence, retry the same deterministic document
+      // write once. If the retry response is also ambiguous, verify by reading.
+      await setDoc(assetRef, payload);
+      const confirmed = await getDoc(assetRef);
+      if (confirmed.exists() && isEquivalentRegisteredAsset(confirmed.data(), docData)) {
+        return confirmed.data() as ProjectAsset;
+      }
+      throw new Error(
+        'Asset registration could not be confirmed after retry. The uploaded file was kept to prevent data loss; check the project assets before retrying.'
+      );
+    } catch (recoveryError) {
+      if (
+        recoveryError instanceof Error &&
+        (recoveryError.message.startsWith('An asset with this ID') ||
+          recoveryError.message.startsWith('Asset registration could not be confirmed'))
+      ) {
+        throw recoveryError;
+      }
+      const recoveryMessage = recoveryError instanceof Error
+        ? recoveryError.message
+        : String(recoveryError);
+      const firstMessage = firstError instanceof Error ? firstError.message : String(firstError);
+      throw new Error(
+        `Asset registration could not be confirmed. The uploaded file was kept to prevent data loss. Check the project assets before retrying. Original error: ${firstMessage}. Verification error: ${recoveryMessage}`
+      );
+    }
   }
 }
 

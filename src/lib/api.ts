@@ -1,4 +1,5 @@
 import { auth } from './firebase';
+import { parseJsonResponse } from './apiResponse';
 import type {
   CapabilitiesResponse,
   CharacterProfile,
@@ -20,14 +21,6 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
     'Content-Type': 'application/json',
     Authorization: `Bearer ${token}`,
   };
-}
-
-async function parseJsonResponse<T>(res: Response): Promise<T> {
-  const data = (await res.json()) as T & { error?: string };
-  if (!res.ok) {
-    throw new Error(data.error || `Request failed with status ${res.status}`);
-  }
-  return data;
 }
 
 export async function fetchHealth(): Promise<{

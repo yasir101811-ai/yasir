@@ -29,6 +29,7 @@ import { extractStoryFromBuffer } from './server/storyExtractor.ts';
 import { assertUploadMimeMatches, assertUploadSize, decodeStrictBase64, sanitizeUploadFileName } from './server/uploadValidation.ts';
 import { writeNewFileAtomic } from './server/atomicAssetFile.ts';
 import { readRegularAssetFile } from './server/assetFilesystem.ts';
+import { deleteOwnedAssetFiles } from './server/assetDeletion.ts';
 import { getProviderMatrix, probeGeminiTextAccess } from './server/providers/providerRegistry.ts';
 import { resolveAppPort } from './server/listenPort.ts';
 import { resolveDataDirectory } from './server/storagePaths.ts';
@@ -471,33 +472,18 @@ async function startServer() {
         res.status(400).json({ error: 'Invalid asset parameters.' });
         return;
       }
-      const projectDir = resolveConfinedPath(ASSETS_BASE_DIR, req.uid!, projectId);
-      const filePath = resolveConfinedPath(projectDir, `${assetId}.bin`);
-      const metaPath = resolveConfinedPath(projectDir, `${assetId}.meta.json`);
-      const hasFile = fs.existsSync(filePath);
-      const hasMeta = fs.existsSync(metaPath);
-      if (!hasFile && !hasMeta) {
-        res.status(204).end();
-        return;
-      }
-      if (!hasMeta) {
-        res.status(409).json({ error: 'Asset metadata is missing; refusing unsafe cleanup.' });
-        return;
-      }
-      const meta = JSON.parse(readRegularAssetFile(metaPath).toString('utf-8')) as {
-        assetId?: unknown;
-        projectId?: unknown;
-        ownerId?: unknown;
-      };
-      if (meta.assetId !== assetId || meta.projectId !== projectId || meta.ownerId !== req.uid) {
-        res.status(403).json({ error: 'Asset ownership metadata does not authorize deletion.' });
-        return;
-      }
-      if (hasFile) fs.unlinkSync(filePath);
-      fs.unlinkSync(metaPath);
+      deleteOwnedAssetFiles({
+        baseDir: ASSETS_BASE_DIR,
+        ownerId: req.uid!,
+        projectId,
+        assetId,
+      });
       res.status(204).end();
     } catch (err) {
-      res.status(400).json({ error: err instanceof Error ? err.message : 'Asset deletion failed.' });
+      const message = err instanceof Error ? err.message : 'Asset deletion failed.';
+      const status = /ownership metadata/i.test(message) ? 403
+        : /metadata is missing/i.test(message) ? 409 : 400;
+      res.status(status).json({ error: message });
     }
   });
 

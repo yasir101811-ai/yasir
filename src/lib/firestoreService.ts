@@ -235,6 +235,7 @@ export async function duplicateDramaProject(sourceProject: DramaProject): Promis
     syntheticDisclosureRequired: sourceProject.syntheticDisclosureRequired,
   });
 
+  try {
   if (sourceProject.storyAnalysis || sourceProject.locations) {
     await updateDramaProject(newProject.id, {
       ...(sourceProject.storyAnalysis ? { storyAnalysis: sourceProject.storyAnalysis } : {}),
@@ -303,6 +304,15 @@ export async function duplicateDramaProject(sourceProject: DramaProject): Promis
   }
 
   return newProject;
+  } catch (error) {
+    try {
+      await deleteDramaProjectSafely(newProject.id);
+    } catch (cleanupError) {
+      const detail = cleanupError instanceof Error ? cleanupError.message : String(cleanupError);
+      throw new Error(`Project duplication failed and partial copy cleanup also failed: ${detail}`);
+    }
+    throw error;
+  }
 }
 
 export async function deleteDramaProjectSafely(projectId: string): Promise<void> {

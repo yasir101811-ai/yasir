@@ -971,6 +971,7 @@ export default function App() {
                   activeSection === 'identity-studio' ||
                   activeSection === 'voice-studio' ? (
                   <CharacterBibleTab
+                    lang={lang}
                     activeSection={activeSection}
                     project={activeProject}
                     characters={characters}

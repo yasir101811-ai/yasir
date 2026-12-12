@@ -801,20 +801,20 @@ export const CharacterBibleTab: React.FC<Props> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Character Name *
+                  {isUrdu ? 'کردار کا نام *' : 'Character Name *'}
                 </label>
                 <input
                   type="text"
                   required
                   value={charName}
                   onChange={(e) => setCharName(e.target.value)}
-                  placeholder="e.g. Zoya Tariq"
+                  placeholder={isUrdu ? 'مثلاً زویا طارق' : 'e.g. Zoya Tariq'}
                   className="w-full text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Dramatic Role *
+                  {isUrdu ? 'کہانی میں کردار کا منصب *' : 'Dramatic Role *'}
                 </label>
                 <input
                   type="text"
@@ -826,7 +826,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Age Range
+                  {isUrdu ? 'عمر کی حد' : 'Age Range'}
                 </label>
                 <input
                   type="text"
@@ -842,28 +842,28 @@ export const CharacterBibleTab: React.FC<Props> = ({
                 type="text"
                 value={charFace}
                 onChange={(e) => setCharFace(e.target.value)}
-                placeholder="Facial features (eyes, jawline...)"
+                placeholder={isUrdu ? 'چہرے کی خصوصیات (آنکھیں، جبڑے کی ساخت...)' : 'Facial features (eyes, jawline...)'}
                 className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
               />
               <input
                 type="text"
                 value={charHair}
                 onChange={(e) => setCharHair(e.target.value)}
-                placeholder="Hairstyle / Dupatta / Turban"
+                placeholder={isUrdu ? 'بالوں کا انداز / دوپٹہ / پگڑی' : 'Hairstyle / Dupatta / Turban'}
                 className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
               />
               <input
                 type="text"
                 value={charHairColor}
                 onChange={(e) => setCharHairColor(e.target.value)}
-                placeholder="Hair colour"
+                placeholder={isUrdu ? 'بالوں کا رنگ' : 'Hair colour'}
                 className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
               />
               <input
                 type="text"
                 value={charBuild}
                 onChange={(e) => setCharBuild(e.target.value)}
-                placeholder="Height & build"
+                placeholder={isUrdu ? 'قد اور جسمانی ساخت' : 'Height & build'}
                 className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
               />
             </div>
@@ -873,21 +873,21 @@ export const CharacterBibleTab: React.FC<Props> = ({
                 rows={2}
                 value={charTraits}
                 onChange={(e) => setCharTraits(e.target.value)}
-                placeholder="Identifying traits (glasses, scar, watch...)"
+                placeholder={isUrdu ? 'نمایاں نشانیاں (عینک، زخم کا نشان، گھڑی...)' : 'Identifying traits (glasses, scar, watch...)'}
                 className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
               />
               <textarea
                 rows={2}
                 value={charWardrobe}
                 onChange={(e) => setCharWardrobe(e.target.value)}
-                placeholder="Signature costume / wardrobe continuity..."
+                placeholder={isUrdu ? 'خاص لباس / ملبوسات کا تسلسل...' : 'Signature costume / wardrobe continuity...'}
                 className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
               />
               <textarea
                 rows={2}
                 value={charRelations}
                 onChange={(e) => setCharRelations(e.target.value)}
-                placeholder="Key relationships with other characters..."
+                placeholder={isUrdu ? 'دوسرے کرداروں کے ساتھ اہم تعلقات...' : 'Key relationships with other characters...'}
                 className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
               />
             </div>
@@ -902,7 +902,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
                   required
                   value={voiceProfileName}
                   onChange={(e) => setVoiceProfileName(e.target.value)}
-                  placeholder="e.g. Zoya-Alto-Urdu-01"
+                  placeholder={isUrdu ? 'مثلاً Zoya-Alto-Urdu-01' : 'e.g. Zoya-Alto-Urdu-01'}
                   className="w-full text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-slate-900 dark:text-slate-100"
                 />
               </div>
@@ -924,7 +924,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Voice Tone & Dialect
+                  {isUrdu ? 'آواز کا لہجہ اور بولی' : 'Voice Tone & Dialect'}
                 </label>
                 <input
                   type="text"
@@ -935,7 +935,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Voice Actor / Provider Ref
+                  {isUrdu ? 'وائس اداکار / فراہم کنندہ کا حوالہ' : 'Voice Actor / Provider Ref'}
                 </label>
                 <input
                   type="text"
@@ -949,7 +949,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center pt-1">
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Authorized Reference Image (Optional PNG/JPEG/WebP)
+                  {isUrdu ? 'مجاز حوالہ تصویر (اختیاری PNG/JPEG/WebP)' : 'Authorized Reference Image (Optional PNG/JPEG/WebP)'}
                 </label>
                 <input
                   type="file"
@@ -967,7 +967,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
                     className="mt-0.5 rounded border-slate-300 dark:border-slate-700"
                   />
                   <span>
-                    I confirm character images and likeness are authorized original/licensed assets.
+                    {isUrdu ? 'میں تصدیق کرتا/کرتی ہوں کہ کردار کی تصاویر اور مشابہت کے استعمال کے حقوق میرے پاس ہیں یا یہ لائسنس یافتہ اثاثے ہیں۔' : 'I confirm character images and likeness are authorized original/licensed assets.'}
                   </span>
                 </label>
                 <label className="flex items-start gap-2 cursor-pointer">
@@ -977,7 +977,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
                     onChange={(e) => setVoiceConsentVerified(e.target.checked)}
                     className="mt-0.5 rounded border-slate-300 dark:border-slate-700"
                   />
-                  <span>Voice actor / synthetic voice permission documented (no unauthorized cloning).</span>
+                  <span>{isUrdu ? 'وائس اداکار / مصنوعی آواز کے استعمال کی اجازت درج ہے (بغیر اجازت آواز کی نقل نہیں کی جائے گی)۔' : 'Voice actor / synthetic voice permission documented (no unauthorized cloning).'}</span>
                 </label>
               </div>
             </div>
@@ -1434,7 +1434,7 @@ const VoiceRowEditor: React.FC<{
         >
           {VOICE_STYLES.map((st) => (
             <option key={st} value={st}>
-              {st}
+              {isUrdu ? ({ calm: 'پرسکون', emotional: 'جذباتی', angry: 'غصے والا', sad: 'اداس', happy: 'خوش', dramatic: 'ڈرامائی' }[st] || st) : st}
             </option>
           ))}
         </select>
@@ -1445,12 +1445,12 @@ const VoiceRowEditor: React.FC<{
           value={tone}
           disabled={character.continuityLocked}
           onChange={(e) => setTone(e.target.value)}
-          placeholder="Accent, pitch, pace..."
+          placeholder={isUrdu ? 'لہجہ، آواز کی بلندی، بولنے کی رفتار...' : 'Accent, pitch, pace...'}
           className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-slate-900 dark:text-slate-100"
         />
       </div>
       <div className="lg:col-span-2 flex items-center justify-end gap-2">
-        <label className="inline-flex items-center gap-1 cursor-pointer" title="Consent verified">
+        <label className="inline-flex items-center gap-1 cursor-pointer" title={isUrdu ? 'رضامندی کی تصدیق ہو چکی ہے' : 'Consent verified'}>
           <input type="checkbox" checked={consent} disabled={character.continuityLocked} onChange={(e) => setConsent(e.target.checked)} />
           <span>{isUrdu ? 'رضامندی' : 'Consent'}</span>
         </label>
@@ -1472,7 +1472,7 @@ const VoiceRowEditor: React.FC<{
           }}
           className="px-3 py-1.5 font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg"
         >
-          {saving ? '...' : 'Save'}
+          {saving ? '...' : (isUrdu ? 'محفوظ کریں' : 'Save')}
         </button>
       </div>
     </div>

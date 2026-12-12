@@ -366,14 +366,14 @@ export const DashboardAndDramasView: React.FC<Props> = ({
       setStatusMsg(`Verified ZIP restored: "${restored.title}". ${verified.snapshot.characters.length} کردار، ${verified.snapshot.episodes.length} اقساط اور ${uploaded} میڈیا فائلیں واپس آ گئیں؛ ${verified.fileCount} فائلوں کی Manifest اور SHA-256 تصدیق کامیاب رہی۔`);
     } catch (err) {
       const cleanupFailures: string[] = [];
-      for (const assetId of uploadedAssetIds) {
-        try {
-          await deleteManualAsset(restoredProjectId || '', assetId);
-        } catch (cleanupError) {
-          cleanupFailures.push(cleanupError instanceof Error ? cleanupError.message : String(cleanupError));
-        }
-      }
       if (restoredProjectId) {
+        for (const assetId of uploadedAssetIds) {
+          try {
+            await deleteManualAsset(restoredProjectId, assetId);
+          } catch (cleanupError) {
+            cleanupFailures.push(cleanupError instanceof Error ? cleanupError.message : String(cleanupError));
+          }
+        }
         for (const assetId of registeredAssetIds) {
           try {
             await deleteArchivedAsset(restoredProjectId, assetId);

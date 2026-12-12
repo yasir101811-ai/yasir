@@ -21,7 +21,12 @@ try {
   assert.equal(unavailable.find((provider) => provider.id === 'gemini-free-text')?.configured, false);
   assert.equal(unavailable.find((provider) => provider.id === 'image-provider')?.freeTierEligible, false);
   assert.match(unavailable.find((provider) => provider.id === 'video-provider')!.statusMessage, /no working video provider/i);
-  assert.match(unavailable.find((provider) => provider.id === 'tts-provider')!.statusMessage, /unavailable/i);
+  const unavailableTts = unavailable.find((provider) => provider.id === 'tts-provider')!;
+  assert.equal(unavailableTts.configured, false);
+  assert.equal(unavailableTts.freeTierEligible, true, 'official free-tier TTS pricing is a candidate, not proof of Urdu/account access');
+  assert.equal(unavailableTts.connected, false);
+  assert.match(unavailableTts.modelOrEndpoint, /gemini-3\.8-flash-tts/);
+  assert.match(unavailableTts.statusMessage, /Urdu.*not been verified|Urdu support.*not been verified/i);
   assert.match(unavailable.find((provider) => provider.id === 'lipsync-provider')!.statusMessage, /unavailable/i);
 
   const blocked = await probeGeminiTextAccess();
@@ -46,7 +51,8 @@ try {
   assert.match(video.statusMessage, /no compatible generation test/i);
   assert.equal(tts.configured, true);
   assert.equal(tts.connected, false);
-  assert.match(tts.statusMessage, /no compatible generation test/i);
+  assert.match(tts.statusMessage, /no compatible Urdu generation test/i);
+  assert.match(tts.modelOrEndpoint, /gemini-3\.8-flash-tts/);
 
   console.log('Provider registry tests passed (unavailable, configured-but-unverified, and no-key diagnostic states).');
 } finally {

@@ -5,6 +5,17 @@ Release state: **NOT READY FOR PRODUCTION**
 Operating constraint: **Strict Free Mode** — no paid API usage, billing activation, credit card, or Firebase Blaze upgrade.
 Delivery target: **Chrome browser only** on desktop/laptop and mobile. No PWA install flow, APK, or desktop installer.
 
+## Latest verification update — 2026-12-12 (commit 154fa20)
+
+- GitHub Actions run [48937953162](https://github.com/yasir101811-ai/yasir/actions/runs/48937953162) completed with conclusion **success** on commit `154fa20d9abd661e752597bb1bda67c37b0a3a8e`.
+- Workflow steps: **45 successful, 0 failed**; TypeScript, Firestore Rules lint/emulator tests, story analysis and quota/recovery tests, character identity/reference checks, ZIP restore/media safety checks, browser production build, Docker image build, and running-container `/api/health` smoke test passed.
+- The Firebase Auth state-listener error path in this commit clears the user, surfaces an auth error, and marks auth initialization complete instead of leaving the UI waiting indefinitely.
+- This is CI verification only. It does not publish a live website or verify authenticated Chrome acceptance, the user's Firebase project/domain/rules, AI provider entitlement, or durable free hosting.
+- PR #1 remains open and Draft; `main` remains untouched. No merge, deployment, billing activation, or paid service use occurred.
+- Release state remains **NOT READY FOR PRODUCTION** until the external release gates below are completed.
+
+---
+
 ## Latest verification update — 2026-12-12
 ## Latest verification update — 2026-12-12 (CI refresh)
 

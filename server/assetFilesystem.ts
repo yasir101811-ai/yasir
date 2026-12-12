@@ -23,3 +23,36 @@ export function readRegularAssetFile(filePath: string): Buffer {
     fs.closeSync(fd);
   }
 }
+
+
+/**
+ * Create owner/project storage directories one component at a time and reject
+ * symlinks or special files at every level. This prevents a pre-existing
+ * directory link from redirecting authenticated uploads outside the data root.
+ */
+export function ensureRealDirectoryTree(baseDir: string, ...segments: string[]): string {
+  let current = path.resolve(baseDir);
+  const assertDirectory = (directory: string): void => {
+    const stat = fs.lstatSync(directory);
+    if (!stat.isDirectory() || stat.isSymbolicLink()) {
+      throw new Error('Asset storage directory must be a real directory, not a symlink or special file.');
+    }
+  };
+  assertDirectory(current);
+  for (const segment of segments) {
+    if (!segment || segment === '.' || segment === '..' ||
+        segment.includes('/') || segment.includes('\\\\') ||
+        /[\\u0000-\\u001f\\u007f]/.test(segment)) {
+      throw new Error('Invalid asset storage directory segment.');
+    }
+    current = path.join(current, segment);
+    try {
+      fs.mkdirSync(current);
+    } catch (error) {
+      if (!(error instanceof Error && 'code' in error &&
+          (error as NodeJS.ErrnoException).code === 'EEXIST')) throw error;
+    }
+    assertDirectory(current);
+  }
+  return current;
+}

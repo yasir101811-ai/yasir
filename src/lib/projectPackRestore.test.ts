@@ -21,7 +21,7 @@ const snapshot = {
     rightsAuthorized: true,
   }],
 };
-async function makeZip(mediaBytes = bytes, extraPath?: string, assets = snapshot.assets, characters = snapshot.characters, episodes = snapshot.episodes): Promise<File> {
+async function makeZip(mediaBytes = bytes, extraPath?: string, assets = snapshot.assets, characters = snapshot.characters, episodes: unknown[] = snapshot.episodes): Promise<File> {
   const zip = new JSZip();
   const projectBytes = new TextEncoder().encode(JSON.stringify({ ...snapshot, assets, characters, episodes }));
   const storyBytes = new TextEncoder().encode('Original story');

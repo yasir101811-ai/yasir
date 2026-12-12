@@ -117,7 +117,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
       if (job.jobType === 'full_story_analysis') {
         const res = await applyFullAnalysisResults(project, characters, job.result);
         setJobActionMsg(
-          `Applied complete Story Analysis to project (${res.addedCharacters} new character profiles created).`
+          lang === 'ur' ? `مکمل کہانی کا تجزیہ پروجیکٹ میں شامل کر دیا گیا؛ ${res.addedCharacters} نئے کرداروں کے پروفائل بنائے گئے۔` : `Applied complete Story Analysis to project (${res.addedCharacters} new character profiles created).`
         );
       } else if (job.jobType === 'episode_plan' && job.result.episodePlans) {
         const count = await applyEpisodePlanResults(
@@ -126,13 +126,13 @@ export const JobsAndFilesView: React.FC<Props> = ({
           job.result.episodePlans,
           job.model
         );
-        setJobActionMsg(`Applied ${count} planned episode(s) and scene shot lists to Firestore.`);
+        setJobActionMsg(lang === 'ur' ? `${count} منصوبہ بند اقساط اور مناظر کی شاٹ فہرستیں Firestore میں شامل کر دی گئیں۔` : `Applied ${count} planned episode(s) and scene shot lists to Firestore.`);
       } else if (job.jobType === 'story_outline' && job.result.storyBibleAddition) {
         const merged = [project.storyBible, job.result.storyBibleAddition]
           .filter(Boolean)
           .join('\n\n---\n\n');
         await updateDramaProject(project.id, { storyBible: merged });
-        setJobActionMsg(`Appended story outline expansion to Story Bible.`);
+        setJobActionMsg(tx('Appended story outline expansion to Story Bible.', 'کہانی کے خاکے کی توسیع اسٹوری بائبل میں شامل کر دی گئی۔'));
       } else if (job.episodeId) {
         const target = episodes.find((e) => e.id === job.episodeId);
         if (target) {
@@ -159,7 +159,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
       }
       await onRefresh();
     } catch (err) {
-      setJobActionMsg(err instanceof Error ? err.message : 'Could not apply job output.');
+      setJobActionMsg(err instanceof Error ? err.message : tx('Could not apply job output.', 'جاب کا نتیجہ لاگو نہیں ہو سکا۔'));
     } finally {
       setApplyingJobId(null);
     }
@@ -171,9 +171,9 @@ export const JobsAndFilesView: React.FC<Props> = ({
       const { job } = await retryJob(jobId);
       await syncJobToFirestore(job);
       await onRefreshJobs();
-      setJobActionMsg(`Re-queued job ${jobId} for durable background execution.`);
+      setJobActionMsg(lang === 'ur' ? `جاب ${jobId} کو پس منظر میں دوبارہ قطار میں شامل کر دیا گیا۔` : `Re-queued job ${jobId} for durable background execution.`);
     } catch (err) {
-      setJobActionMsg(err instanceof Error ? err.message : 'Retry failed.');
+      setJobActionMsg(err instanceof Error ? err.message : tx('Retry failed.', 'دوبارہ کوشش ناکام ہو گئی۔'));
     }
   };
 
@@ -183,9 +183,9 @@ export const JobsAndFilesView: React.FC<Props> = ({
       const { job } = await cancelJob(jobId);
       await syncJobToFirestore(job);
       await onRefreshJobs();
-      setJobActionMsg(`Cancelled job ${jobId}.`);
+      setJobActionMsg(lang === 'ur' ? `جاب ${jobId} منسوخ کر دی گئی۔` : `Cancelled job ${jobId}.`);
     } catch (err) {
-      setJobActionMsg(err instanceof Error ? err.message : 'Cancel failed.');
+      setJobActionMsg(err instanceof Error ? err.message : tx('Cancel failed.', 'منسوخی ناکام ہو گئی۔'));
     }
   };
 
@@ -205,10 +205,10 @@ export const JobsAndFilesView: React.FC<Props> = ({
 
   const handleBatchNormalDownloads = async (targetAssets: ProjectAsset[], label: string) => {
     if (targetAssets.length === 0) {
-      setDownloadMsg(`No uploaded media files found for ${label}.`);
+      setDownloadMsg(lang === 'ur' ? `${label} کے لیے کوئی اپ لوڈ شدہ میڈیا فائل نہیں ملی۔` : `No uploaded media files found for ${label}.`);
       return;
     }
-    setDownloadMsg(`Downloading ${targetAssets.length} file(s) sequentially (${label})...`);
+    setDownloadMsg(lang === 'ur' ? `${label} کی ${targetAssets.length} فائلیں ترتیب سے ڈاؤن لوڈ ہو رہی ہیں...` : `Downloading ${targetAssets.length} file(s) sequentially (${label})...`);
     let okCount = 0;
     for (const a of targetAssets) {
       try {
@@ -234,7 +234,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
       return;
     }
     if (targetAssets.length === 0) {
-      setDownloadMsg('No uploaded files available to write to folder.');
+      setDownloadMsg(tx('No uploaded files available to write to folder.', 'فولڈر میں محفوظ کرنے کے لیے کوئی اپ لوڈ شدہ فائل موجود نہیں۔'));
       return;
     }
     try {
@@ -248,9 +248,9 @@ export const JobsAndFilesView: React.FC<Props> = ({
         await writable.close();
         written += 1;
       }
-      setDownloadMsg(`Saved ${written} individual files directly to chosen local folder.`);
+      setDownloadMsg(lang === 'ur' ? `${written} الگ فائلیں منتخب مقامی فولڈر میں محفوظ کر دی گئیں۔` : `Saved ${written} individual files directly to chosen local folder.`);
     } catch (err) {
-      setDownloadMsg(err instanceof Error ? err.message : 'Folder save cancelled or unsupported.');
+      setDownloadMsg(err instanceof Error ? err.message : tx('Folder save cancelled or unsupported.', 'فولڈر میں محفوظ کرنا منسوخ ہوا یا براؤزر میں دستیاب نہیں۔'));
     }
   };
 
@@ -286,7 +286,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
         if (asset) backupAssets.set(id, asset);
       }
       if (backupAssets.size > 60) {
-        throw new Error('Backup blocked: this project needs more than 60 media files. Reduce the media selection or export in smaller groups.');
+        throw new Error(tx('Backup blocked: this project needs more than 60 media files. Reduce the media selection or export in smaller groups.', 'بیک اپ روک دیا گیا: اس پروجیکٹ میں 60 سے زیادہ میڈیا فائلیں ہیں۔ فائلیں کم کریں یا چھوٹے گروپس میں ایکسپورٹ کریں۔'));
       }
       const res = await exportVerifiedZipBundle({
         project,

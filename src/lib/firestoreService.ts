@@ -919,6 +919,18 @@ export async function applyFullAnalysisResults(
       }
 
       const projectData = projectSnapshot.data();
+      const currentCharacterCount = Math.max(
+        Number(projectData.characterCount) || 0,
+        existingCharacters.length
+      );
+      if (!Number.isSafeInteger(currentCharacterCount)
+        || currentCharacterCount < 0
+        || currentCharacterCount + pending.length > 500) {
+        throw new Error(
+          `This project can contain at most 500 characters. It currently has ${currentCharacterCount}, and this analysis would add ${pending.length}. No analysis changes were saved.`
+        );
+      }
+
       const timestamp = serverTimestamp();
       for (const item of pending) {
         transaction.set(item.codeRef, {
@@ -937,10 +949,7 @@ export async function applyFullAnalysisResults(
 
       const projectUpdates: Record<string, unknown> = {
         storyBible: mergedBible,
-        characterCount: Math.max(
-          Number(projectData.characterCount) || 0,
-          existingCharacters.length
-        ) + pending.length,
+        characterCount: currentCharacterCount + pending.length,
         updatedAt: timestamp,
       };
       if (result.storyAnalysis !== undefined) projectUpdates.storyAnalysis = result.storyAnalysis;
@@ -951,7 +960,8 @@ export async function applyFullAnalysisResults(
     if (err instanceof Error && (
       err.message.startsWith('Permanent character code "') ||
       err.message.startsWith('Project not found') ||
-      err.message.startsWith('This analysis produced')
+      err.message.startsWith('This analysis produced') ||
+      err.message.startsWith('This project can contain at most 500 characters')
     )) throw err;
     handleFirestoreError(err, OperationType.UPDATE, `projects/${project.id}`);
   }

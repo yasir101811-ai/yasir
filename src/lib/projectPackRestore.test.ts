@@ -50,7 +50,7 @@ assert.equal(valid.media.length, 1);
 assert.equal(valid.media[0].metadata.assetId, 'old_asset_1');
 
 const modified = new TextEncoder().encode('modified media');
-await assert.rejects(async () => verifyBrowserProjectPack(await makeZip(modified)), /SHA-256|media file/i);
+await assert.rejects(async () => verifyBrowserProjectPack(await makeZip(modified)), /SHA-256|media file|میڈیا فائل/i);
 await assert.rejects(async () => verifyBrowserProjectPack(await makeZip(bytes, '../escape.txt')), /unsafe|غیر محفوظ/i);
 
 console.log('Browser ZIP restore verification tests passed.');

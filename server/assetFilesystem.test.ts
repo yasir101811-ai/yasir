@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { readRegularAssetFile } from './assetFilesystem.ts';
+import { ensureRealDirectoryTree, readRegularAssetFile } from './assetFilesystem.ts';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dastaan-asset-path-'));
 try {
@@ -19,6 +19,19 @@ try {
     execFileSync('mkfifo', [fifo]);
     assert.throws(() => readRegularAssetFile(fifo), /regular file/);
   }
+  const ownerProjectDir = ensureRealDirectoryTree(dir, 'owner_1', 'project_1');
+  assert.equal(ownerProjectDir, path.join(dir, 'owner_1', 'project_1'));
+  assert.equal(fs.lstatSync(ownerProjectDir).isDirectory(), true);
+
+  const outsideDir = path.join(dir, 'outside');
+  fs.mkdirSync(outsideDir);
+  fs.symlinkSync(outsideDir, path.join(dir, 'linked_owner'), 'dir');
+  assert.throws(
+    () => ensureRealDirectoryTree(dir, 'linked_owner', 'project_1'),
+    /real directory/
+  );
+  assert.equal(fs.readdirSync(outsideDir).length, 0);
+
   const link = path.join(dir, 'link.bin');
   try {
     fs.symlinkSync(target, link);

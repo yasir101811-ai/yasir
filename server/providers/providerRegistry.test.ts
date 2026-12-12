@@ -26,7 +26,7 @@ try {
   assert.equal(unavailableTts.freeTierEligible, true, 'official free-tier TTS pricing is a candidate, not proof of Urdu/account access');
   assert.equal(unavailableTts.connected, false);
   assert.match(unavailableTts.modelOrEndpoint, /gemini-3\.8-flash-tts/);
-  assert.match(unavailableTts.statusMessage, /Urdu.*not been verified|Urdu support.*not been verified/i);
+  assert.match(unavailableTts.statusMessage, /verify account access and Urdu output before enabling voice generation/i);
   assert.match(unavailable.find((provider) => provider.id === 'lipsync-provider')!.statusMessage, /unavailable/i);
 
   const blocked = await probeGeminiTextAccess();

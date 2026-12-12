@@ -21,6 +21,7 @@ import type {
 } from '../types/studio';
 import {
   deleteDramaProjectSafely,
+  deleteArchivedAsset,
   duplicateDramaProject,
   restoreProjectFromBackup,
   updateDramaProject,
@@ -29,7 +30,7 @@ import {
   registerProjectAsset,
   updateCharacterProfile,
 } from '../lib/firestoreService';
-import { uploadManualAsset } from '../lib/api';
+import { deleteManualAsset, uploadManualAsset } from '../lib/api';
 import { verifyBrowserProjectPack } from '../lib/projectPackRestore';
 
 interface Props {
@@ -272,6 +273,8 @@ export const DashboardAndDramasView: React.FC<Props> = ({
     setStatusMsg('ZIP کی فائلوں اور SHA-256 Manifest کی تصدیق ہو رہی ہے…');
     setStatusIsError(false);
     let restoredProjectId: string | null = null;
+    const uploadedAssetIds: string[] = [];
+    const registeredAssetIds: string[] = [];
     try {
       const verified = await verifyBrowserProjectPack(file);
       if (verified.media.some(({ metadata }) => metadata.rightsAuthorized !== true)) {
@@ -297,6 +300,7 @@ export const DashboardAndDramasView: React.FC<Props> = ({
         const originalId = String(metadata.assetId);
         const fileName = String(metadata.fileName).split(/[\\/]/).pop() || 'restored-media';
         const assetId = `restore_${crypto.randomUUID().replace(/-/g, '')}`;
+        uploadedAssetIds.push(assetId);
         let binary = '';
         const chunkSize = 0x8000;
         for (let offset = 0; offset < bytes.length; offset += chunkSize) {
@@ -335,6 +339,7 @@ export const DashboardAndDramasView: React.FC<Props> = ({
           rightsAuthorized: true,
           archived: Boolean(metadata.archived),
         });
+        registeredAssetIds.push(assetId);
         assetIdMap.set(originalId, { id: assetId, sha256: uploadedAsset.sha256 });
         uploaded += 1;
       }
@@ -360,10 +365,31 @@ export const DashboardAndDramasView: React.FC<Props> = ({
       onSelectProject(restored.id);
       setStatusMsg(`Verified ZIP restored: "${restored.title}". ${verified.snapshot.characters.length} کردار، ${verified.snapshot.episodes.length} اقساط اور ${uploaded} میڈیا فائلیں واپس آ گئیں؛ ${verified.fileCount} فائلوں کی Manifest اور SHA-256 تصدیق کامیاب رہی۔`);
     } catch (err) {
+      const cleanupFailures: string[] = [];
+      for (const assetId of uploadedAssetIds) {
+        try {
+          await deleteManualAsset(restoredProjectId || '', assetId);
+        } catch (cleanupError) {
+          cleanupFailures.push(cleanupError instanceof Error ? cleanupError.message : String(cleanupError));
+        }
+      }
+      if (restoredProjectId) {
+        for (const assetId of registeredAssetIds) {
+          try {
+            await deleteArchivedAsset(restoredProjectId, assetId);
+          } catch (cleanupError) {
+            cleanupFailures.push(cleanupError instanceof Error ? cleanupError.message : String(cleanupError));
+          }
+        }
+        try {
+          await deleteDramaProjectSafely(restoredProjectId);
+        } catch (cleanupError) {
+          cleanupFailures.push(cleanupError instanceof Error ? cleanupError.message : String(cleanupError));
+        }
+      }
+      const originalMessage = err instanceof Error ? err.message : 'نامعلوم خرابی';
       setStatusMsg(
-        err instanceof Error
-          ? `ZIP Restore مکمل نہ ہو سکا: ${err.message}${restoredProjectId ? ' ایک نیا جزوی پروجیکٹ بن چکا ہو سکتا ہے؛ اسے چیک کیے بغیر اصل پروجیکٹ حذف نہ کریں۔' : ''}`
-          : 'ZIP Restore مکمل نہ ہو سکا۔'
+        `ZIP Restore مکمل نہ ہو سکا: ${originalMessage}${cleanupFailures.length ? ` خودکار صفائی مکمل نہ ہو سکی: ${cleanupFailures.join('; ')}` : restoredProjectId || uploadedAssetIds.length ? ' جزوی Restore کی صفائی مکمل کر دی گئی۔' : ''}`
       );
       setStatusIsError(true);
     }

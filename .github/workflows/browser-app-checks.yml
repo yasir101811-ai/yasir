@@ -90,6 +90,8 @@ jobs:
         run: npm run test:project-pack-integrity
       - name: Test browser ZIP restore validation
         run: npm run test:browser-project-pack
+      - name: Test project duplicate media safety
+        run: npm run test:project-duplicate-safety
       - name: Test asset filesystem path safety
         run: npm run test:asset-filesystem
       - name: Test owner-verified asset deletion

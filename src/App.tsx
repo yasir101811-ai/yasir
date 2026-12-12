@@ -216,9 +216,10 @@ export default function App() {
       setProjects(list);
       if (caps) {
         setCapabilities(caps);
-        await ensureUserProfile(0, caps.dailyUsed).catch(() => null);
+        await ensureUserProfile(undefined, caps.dailyUsed).catch(() => null);
       } else {
-        await ensureUserProfile(0, 0).catch(() => null);
+        // Project assets have not loaded yet; preserve the last known storage total.
+        await ensureUserProfile().catch(() => null);
       }
       if (requestId !== projectListRequestRef.current || auth.currentUser?.uid !== uid) return;
       if (list.length > 0 && (!selectedProjectId || !list.some((p) => p.id === selectedProjectId))) {

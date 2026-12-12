@@ -54,11 +54,19 @@ export async function verifyBrowserProjectPack(file: File): Promise<VerifiedBrow
     if (entry.unsafeOriginalName && entry.unsafeOriginalName !== name) {
       throw new Error('ZIP میں تبدیل شدہ یا غیر محفوظ فائل پاتھ موجود ہے۔');
     }
-    const bytes = await entry.async('uint8array');
-    if (bytes.length < 1 || bytes.length > MAX_FILE_BYTES) {
+    // Inspect ZIP central-directory metadata before decompression so a tiny
+    // compressed entry cannot expand into an unbounded allocation.
+    const declaredSize = (entry as unknown as { _data?: { uncompressedSize?: unknown } })._data?.uncompressedSize;
+    if (!Number.isSafeInteger(declaredSize) || (declaredSize as number) < 1 ||
+        (declaredSize as number) > MAX_FILE_BYTES) {
       throw new Error('ZIP میں خالی یا 35 MB سے بڑی فائل موجود ہے۔');
     }
-    totalBytes += bytes.length;
+    totalBytes += declaredSize as number;
+    if (totalBytes > MAX_TOTAL_BYTES) throw new Error('ZIP کا کھلا ہوا ڈیٹا 250 MB حد سے زیادہ ہے۔');
+    const bytes = await entry.async('uint8array');
+    if (bytes.length !== declaredSize) {
+      throw new Error('ZIP فائل کا اصل سائز درج شدہ سائز سے مختلف ہے۔');
+    }
     if (totalBytes > MAX_TOTAL_BYTES) throw new Error('ZIP کا کھلا ہوا ڈیٹا 250 MB حد سے زیادہ ہے۔');
     contents.set(name, bytes);
   }

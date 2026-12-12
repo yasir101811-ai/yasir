@@ -16,6 +16,7 @@ import {
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from './firebase';
 import { assertTextWithinLimit, MAX_ORIGINAL_STORY_CHARS, MAX_STORY_BIBLE_CHARS } from './storyInputLimits';
+import { assertProjectMediaCanBeDuplicated } from './projectDuplicateSafety';
 import type {
   CharacterProfile,
   DramaProject,
@@ -232,9 +233,12 @@ export async function duplicateDramaProject(sourceProject: DramaProject): Promis
       Boolean(binding.referenceAssetId) || binding.additionalRefAssetIds.length > 0
     )
   ));
-  if (sourceAssets.length > 0 || hasCharacterMediaRefs || hasSceneMediaRefs || sourceProject.storySourceAssetId) {
-    throw new Error('This project contains media files or saved media references. Duplicate is paused to prevent broken links; use verified ZIP Export and Restore to make a complete media copy.');
-  }
+  assertProjectMediaCanBeDuplicated({
+    assetCount: sourceAssets.length,
+    hasCharacterMediaRefs,
+    hasSceneMediaRefs,
+    hasStorySourceAsset: Boolean(sourceProject.storySourceAssetId),
+  });
 
   const newProject = await createDramaProject({
     title: `${sourceProject.title} (Copy)`.slice(0, 160),

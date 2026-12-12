@@ -18,6 +18,7 @@ import { auth, db, handleFirestoreError, OperationType } from './firebase';
 import { assertTextWithinLimit, MAX_ORIGINAL_STORY_CHARS, MAX_STORY_BIBLE_CHARS } from './storyInputLimits';
 import { assertProjectMediaCanBeDuplicated } from './projectDuplicateSafety';
 import { deleteManualAsset } from './api';
+import { assertCharacterReferenceSet } from './characterReferenceIntegrity';
 import type {
   CharacterProfile,
   DramaProject,
@@ -513,13 +514,9 @@ export async function createCharacterProfile(
     .replace(/[^A-Z0-9-]/g, '')
     .slice(0, 32);
 
-  const additionalRefAssetIds = (input.additionalRefAssetIds || []).slice(0, 6);
+  assertCharacterReferenceSet(input);
+  const additionalRefAssetIds = input.additionalRefAssetIds || [];
   const additionalRefAssetHashes = input.additionalRefAssetHashes || {};
-  for (const [assetId, hash] of Object.entries(additionalRefAssetHashes)) {
-    if (!additionalRefAssetIds.includes(assetId) || !/^[a-f0-9]{64}$/i.test(hash)) {
-      throw new Error('Additional character reference hashes must match a saved reference asset ID and be valid SHA-256 values.');
-    }
-  }
 
   const docData: CharacterProfile = {
     id,
@@ -609,6 +606,22 @@ export async function updateCharacterProfile(
     throw new Error('Permanent character codes cannot be changed. Create a new character identity instead.');
   }
   try {
+    const referenceFieldsChanged =
+      updates.referenceAssetId !== undefined ||
+      updates.referenceAssetHash !== undefined ||
+      updates.additionalRefAssetIds !== undefined ||
+      updates.additionalRefAssetHashes !== undefined;
+    if (referenceFieldsChanged) {
+      const current = await getDoc(doc(db, `projects/${projectId}/characters`, characterId));
+      if (!current.exists()) throw new Error('Character profile no longer exists.');
+      const existing = current.data() as CharacterProfile;
+      assertCharacterReferenceSet({
+        referenceAssetId: updates.referenceAssetId ?? existing.referenceAssetId,
+        referenceAssetHash: updates.referenceAssetHash ?? existing.referenceAssetHash,
+        additionalRefAssetIds: updates.additionalRefAssetIds ?? existing.additionalRefAssetIds,
+        additionalRefAssetHashes: updates.additionalRefAssetHashes ?? existing.additionalRefAssetHashes,
+      });
+    }
     const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
     if (updates.name !== undefined) payload.name = updates.name.trim().slice(0, 100);
     if (updates.role !== undefined) payload.role = updates.role.trim().slice(0, 100);
@@ -646,16 +659,9 @@ export async function updateCharacterProfile(
     if (updates.referenceImageName !== undefined)
       payload.referenceImageName = updates.referenceImageName.slice(0, 255);
     if (updates.additionalRefAssetIds !== undefined)
-      payload.additionalRefAssetIds = updates.additionalRefAssetIds.slice(0, 6);
-    if (updates.additionalRefAssetHashes !== undefined) {
-      const hashes = Object.fromEntries(
-        Object.entries(updates.additionalRefAssetHashes).slice(0, 6)
-      );
-      if (Object.values(hashes).some((hash) => typeof hash !== 'string' || !/^[a-f0-9]{64}$/i.test(hash))) {
-        throw new Error('Additional character reference hashes must be valid SHA-256 values.');
-      }
-      payload.additionalRefAssetHashes = hashes;
-    }
+      payload.additionalRefAssetIds = updates.additionalRefAssetIds;
+    if (updates.additionalRefAssetHashes !== undefined)
+      payload.additionalRefAssetHashes = updates.additionalRefAssetHashes;
     if (updates.continuityLocked !== undefined) payload.continuityLocked = updates.continuityLocked;
     if (updates.rightsAuthorized !== undefined) payload.rightsAuthorized = updates.rightsAuthorized;
 

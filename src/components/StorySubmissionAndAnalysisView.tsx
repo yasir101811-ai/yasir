@@ -47,6 +47,7 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
   const [sourceAssetId, setSourceAssetId] = useState(project.storySourceAssetId || '');
   const [extractWarnings, setExtractWarnings] = useState<string[]>([]);
   const [extracting, setExtracting] = useState(false);
+  const [rightsConfirmed, setRightsConfirmed] = useState(false);
   const [extractError, setExtractError] = useState('');
   const [extractedPreviewReady, setExtractedPreviewReady] = useState(false);
   const [savingStory, setSavingStory] = useState(false);
@@ -82,6 +83,7 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
     setExtractedPreviewReady(false);
     setExtractWarnings([]);
     setExtractError('');
+    setRightsConfirmed(false);
     setAnalysis(
       project.storyAnalysis || {
         mainPlot: '',
@@ -105,6 +107,12 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
   const hasUrduChars = /[\u0600-\u06FF]/.test(storyDraft);
 
   const handleUploadStoryDocument = async (file: File) => {
+    if (!rightsConfirmed) {
+      setExtractError(isUrdu
+        ? 'اپ لوڈ کرنے سے پہلے تصدیق کریں کہ آپ کو اس کہانی اور فائل کو استعمال کرنے کے حقوق حاصل ہیں۔'
+        : 'Before uploading, confirm that you have the rights or permission to use this story and file.');
+      return;
+    }
     setExtracting(true);
     setExtractError('');
     setExtractWarnings([]);
@@ -134,7 +142,7 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
           byteSize: file.size,
           sha256: res.sha256,
           sourceType: 'manual_upload',
-          rightsAuthorized: true,
+          rightsAuthorized: rightsConfirmed,
           archived: false,
         });
         setSourceAssetId(res.assetId);
@@ -271,6 +279,18 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
                     The original file is stored intact as a project source asset, and extracted text opens below for your review before any analysis runs. Scanned/image-only PDFs are detected honestly without fake OCR.
                   </p>
                 </div>
+                <label className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300 sm:max-w-xs">
+                  <input
+                    type="checkbox"
+                    checked={rightsConfirmed}
+                    onChange={(e) => setRightsConfirmed(e.target.checked)}
+                    disabled={extracting}
+                    className="mt-0.5"
+                  />
+                  <span>{isUrdu
+                    ? 'میں تصدیق کرتا/کرتی ہوں کہ مجھے اس کہانی اور فائل کو استعمال کرنے کے حقوق یا اجازت حاصل ہے۔'
+                    : 'I confirm that I own or have permission to use this story and file.'}</span>
+                </label>
                 <label className="px-4 py-2 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg hover:bg-slate-800 cursor-pointer whitespace-nowrap shrink-0">
                   {extracting ? (isUrdu ? 'متن نکالا جا رہا ہے...' : 'Extracting Text...') : (isUrdu ? 'کہانی کی فائل منتخب کریں' : 'Choose Story File')}
                   <input

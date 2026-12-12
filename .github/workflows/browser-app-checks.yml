@@ -136,7 +136,19 @@ jobs:
           cleanup() { docker logs "$container_id" || true; docker rm --force "$container_id" >/dev/null 2>&1 || true; }
           trap cleanup EXIT
           for attempt in $(seq 1 30); do
-            if curl --fail --silent http://127.0.0.1:3000/api/health; then
+            if health_response=$(curl --fail --silent http://127.0.0.1:3000/api/health); then
+              export HEALTH_RESPONSE="$health_response"
+              node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          const health = JSON.parse(process.env.HEALTH_RESPONSE ?? '');
+          assert.equal(health.ok, true, 'health endpoint must report ok=true');
+          assert.equal(health.service, 'Dastaan Studio API');
+          assert.equal(health.freeMode, true, 'container must stay in Free Mode');
+          assert.equal(health.paidFeaturesEnabled, false, 'paid features must remain disabled');
+          assert.ok(Array.isArray(health.allowedModels), 'health response must expose the model allowlist');
+          assert.ok(health.allowedModels.length > 0, 'model allowlist must not be empty');
+          console.log('Container health response and strict Free Mode flags verified.');
+          NODE
               exit 0
             fi
             sleep 2

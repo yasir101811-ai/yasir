@@ -122,16 +122,28 @@ export async function verifyBrowserProjectPack(file: File): Promise<VerifiedBrow
     throw new Error('ZIP میں کرداروں، اقساط یا میڈیا فائلوں کی تعداد مقررہ حد سے زیادہ ہے۔');
   }
   const media: VerifiedBrowserProjectPack['media'] = [];
+  const seenAssetIds = new Set<string>();
+  const seenMediaPaths = new Set<string>();
   for (const metadata of snapshot.assets) {
     if (!metadata || typeof metadata !== 'object' ||
         typeof metadata.fileName !== 'string' || !metadata.fileName.trim() ||
-        typeof metadata.assetId !== 'string' || !metadata.assetId.trim() ||
-        typeof metadata.mimeType !== 'string' ||
-        !Number.isSafeInteger(metadata.byteSize) || typeof metadata.sha256 !== 'string' ||
+        metadata.fileName.length > 255 || metadata.fileName === '.' || metadata.fileName === '..' ||
+        metadata.fileName.includes('/') || metadata.fileName.includes('\\\\') ||
+        /[\\u0000-\\u001f\\u007f]/.test(metadata.fileName) ||
+        typeof metadata.assetId !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(metadata.assetId) ||
+        typeof metadata.mimeType !== 'string' || !metadata.mimeType.trim() || metadata.mimeType.length > 128 ||
+        !Number.isSafeInteger(metadata.byteSize) || (metadata.byteSize as number) < 1 ||
+        (metadata.byteSize as number) > MAX_FILE_BYTES ||
+        typeof metadata.sha256 !== 'string' ||
         !/^[a-f0-9]{64}$/i.test(metadata.sha256)) {
       throw new Error('ZIP میں میڈیا Metadata نامکمل یا غلط ہے۔');
     }
-    const path = `media/${metadata.fileName.split(/[\\/]/).pop()}`;
+    const path = `media/${metadata.fileName}`;
+    if (seenAssetIds.has(metadata.assetId) || seenMediaPaths.has(path)) {
+      throw new Error('ZIP میں ایک ہی میڈیا Asset ID یا فائل ایک سے زیادہ مرتبہ درج ہے۔');
+    }
+    seenAssetIds.add(metadata.assetId);
+    seenMediaPaths.add(path);
     const bytes = contents.get(path);
     if (!bytes || bytes.length !== metadata.byteSize || await sha256(bytes) !== metadata.sha256.toLowerCase()) {
       throw new Error(`میڈیا فائل کی تصدیق ناکام: ${metadata.fileName}`);

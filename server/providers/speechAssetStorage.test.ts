@@ -17,7 +17,7 @@ try {
  const persist=createOwnerScopedSpeechAssetPersister({baseDir:root,ownerId:'user_123',verifyProjectOwner:(owner,project)=>owner==='user_123' && project==='project_1',createAssetId:()=> 'speech_asset_1'});
  const request={projectId:'project_1',episodeId:'episode_1',sceneId:'scene_1',permanentCharacterCode:'CHAR_001',voiceProfileId:'voice_001',voiceProfileRevision:3,language:'ur-PK',text:'السلام علیکم',voice:'Kore',speakerIdentityKey:'a'.repeat(64)};
  const audio={bytes:wav(),mimeType:'audio/wav' as const,model:'gemini-3.8-flash-tts' as const};
- const result=await persist({request,audio}); assert.equal(result.assetId,'speech_asset_1');
+ const result=await persist({request,audio}); assert.equal(result.assetId,'speech_asset_1'); assert.equal(result.metadata.fileName,'speech_asset_1.wav'); assert.equal(result.metadata.byteSize,audio.bytes.length); assert.match(result.metadata.sha256,/^[a-f0-9]{64}$/); assert.equal(result.metadata.speakerIdentityKey,'a'.repeat(64));
  const dir=path.join(root,'assets','user_123','project_1');
  assert.deepEqual(readRegularAssetFile(path.join(dir,'speech_asset_1.bin')),audio.bytes);
  const meta=JSON.parse(readRegularAssetFile(path.join(dir,'speech_asset_1.meta.json')).toString('utf8'));

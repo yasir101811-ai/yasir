@@ -17,6 +17,7 @@ export interface SpeechAssetMetadata {
   voiceProfileId: string; voiceProfileRevision: number; episodeId: string;
   sceneId?: string; language: string; model: string; createdAt: string;
 }
+export interface SpeechAssetPersistenceResult { assetId: string; metadata: SpeechAssetMetadata; }
 export interface SpeechAssetPersistenceOptions {
   baseDir: string; ownerId: string;
   verifyProjectOwner: (ownerId: string, projectId: string) => Promise<boolean> | boolean;
@@ -31,7 +32,7 @@ export function createOwnerScopedSpeechAssetPersister(options: SpeechAssetPersis
     throw new Error('A valid absolute data directory and authenticated owner ID are required.');
   }
   const createAssetId = options.createAssetId ?? (() => 'speech_' + crypto.randomBytes(12).toString('hex'));
-  return async (input: { request: ValidatedSpeechJobRequest; audio: GeneratedSpeech }): Promise<{ assetId: string }> => {
+  return async (input: { request: ValidatedSpeechJobRequest; audio: GeneratedSpeech }): Promise<SpeechAssetPersistenceResult> => {
     const { request, audio } = input;
     if (!request || !SAFE_ID.test(request.projectId) || !SAFE_ID.test(request.episodeId)
       || (request.sceneId !== undefined && !SAFE_ID.test(request.sceneId))
@@ -77,6 +78,6 @@ export function createOwnerScopedSpeechAssetPersister(options: SpeechAssetPersis
       try { fs.unlinkSync(filePath); } catch { /* preserve metadata write error */ }
       throw error;
     }
-    return { assetId };
+    return { assetId, metadata };
   };
 }

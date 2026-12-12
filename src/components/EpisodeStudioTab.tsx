@@ -467,7 +467,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
         className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 whitespace-nowrap shrink-0"
       >
         <Plus className="w-3.5 h-3.5" />
-        New Episode
+        {lang === 'ur' ? 'نئی قسط' : 'New Episode'}
       </button>
     </div>
   );
@@ -484,10 +484,10 @@ export const EpisodeStudioTab: React.FC<Props> = ({
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
             <div>
               <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-                9. Episode Division & Duration Calculator
+                {lang === 'ur' ? '9۔ اقساط کی تقسیم اور دورانیے کا کیلکولیٹر' : '9. Episode Division & Duration Calculator'}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Formula: Number of clips = ceil(total duration seconds / supported clip duration seconds)
+                {lang === 'ur' ? 'فارمولا: کلپس کی تعداد = کل دورانیہ سیکنڈ ÷ فی کلپ دورانیہ، اوپر کی صحیح عددی حد تک' : 'Formula: Number of clips = ceil(total duration seconds / supported clip duration seconds)'}
               </p>
             </div>
             <button
@@ -499,18 +499,18 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                   supportedClipSeconds: supportedClipSec,
                 });
                 await onRefresh();
-                setStatusMessage('Saved episode division & clip calculation defaults.');
+                setStatusMessage(lang === 'ur' ? 'اقساط کی تقسیم اور کلپ کیلکولیشن کی ترتیبات محفوظ ہو گئیں۔' : 'Saved episode division & clip calculation defaults.');
               }}
               className="px-4 py-2 text-xs font-medium text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
             >
-              Save Planning Defaults
+              {lang === 'ur' ? 'منصوبہ بندی کی ترتیبات محفوظ کریں' : 'Save Planning Defaults'}
             </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
             <div>
               <label className="block font-medium text-slate-600 dark:text-slate-400 mb-1">
-                Number of Episodes
+                {lang === 'ur' ? 'اقساط کی تعداد' : 'Number of Episodes'}
               </label>
               <input
                 type="number"
@@ -523,7 +523,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
             </div>
             <div>
               <label className="block font-medium text-slate-600 dark:text-slate-400 mb-1">
-                Desired Episode Length (Minutes)
+                {lang === 'ur' ? 'ہر قسط کا مطلوبہ دورانیہ (منٹ)' : 'Desired Episode Length (Minutes)'}
               </label>
               <input
                 type="number"
@@ -543,9 +543,9 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                 onChange={(e) => setSupportedClipSec(Number(e.target.value))}
                 className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm tabular-nums text-slate-900 dark:text-slate-100"
               >
-                <option value={5}>5 seconds / clip</option>
-                <option value={8}>8 seconds / clip</option>
-                <option value={10}>10 seconds / clip</option>
+                <option value={5}>5 {lang === 'ur' ? 'سیکنڈ فی کلپ' : 'seconds / clip'}</option>
+                <option value={8}>8 {lang === 'ur' ? 'سیکنڈ فی کلپ' : 'seconds / clip'}</option>
+                <option value={10}>10 {lang === 'ur' ? 'سیکنڈ فی کلپ' : 'seconds / clip'}</option>
               </select>
             </div>
             <div>
@@ -1009,7 +1009,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
               >
                 <Wand2 className="w-3.5 h-3.5" />
-                Scene Breakdown (Free Tier)
+                {lang === 'ur' ? 'مناظر کی تقسیم (مفت سہولت)' : 'Scene Breakdown (Free Tier)'}
               </button>
               <button
                 type="button"
@@ -1019,7 +1019,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
               >
                 <ShieldAlert className="w-3.5 h-3.5" />
-                Continuity Audit
+                {lang === 'ur' ? 'تسلسل کی جانچ' : 'Continuity Audit'}
               </button>
               <button
                 type="button"
@@ -1027,7 +1027,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg"
               >
                 <Plus className="w-3.5 h-3.5" />
-                Add Scene
+                {lang === 'ur' ? 'منظر شامل کریں' : 'Add Scene'}
               </button>
               <button
                 type="button"
@@ -1035,7 +1035,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                 disabled={savingEp}
                 className="px-4 py-2 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg"
               >
-                {savingEp ? 'Saving...' : 'Save Episode Scenes'}
+                {savingEp ? (lang === 'ur' ? 'محفوظ ہو رہا ہے...' : 'Saving...') : (lang === 'ur' ? 'قسط کے مناظر محفوظ کریں' : 'Save Episode Scenes')}
               </button>
             </div>
           </div>
@@ -1046,7 +1046,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
 
           {scenes.length === 0 ? (
             <p className="text-sm text-slate-500 py-8 text-center">
-              No scenes yet. Add scenes manually or run the Free-Tier Scene Breakdown assistant.
+              {lang === 'ur' ? 'ابھی کوئی منظر موجود نہیں۔ مناظر خود شامل کریں یا مفت سہولت والے منظر تقسیم معاون کو چلائیں۔' : 'No scenes yet. Add scenes manually or run the Free-Tier Scene Breakdown assistant.'}
             </p>
           ) : (
             <div className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -1069,7 +1069,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                       </div>
                       <div className="flex flex-wrap items-center gap-2 text-xs">
                         <label className="inline-flex items-center gap-1 text-slate-500">
-                          <span>Sec:</span>
+                          <span>{lang === 'ur' ? 'سیکنڈ:' : 'Sec:'}</span>
                           <input
                             type="number"
                             min={2}

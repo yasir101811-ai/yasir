@@ -47,7 +47,7 @@ const historicalScene = {
     additionalRefAssetHashes: { ref_yasir_side_old: 'c'.repeat(64) },
     identityLocked: true,
   }],
-} as SceneShot;
+} as unknown as SceneShot;
 const preserved = attachMissingSceneCharacterReferences([historicalScene], roster)[0];
 assert.equal(preserved.characterReferenceBindings?.length, 2);
 assert.equal(preserved.characterReferenceBindings?.[0].referenceAssetId, 'ref_yasir_old');
@@ -60,13 +60,13 @@ assert.equal(preserved.characterReferenceBindings?.[1].referenceAssetId, 'ref_al
 const unknownScene = {
   sceneNumber: 3,
   characterCodes: ['UNKNOWN-001'],
-} as SceneShot;
+} as unknown as SceneShot;
 const unknown = attachMissingSceneCharacterReferences([unknownScene], roster)[0];
 assert.deepEqual(unknown.characterReferenceBindings, []);
 assert.ok(unknown.continuityWarnings?.some((warning) => /No registered character/i.test(warning)));
 
 // Scenes without character-code data remain unchanged for legacy compatibility.
-const noCodes = { sceneNumber: 4 } as SceneShot;
+const noCodes = { sceneNumber: 4 } as unknown as SceneShot;
 assert.equal(attachMissingSceneCharacterReferences([noCodes], roster)[0], noCodes);
 
 console.log('Scene character snapshot persistence tests passed.');

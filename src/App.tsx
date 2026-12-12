@@ -1023,6 +1023,7 @@ export default function App() {
       </footer>
 
       <FreeModeConfirmModal
+        lang={lang}
         open={Boolean(pendingEstimate)}
         jobLabel={pendingEstimate?.jobLabel || ''}
         jobType={pendingEstimate?.jobType || 'scene_breakdown'}

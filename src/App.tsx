@@ -983,6 +983,7 @@ export default function App() {
                   activeSection === 'video-prod' ||
                   activeSection === 'voice-prod' ? (
                   <EpisodeStudioTab
+                    lang={lang}
                     activeSection={activeSection}
                     project={activeProject}
                     episodes={episodes}

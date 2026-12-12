@@ -34,6 +34,7 @@ import { ensureRealDirectoryTree, readRegularAssetFile } from './server/assetFil
 import { deleteOwnedAssetFiles } from './server/assetDeletion.ts';
 import { getAssetDeletionHttpStatus } from './server/assetDeletionHttp.ts';
 import { createJobRouter } from './server/jobRoutes.ts';
+import { createProjectExportAuthorizationMiddleware } from './server/projectExportAccess.ts';
 import { getProviderMatrix, probeGeminiTextAccess } from './server/providers/providerRegistry.ts';
 import { resolveAppPort } from './server/listenPort.ts';
 import { resolveDataDirectory } from './server/storagePaths.ts';
@@ -545,7 +546,7 @@ async function startServer() {
   });
 
   // Optional Flat ZIP Export (strictly NO nested ZIPs, preserves numeric order)
-  app.post('/api/exports/zip', requireAuth, async (req: AuthenticatedRequest, res) => {
+  app.post('/api/exports/zip', requireAuth, createProjectExportAuthorizationMiddleware(ensureProjectOwner), async (req: AuthenticatedRequest, res) => {
     try {
       const { project, characters, episodes, includeAssets } = req.body as {
         project?: {
@@ -573,15 +574,6 @@ async function startServer() {
         }>;
         includeAssets?: Array<{ assetId: string; fileName: string; folder?: string; kind?: string; mimeType?: string; byteSize?: number; sha256?: string; characterId?: string; episodeId?: string; rightsAuthorized?: boolean; archived?: boolean; sourceType?: string; dramaOrder?: number; episodeOrder?: number; sceneOrder?: number; clipOrder?: number; durationSeconds?: number }>;
       };
-
-      if (!project || !isValidSafeId(project.id)) {
-        res.status(400).json({ error: 'Valid project object is required.' });
-        return;
-      }
-
-      // Export is a project-scoped operation: verify the authenticated owner
-      // before reading any project media or returning a production pack.
-      if (!await ensureProjectOwner(req, res, project.id)) return;
 
       // Refuse export if any character or saved scene identity reference
       // is missing, unverified, belongs to another owner, or has changed.

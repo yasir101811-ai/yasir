@@ -128,6 +128,8 @@ jobs:
         run: npm run test:job-project-access
       - name: Test actual job API HTTP routes and owner enforcement
         run: npm run test:job-routes-http
+      - name: Test project ZIP export HTTP authorization
+        run: npm run test:project-export-http
       - name: Test asset deletion HTTP response mapping
         run: npm run test:asset-deletion-http
       - name: Test lossless story text extraction

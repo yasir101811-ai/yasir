@@ -319,6 +319,6 @@ The earlier sections above contain historical snapshots. The following is the cu
 
 ## Latest CI verification — 2026-12-12
 
-- Commit `1bdbdc3c45113bd5d18da413d2ba2ab732413c56` passed Pull Request workflow run [48991406606](https://github.com/yasir101811-ai/yasir/actions/runs/48991406606): **53/53 workflow steps completed successfully, 0 failures**. This includes the Firestore Rules Emulator assertions for project character/episode counter upper bounds, TypeScript checks, browser build, Docker image build, and running-container `/api/health` smoke test.
+- Commit `1bdbdc3c45113bd5d18da413d2ba2ab732413c56` passed Pull Request workflow run [48991406606](https://github.com/yasir101811-ai/yasir/actions/runs/48991406606): **52/52 workflow steps completed successfully, 0 failures**. This includes the Firestore Rules Emulator assertions for project character/episode counter upper bounds, TypeScript checks, browser build, Docker image build, and running-container `/api/health` smoke test.
 - The counter assertions prove that direct client writes above the configured 500 project counter limit are denied by Firestore rules. They do not prove server-side count reconciliation against every subcollection record.
 - This is repository CI verification only. It does not verify live Firebase credentials/rules, real authenticated Chrome acceptance, AI media providers, or persistent storage across host redeploys. The PR remains Draft; `main` is unchanged; no deployment or billing action was taken.

@@ -31,7 +31,8 @@ function assertSafePath(name: string): void {
 }
 
 async function sha256(bytes: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  const stableBytes = new Uint8Array(bytes);
+  const digest = await crypto.subtle.digest('SHA-256', stableBytes.buffer as ArrayBuffer);
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 

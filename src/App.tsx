@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   Activity,
@@ -124,6 +124,8 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [authError, setAuthError] = useState('');
+  const projectListRequestRef = useRef(0);
+  const projectDataRequestRef = useRef(0);
 
   // Appearance & Language Preferences
   const [theme, setTheme] = useState<'light' | 'dark'>(() =>
@@ -201,14 +203,15 @@ export default function App() {
   const loadProjects = useCallback(async () => {
     const uid = auth.currentUser?.uid;
     if (!uid) return;
+    const requestId = ++projectListRequestRef.current;
     setLoadingProjects(true);
     try {
       const [list, caps] = await Promise.all([
         listUserProjects(),
         fetchCapabilities().catch(() => null),
       ]);
-      // Ignore results from a session that was signed out or replaced while loading.
-      if (auth.currentUser?.uid !== uid) return;
+      // Ignore results from a session or request that is no longer current.
+      if (requestId !== projectListRequestRef.current || auth.currentUser?.uid !== uid) return;
       setProjects(list);
       if (caps) {
         setCapabilities(caps);
@@ -216,13 +219,14 @@ export default function App() {
       } else {
         await ensureUserProfile(0, 0).catch(() => null);
       }
+      if (requestId !== projectListRequestRef.current || auth.currentUser?.uid !== uid) return;
       if (list.length > 0 && (!selectedProjectId || !list.some((p) => p.id === selectedProjectId))) {
         setSelectedProjectId(list[0].id);
       } else if (list.length === 0) {
         setSelectedProjectId(null);
       }
     } finally {
-      setLoadingProjects(false);
+      if (requestId === projectListRequestRef.current) setLoadingProjects(false);
     }
   }, [selectedProjectId]);
 
@@ -247,6 +251,7 @@ export default function App() {
   const refreshProjectData = useCallback(async () => {
     const uid = auth.currentUser?.uid;
     if (!activeProject || !uid) return;
+    const requestId = ++projectDataRequestRef.current;
     const projectId = activeProject.id;
     const [chars, eps, ast, exps] = await Promise.all([
       listProjectCharacters(projectId),
@@ -254,8 +259,8 @@ export default function App() {
       listProjectAssets(projectId),
       listProjectExports(projectId),
     ]);
-    // A late Firestore response must not repopulate another user's signed-out UI.
-    if (auth.currentUser?.uid !== uid) return;
+    // A late response must not overwrite a newer project selection or auth session.
+    if (requestId !== projectDataRequestRef.current || auth.currentUser?.uid !== uid) return;
     setCharacters(chars);
     setEpisodes(eps);
     setAssets(ast);

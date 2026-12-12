@@ -57,7 +57,8 @@
     "test:voice-profile-revision": "tsx src/lib/voiceProfileRevision.test.ts",
     "test:speech-job-execution": "tsx server/providers/speechJobExecution.test.ts",
     "test:speech-asset-storage": "tsx server/providers/speechAssetStorage.test.ts",
-    "test:project-ownership": "tsx server/projectOwnership.test.ts"
+    "test:project-ownership": "tsx server/projectOwnership.test.ts",
+    "test:job-project-access": "tsx server/jobProjectAccess.test.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

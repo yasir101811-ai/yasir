@@ -10,6 +10,7 @@ import { initializeApp as initializeAdminApp, getApps as getAdminApps, getApp as
 import { getAuth as getAdminAuth } from 'firebase-admin/auth';
 import { getFirestore as getAdminFirestore } from 'firebase-admin/firestore';
 import { verifyProjectOwnership } from './server/projectOwnership.ts';
+import { getAuthorizedUserJob } from './server/jobProjectAccess.ts';
 import {
   FREE_MODE_DAILY_LIMIT,
   FREE_TIER_MODELS,
@@ -405,13 +406,15 @@ async function startServer() {
       res.status(400).json({ error: 'Invalid job ID.' });
       return;
     }
-    const job = await getUserJob(req.uid!, req.params.id);
-    if (!job) {
-      res.status(404).json({ error: 'Job not found.' });
+    const access = await getAuthorizedUserJob(
+      req.uid!, req.params.id, getUserJob,
+      (projectId) => ensureProjectOwner(req, res, projectId),
+    );
+    if (!access.ok) {
+      if (access.reason === 'not_found') res.status(404).json({ error: 'Job not found.' });
       return;
     }
-    if (!await ensureProjectOwner(req, res, job.projectId)) return;
-    res.json({ job });
+    res.json({ job: access.job });
   });
 
   app.post('/api/jobs/:id/retry', requireAuth, async (req: AuthenticatedRequest, res) => {
@@ -422,12 +425,14 @@ async function startServer() {
     try {
       // Check the user-scoped job and its current Firestore project owner
       // before retryUserJob can reserve quota or mutate the persisted job.
-      const existingJob = await getUserJob(req.uid!, req.params.id);
-      if (!existingJob) {
-        res.status(404).json({ error: 'Job not found.' });
+      const access = await getAuthorizedUserJob(
+        req.uid!, req.params.id, getUserJob,
+        (projectId) => ensureProjectOwner(req, res, projectId),
+      );
+      if (!access.ok) {
+        if (access.reason === 'not_found') res.status(404).json({ error: 'Job not found.' });
         return;
       }
-      if (!await ensureProjectOwner(req, res, existingJob.projectId)) return;
       const job = await retryUserJob(req.uid!, req.params.id);
       res.json({ job, usage: getUserUsage(req.uid!) });
     } catch (err) {
@@ -443,12 +448,14 @@ async function startServer() {
     try {
       // Verify Firestore ownership before cancelUserJob changes job state or
       // releases any quota reservations.
-      const existingJob = await getUserJob(req.uid!, req.params.id);
-      if (!existingJob) {
-        res.status(404).json({ error: 'Job not found.' });
+      const access = await getAuthorizedUserJob(
+        req.uid!, req.params.id, getUserJob,
+        (projectId) => ensureProjectOwner(req, res, projectId),
+      );
+      if (!access.ok) {
+        if (access.reason === 'not_found') res.status(404).json({ error: 'Job not found.' });
         return;
       }
-      if (!await ensureProjectOwner(req, res, existingJob.projectId)) return;
       const job = await cancelUserJob(req.uid!, req.params.id);
       res.json({ job });
     } catch (err) {

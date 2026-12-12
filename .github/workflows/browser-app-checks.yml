@@ -124,6 +124,8 @@ jobs:
         run: npm run test:asset-registration-recovery
       - name: Test Firestore project ownership enforcement
         run: npm run test:project-ownership
+      - name: Test owner-scoped job access before read or mutation
+        run: npm run test:job-project-access
       - name: Test asset deletion HTTP response mapping
         run: npm run test:asset-deletion-http
       - name: Test lossless story text extraction

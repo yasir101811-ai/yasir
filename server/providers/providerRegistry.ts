@@ -75,15 +75,17 @@ export function getProviderMatrix(): ProviderStatus[] {
     {
       id: 'tts-provider',
       modality: 'tts',
-      name: 'Urdu Voice-Over (TTS)',
-      configured: Boolean(localTtsUrl),
+      name: 'Gemini Free-Tier TTS Candidate (Urdu support unverified)',
+      configured: Boolean(localTtsUrl || hasGeminiKey),
       connected: false,
-      freeTierEligible: Boolean(localTtsUrl),
-      modelOrEndpoint: localTtsUrl || 'Disabled in Free Mode (no Urdu TTS provider connected)',
+      freeTierEligible: true,
+      modelOrEndpoint: localTtsUrl || (hasGeminiKey ? 'gemini-3.8-flash-tts' : 'gemini-3.8-flash-tts (GEMINI_API_KEY required)'),
       statusMessage: localTtsUrl
-        ? `Custom local TTS endpoint configured at ${localTtsUrl}; no compatible generation test has verified it.`
-        : 'Urdu TTS is unavailable in Free Mode. Dialogue scripts, speaker IDs, emotions, and manual WAV/MP3 uploads remain active.',
-      hardwareNote: 'Local neural Urdu TTS / XTTS-v2 requires 4-8 GB VRAM or fast multi-core CPU.',
+        ? `Custom local TTS endpoint configured at ${localTtsUrl}; no compatible Urdu generation test has verified it.`
+        : hasGeminiKey
+          ? 'Gemini 3.8 Flash TTS is listed with free standard-tier pricing, but API access and Urdu language quality/support have not been verified for this account. No audio generation is connected yet.'
+          : 'Gemini 3.8 Flash TTS is listed with free standard-tier pricing. Configure GEMINI_API_KEY, then verify account access and Urdu output before enabling voice generation.',
+      hardwareNote: 'Cloud TTS candidate; no local GPU required. Urdu support and speaker consistency require real-audio acceptance tests.',
     },
     {
       id: 'lipsync-provider',

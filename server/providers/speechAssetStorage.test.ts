@@ -14,7 +14,7 @@ function wav(): Buffer {
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'dastaan-speech-assets-'));
 try {
  fs.mkdirSync(path.join(root,'assets'));
- const persist=createOwnerScopedSpeechAssetPersister({baseDir:root,ownerId:'user_123',createAssetId:()=> 'speech_asset_1'});
+ const persist=createOwnerScopedSpeechAssetPersister({baseDir:root,ownerId:'user_123',verifyProjectOwner:(owner,project)=>owner==='user_123' && project==='project_1',createAssetId:()=> 'speech_asset_1'});
  const request={projectId:'project_1',episodeId:'episode_1',sceneId:'scene_1',permanentCharacterCode:'CHAR_001',voiceProfileId:'voice_001',voiceProfileRevision:3,language:'ur-PK',text:'السلام علیکم',voice:'Kore',speakerIdentityKey:'a'.repeat(64)};
  const audio={bytes:wav(),mimeType:'audio/wav' as const,model:'gemini-3.8-flash-tts' as const};
  const result=await persist({request,audio}); assert.equal(result.assetId,'speech_asset_1');
@@ -29,8 +29,14 @@ try {
  await assert.rejects(persist({request:{...request,sceneId:'../bad'},audio}),/identity metadata/);
  await assert.rejects(persist({request,audio:{...audio,model:'unverified-model' as typeof audio.model}}),/Gemini WAV/);
  await assert.rejects(persist({request,audio:{...audio,bytes:Buffer.alloc(MAX_TTS_AUDIO_BYTES+1)}}),/size/);
- assert.throws(()=>createOwnerScopedSpeechAssetPersister({baseDir:root,ownerId:'../bad'}),/owner ID/);
- const bad=createOwnerScopedSpeechAssetPersister({baseDir:root,ownerId:'user_123',createAssetId:()=> '../bad'});
+ assert.throws(()=>createOwnerScopedSpeechAssetPersister({baseDir:root,ownerId:'../bad',verifyProjectOwner:()=>true}),/owner ID/);
+ const deniedRoot=path.join(root,'denied');
+ const denied=createOwnerScopedSpeechAssetPersister({baseDir:deniedRoot,ownerId:'user_123',verifyProjectOwner:()=>false});
+ await assert.rejects(denied({request,audio}),/ownership could not be verified/);
+ assert.equal(fs.existsSync(path.join(deniedRoot,'assets')),false);
+ const unavailable=createOwnerScopedSpeechAssetPersister({baseDir:path.join(root,'offline'),ownerId:'user_123',verifyProjectOwner:()=>{throw new Error('Firestore offline');}});
+ await assert.rejects(unavailable({request,audio}),/ownership could not be verified/);
+ const bad=createOwnerScopedSpeechAssetPersister({baseDir:root,ownerId:'user_123',verifyProjectOwner:()=>true,createAssetId:()=> '../bad'});
  await assert.rejects(bad({request,audio}),/invalid ID/);
  console.log('Owner-scoped speech asset tests passed: WAV structure, size, model, metadata and path validation.');
 } finally { fs.rmSync(root,{recursive:true,force:true}); }

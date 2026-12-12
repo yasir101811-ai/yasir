@@ -134,7 +134,7 @@ service cloud.firestore {
         && (!('additionalRefAssetIds' in data) || (data.additionalRefAssetIds is list && data.additionalRefAssetIds.size() <= 6 && (data.additionalRefAssetIds.size() == 0 || data.additionalRefAssetIds[0] is string)))
         && (!('additionalRefAssetHashes' in data) || (
           data.additionalRefAssetHashes is map
-          && data.additionalRefAssetHashes.size() <= 6
+          && data.additionalRefAssetHashes.keys().size() <= 6
           && data.additionalRefAssetHashes.keys().hasOnly(data.additionalRefAssetIds)
         ))
         && data.continuityLocked is bool

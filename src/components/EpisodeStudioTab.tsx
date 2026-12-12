@@ -603,7 +603,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
         {showNewEp && (
           <form onSubmit={handleCreateEpisode} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-              Create Episode #{episodes.length + 1} Manually
+              {lang === 'ur' ? `قسط نمبر ${episodes.length + 1} دستی طور پر بنائیں` : `Create Episode #${episodes.length + 1} Manually`}
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <input
@@ -637,14 +637,14 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                 onClick={() => setShowNewEp(false)}
                 className="px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg"
               >
-                Cancel
+                {lang === 'ur' ? 'منسوخ کریں' : 'Cancel'}
               </button>
               <button
                 type="submit"
                 disabled={creatingEp}
                 className="px-4 py-2 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg"
               >
-                {creatingEp ? 'Creating...' : 'Create Episode'}
+                {creatingEp ? (lang === 'ur' ? 'بنائی جا رہی ہے...' : 'Creating...') : (lang === 'ur' ? 'قسط بنائیں' : 'Create Episode')}
               </button>
             </div>
           </form>
@@ -655,10 +655,10 @@ export const EpisodeStudioTab: React.FC<Props> = ({
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
               <div>
                 <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                  Episode {activeEpisode.episodeNumber}: {activeEpisode.title}
+                  {lang === 'ur' ? `قسط ${activeEpisode.episodeNumber}: ${activeEpisode.title}` : `Episode ${activeEpisode.episodeNumber}: ${activeEpisode.title}`}
                 </h3>
                 <div className="text-xs text-slate-500 dark:text-slate-400">
-                  Target: {activeEpisode.targetDurationMinutes || desiredMinutes} min · {scenes.length} scenes · Source: {activeEpisode.aiModelUsed}
+                  {lang === 'ur' ? 'دورانیہ:' : 'Target:'} {activeEpisode.targetDurationMinutes || desiredMinutes} {lang === 'ur' ? 'منٹ' : 'min'} · {scenes.length} {lang === 'ur' ? 'مناظر' : 'scenes'} · {lang === 'ur' ? 'ماخذ:' : 'Source:'} {activeEpisode.aiModelUsed}
                 </div>
               </div>
               <button
@@ -667,14 +667,14 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                 disabled={savingEp}
                 className="px-4 py-2 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg"
               >
-                {savingEp ? 'Saving...' : 'Save Episode'}
+                {savingEp ? (lang === 'ur' ? 'محفوظ ہو رہی ہے...' : 'Saving...') : (lang === 'ur' ? 'قسط محفوظ کریں' : 'Save Episode')}
               </button>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                  Episode Synopsis
+                  {lang === 'ur' ? 'قسط کا خلاصہ' : 'Episode Synopsis'}
                 </label>
                 <textarea
                   rows={4}
@@ -686,13 +686,13 @@ export const EpisodeStudioTab: React.FC<Props> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                  Director Notes / AI Instructions
+                  {lang === 'ur' ? 'ہدایت کار کے نوٹس / AI ہدایات' : 'Director Notes / AI Instructions'}
                 </label>
                 <textarea
                   rows={4}
                   value={directionNotes}
                   onChange={(e) => setDirectionNotes(e.target.value)}
-                  placeholder="Optional instructions for free-tier story-to-episode breakdown..."
+                  placeholder={lang === 'ur' ? 'مفت سہولت میں کہانی کو اقساط میں تقسیم کرنے کے لیے اختیاری ہدایات...' : 'Optional instructions for free-tier story-to-episode breakdown...'}
                   className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
                 />
               </div>

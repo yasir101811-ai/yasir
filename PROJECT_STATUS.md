@@ -6,6 +6,14 @@ Operating constraint: **Strict Free Mode** — no paid API usage, billing activa
 Delivery target: **Chrome browser only** on desktop/laptop and mobile. No PWA install flow, APK, or desktop installer.
 
 ## Latest verification update — 2026-12-12
+## Latest verification update — 2026-12-12 (CI refresh)
+
+- Latest CI run `48932431065` completed successfully on documentation commit `f5db520e058a8ad85702908336b700c99bdec34e`: **44/44 workflow steps passed**.
+- The run includes application type-checking, Firestore rules lint and emulator tests, story analysis/chunk worker/quota/recovery tests, character identity/reference integrity, ZIP restore, media ownership/deletion checks, browser production build, Docker image build, and the running-container `/api/health` smoke test.
+- This is CI verification only; it does not constitute live Chrome acceptance, live Firebase account validation, free AI-provider entitlement, durable hosting, or a published website.
+- PR #1 remains open and Draft; `main` remains untouched. No merge, deployment, billing activation, or paid service use occurred.
+- Release state remains **NOT READY FOR PRODUCTION** until the external release gates below are completed.
+
 
 - The latest branch CI run `48931787469` completed successfully on commit `b0d9a10a673d56661a3bb2582677c2e18a4c2a52`: **44/44 workflow steps passed**.
 - This run includes the dedicated Firestore Security Rules lint step, TypeScript, all configured story/quota/recovery/identity/ZIP/media security tests, browser production build, Docker image build, and a running-container `/api/health` smoke test.

@@ -145,6 +145,11 @@ export default function App() {
 
   useEffect(() => {
     localStorage.setItem('dastaan_lang', lang);
+    // Keep document-level language and direction in sync with the selected UI.
+    // This improves screen-reader pronunciation and native RTL behavior beyond
+    // the app shell (dialogs, browser-managed controls, and portal content).
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ur' ? 'rtl' : 'ltr';
   }, [lang]);
 
   const [health, setHealth] = useState<{

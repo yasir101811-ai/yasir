@@ -271,7 +271,7 @@ export default function App() {
       setSelectedEpisodeId(eps[0].id);
     }
     const totalBytes = ast.reduce((s, a) => s + (a.byteSize || 0), 0);
-    await ensureUserProfile(totalBytes, capabilities?.dailyUsed ?? 0).catch(() => null);
+    await ensureUserProfile(totalBytes, capabilities?.dailyUsed).catch(() => null);
   }, [activeProject, selectedEpisodeId, capabilities?.dailyUsed]);
 
   const refreshJobs = useCallback(async () => {

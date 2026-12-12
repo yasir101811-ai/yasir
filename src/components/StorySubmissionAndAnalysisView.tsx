@@ -346,7 +346,7 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
                 onChange={(e) => setAiModelChoice(e.target.value as FreeTierModel)}
                 className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs font-mono text-slate-900 dark:text-slate-100"
               >
-                <option value="gemini-4-hydrogen">gemini-4-hydrogen (Free Tier)</option>
+                <option value="gemini-4-hydrogen">gemini-4-hydrogen (Free Mode · account access unverified)</option>
                 
                 <option value="local-llm">local-llm (Self-hosted LOCAL_LLM_BASE_URL)</option>
               </select>

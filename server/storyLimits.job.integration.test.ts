@@ -20,8 +20,8 @@ try {
   const jobs = await import('./jobStore.ts');
   const quota = await import('./freeTierPolicy.ts');
   const ownerId = 'oversized-story-integration-user';
-  const story = 'اصل کہانی کا آغاز۔\n\n' + 'Story continuity detail. '.repeat(5000);
-  assert.ok(story.length > 100_000);
+  const story = 'اصل کہانی کا آغاز۔\n\n' + 'Story continuity detail. '.repeat(8000);
+  assert.ok(story.length > 180_000);
 
   await assert.rejects(
     jobs.enqueueJob({
@@ -48,7 +48,7 @@ try {
   assert.equal(quota.getUserUsage(ownerId).reserved, 0);
   assert.equal(providerCalls, 0);
 
-  console.log('Oversized story job integration test passed: rejected before persistence, quota reservation, or provider call.');
+  console.log('Over-180k story job integration test passed: rejected before persistence, quota reservation, or provider call.');
 } finally {
   globalThis.fetch = originalFetch;
   if (originalLocalUrl === undefined) delete process.env.LOCAL_LLM_BASE_URL;

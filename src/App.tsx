@@ -217,7 +217,7 @@ export default function App() {
       setProjects(list);
       if (caps) {
         setCapabilities(caps);
-        await ensureUserProfile(undefined, caps.dailyUsed).catch(() => null);
+        await ensureUserProfile().catch(() => null);
       } else {
         // Project assets have not loaded yet; preserve the last known storage total.
         await ensureUserProfile().catch(() => null);
@@ -272,7 +272,7 @@ export default function App() {
       setSelectedEpisodeId(eps[0].id);
     }
     const totalBytes = ast.reduce((s, a) => s + (a.byteSize || 0), 0);
-    await ensureUserProfile(totalBytes, capabilities?.dailyUsed).catch(() => null);
+    await ensureUserProfile().catch(() => null);
   }, [activeProject, selectedEpisodeId, capabilities?.dailyUsed]);
 
   const refreshJobs = useCallback(async () => {

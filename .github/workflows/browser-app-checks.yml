@@ -40,7 +40,7 @@ jobs:
           exit 1
       - name: Type-check application
         run: npm run lint
-      - name: Test API response parsing
+      - name: Test honest AI provider availability reporting\n        run: npm run test:provider-registry\n      - name: Test API response parsing
         run: npm run test:api-response
       - name: Test actionable Google Sign-In error guidance
         run: npm run test:google-signin-errors

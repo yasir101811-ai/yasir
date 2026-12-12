@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+import {
+  decodeVerifiedWav,
+  generateGeminiSpeech,
+  MAX_TTS_AUDIO_BYTES,
+  MAX_TTS_TEXT_CHARACTERS,
+  validateSpeechRequest,
+} from './ttsProvider.ts';
+
+function wav(): Buffer {
+  const bytes = Buffer.alloc(44);
+  bytes.write('RIFF', 0, 'ascii');
+  bytes.writeUInt32LE(36, 4);
+  bytes.write('WAVE', 8, 'ascii');
+  bytes.write('fmt ', 12, 'ascii');
+  bytes.writeUInt32LE(16, 16);
+  bytes.writeUInt16LE(1, 20);
+  bytes.writeUInt16LE(1, 22);
+  bytes.writeUInt32LE(24000, 24);
+  bytes.writeUInt32LE(48000, 28);
+  bytes.writeUInt16LE(2, 32);
+  bytes.writeUInt16LE(16, 34);
+  bytes.write('data', 36, 'ascii');
+  bytes.writeUInt32LE(0, 40);
+  return bytes;
+}
+
+assert.deepEqual(validateSpeechRequest({ text: '  سلام دنیا  ', voice: 'Kore' }), {
+  text: 'سلام دنیا',
+  voice: 'Kore',
+});
+assert.throws(() => validateSpeechRequest({ text: '', voice: 'Kore' }), /1 to 4000/);
+assert.throws(() => validateSpeechRequest({ text: 'x'.repeat(MAX_TTS_TEXT_CHARACTERS + 1), voice: 'Kore' }), /1 to 4000/);
+assert.throws(() => validateSpeechRequest({ text: 'hello', voice: '../bad' }), /voice name/);
+assert.throws(() => validateSpeechRequest({ text: 'hello', voice: 'Kore', style: 'x'.repeat(201) }), /200 characters/);
+assert.throws(() => decodeVerifiedWav('not base64!'), /invalid base64/);
+assert.throws(() => decodeVerifiedWav(Buffer.from('not a wav').toString('base64')), /valid WAV/);
+assert.ok(MAX_TTS_AUDIO_BYTES > 0);
+
+const expected = wav();
+let captured: unknown;
+const generated = await generateGeminiSpeech(
+  { text: 'السلام علیکم', voice: 'Kore', style: 'warm and calm' },
+  {
+    interactions: {
+      async create(input: unknown) {
+        captured = input;
+        return { output_audio: { data: expected.toString('base64'), mime_type: 'audio/wav' } };
+      },
+    },
+  },
+);
+assert.equal(generated.mimeType, 'audio/wav');
+assert.equal(generated.model, 'gemini-3.8-flash-tts');
+assert.deepEqual(generated.bytes, expected);
+assert.ok(captured && typeof captured === 'object');
+assert.equal((captured as { model: string }).model, 'gemini-3.8-flash-tts');
+
+await assert.rejects(
+  generateGeminiSpeech({ text: 'hello', voice: 'Kore' }, {
+    interactions: { async create() { return { output_audio: { data: wav().toString('base64'), mime_type: 'audio/mpeg' } }; } },
+  }),
+  /Unsupported TTS audio MIME type/,
+);
+
+console.log('TTS provider adapter tests passed (request bounds, base64/WAV verification, SDK request, and MIME rejection).');

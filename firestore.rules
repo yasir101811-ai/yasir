@@ -104,7 +104,7 @@ service cloud.firestore {
           'wardrobeContinuity', 'speakingStyle', 'relationships', 'characterDevelopment',
           'voiceProfileName', 'voiceTone', 'voiceDeliveryStyle', 'voiceProviderRef', 'voiceConsentVerified',
           'referenceAssetId', 'referenceAssetHash', 'referenceImageName', 'additionalRefAssetIds',
-          'continuityLocked', 'rightsAuthorized', 'createdAt', 'updatedAt'
+          'additionalRefAssetHashes', 'continuityLocked', 'rightsAuthorized', 'createdAt', 'updatedAt'
         ])
         && data.id == characterId
         && data.projectId == projectId
@@ -132,6 +132,11 @@ service cloud.firestore {
         && (!('referenceAssetHash' in data) || (data.referenceAssetHash is string && data.referenceAssetHash.size() <= 128))
         && (!('referenceImageName' in data) || (data.referenceImageName is string && data.referenceImageName.size() <= 255))
         && (!('additionalRefAssetIds' in data) || (data.additionalRefAssetIds is list && data.additionalRefAssetIds.size() <= 6 && (data.additionalRefAssetIds.size() == 0 || data.additionalRefAssetIds[0] is string)))
+        && (!('additionalRefAssetHashes' in data) || (
+          data.additionalRefAssetHashes is map
+          && data.additionalRefAssetHashes.size() <= 6
+          && data.additionalRefAssetHashes.keys().hasOnly(data.additionalRefAssetIds)
+        ))
         && data.continuityLocked is bool
         && data.rightsAuthorized is bool;
     }
@@ -325,7 +330,7 @@ service cloud.firestore {
             || (
               incoming().diff(existing()).affectedKeys().hasOnly([
                 'relationships', 'characterDevelopment', 'continuityLocked',
-                'rightsAuthorized', 'additionalRefAssetIds', 'updatedAt'
+                'rightsAuthorized', 'additionalRefAssetIds', 'additionalRefAssetHashes', 'updatedAt'
               ])
               && (
                 !('additionalRefAssetIds' in existing())
@@ -333,6 +338,13 @@ service cloud.firestore {
                   'additionalRefAssetIds' in incoming()
                   && incoming().additionalRefAssetIds.size() >= existing().additionalRefAssetIds.size()
                   && incoming().additionalRefAssetIds.hasAll(existing().additionalRefAssetIds)
+                )
+              )
+              && (
+                !('additionalRefAssetHashes' in existing())
+                || (
+                  'additionalRefAssetHashes' in incoming()
+                  && incoming().additionalRefAssetHashes.keys().hasAll(existing().additionalRefAssetHashes.keys())
                 )
               )
             )

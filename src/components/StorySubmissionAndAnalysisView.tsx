@@ -310,7 +310,7 @@ export const StorySubmissionAndAnalysisView: React.FC<Props> = ({
               <span>
                 {extractedPreviewReady
                   ? `Extracted Text Review (${sourceFileName})`
-                  : '{isUrdu ? 'ڈرامے کی مکمل اصل کہانی (اردو اور انگریزی دستیاب · مسودہ خودکار محفوظ)' : 'Complete Original Drama Story (Urdu & English supported · Draft autosaved locally)'}'}
+                  : (isUrdu ? 'ڈرامے کی مکمل اصل کہانی (اردو اور انگریزی دستیاب · مسودہ خودکار محفوظ)' : 'Complete Original Drama Story (Urdu & English supported · Draft autosaved locally)')}
               </span>
               <span className="font-mono tabular-nums">
                 {wordCount.toLocaleString()} words · {storyDraft.length.toLocaleString()} / 180,000 chars

@@ -53,4 +53,13 @@ const modified = new TextEncoder().encode('modified media');
 await assert.rejects(async () => verifyBrowserProjectPack(await makeZip(modified)), /SHA-256|media file|میڈیا فائل/i);
 await assert.rejects(async () => verifyBrowserProjectPack(await makeZip(bytes, '../escape.txt')), /unsafe|غیر محفوظ/i);
 
+// A highly compressible entry larger than the per-file expanded-size limit
+// must be rejected from central-directory metadata before entry decompression.
+const oversizedZip = new JSZip();
+oversizedZip.file('oversized.bin', new Uint8Array(35 * 1024 * 1024 + 1));
+oversizedZip.file('small.txt', 'small');
+const oversizedBlob = await oversizedZip.generateAsync({ type: 'blob' });
+const oversizedFile = new File([oversizedBlob], 'oversized.zip', { type: 'application/zip' });
+await assert.rejects(async () => verifyBrowserProjectPack(oversizedFile), /35 MB/);
+
 console.log('Browser ZIP restore verification tests passed.');

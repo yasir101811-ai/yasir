@@ -42,9 +42,9 @@ assert.throws(() => decodeVerifiedWav(malformedWav.toString('base64')), /structu
 const truncatedWav = wav();
 truncatedWav.writeUInt32LE(100, 40);
 assert.throws(() => decodeVerifiedWav(truncatedWav.toString('base64')), /chunk outside the file boundary/);
-const emptyWav = wav();
+const emptyWav = wav().subarray(0, 44);
 emptyWav.writeUInt32LE(0, 40);
-emptyWav.writeUInt32LE(44, 4);
+emptyWav.writeUInt32LE(36, 4);
 assert.throws(() => decodeVerifiedWav(emptyWav.toString('base64')), /incomplete WAV audio stream/);
 assert.ok(MAX_TTS_AUDIO_BYTES > 0);
 

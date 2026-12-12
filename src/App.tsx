@@ -926,6 +926,7 @@ export default function App() {
                   />
                 ) : activeSection === 'dashboard' || activeSection === 'dramas' ? (
                   <DashboardAndDramasView
+                    lang={lang}
                     mode={activeSection}
                     projects={projects}
                     activeProject={activeProject}

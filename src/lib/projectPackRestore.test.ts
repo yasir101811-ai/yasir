@@ -72,6 +72,13 @@ const identityConsistent = await verifyBrowserProjectPack(await makeZip(
 assert.equal(identityConsistent.snapshot.episodes.length, 1);
 
 await assert.rejects(async () => verifyBrowserProjectPack(await makeZip(
+  bytes, undefined, snapshot.assets, snapshot.characters,
+  [{ id: 'old_ep_1', episodeNumber: 1, scenes: [{ sceneNumber: 1, characterReferenceBindings: [{
+    ...matchingSceneBinding, additionalRefAssetHashes: { 'unregistered-ref': 'a'.repeat(64) },
+  }] }] }],
+)), /غیر متعلقہ اضافی ریفرنس hash/);
+
+await assert.rejects(async () => verifyBrowserProjectPack(await makeZip(
   bytes, undefined, snapshot.assets,
   [...snapshot.characters, { id: 'old_char_2', permanentCharacterCode: 'char-001', continuityLocked: false }],
 )), /مستقل کوڈ خالی یا دہرایا گیا/);

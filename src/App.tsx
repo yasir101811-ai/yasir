@@ -67,6 +67,7 @@ import { JobsAndFilesView } from './components/JobsAndFilesView';
 import { SystemViews } from './components/SystemViews';
 import { FreeModeConfirmModal } from './components/FreeModeConfirmModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { getGoogleSignInErrorMessage } from './lib/googleSignInErrors';
 
 export type StudioSection =
   | 'dashboard'
@@ -330,7 +331,7 @@ export default function App() {
     try {
       await signInWithGoogle();
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Google Sign-In failed.');
+      setAuthError(getGoogleSignInErrorMessage(err));
     }
   };
 

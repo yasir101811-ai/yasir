@@ -83,6 +83,8 @@ jobs:
         run: npm run test:export-asset-integrity
       - name: Test project pack manifest and media integrity
         run: npm run test:project-pack-integrity
+      - name: Test browser ZIP restore validation
+        run: npm run test:browser-project-pack
       - name: Test asset filesystem path safety
         run: npm run test:asset-filesystem
       - name: Test lossless story text extraction

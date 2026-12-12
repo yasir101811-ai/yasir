@@ -49,8 +49,20 @@ export function deleteOwnedAssetFiles(input: {
   if (!assertRealDirectoryIfPresent(projectDir)) return 'absent';
   const filePath = resolveAssetPath(projectDir, `${assetId}.bin`);
   const metaPath = resolveAssetPath(projectDir, `${assetId}.meta.json`);
-  const hasFile = fs.existsSync(filePath);
-  const hasMeta = fs.existsSync(metaPath);
+  // lstat detects dangling symlinks too; existsSync follows links and reports
+  // false for a broken link, which could otherwise leave an orphaned path behind.
+  const pathExists = (target: string): boolean => {
+    try {
+      fs.lstatSync(target);
+      return true;
+    } catch (error) {
+      if (error instanceof Error && 'code' in error &&
+          (error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+      throw error;
+    }
+  };
+  const hasFile = pathExists(filePath);
+  const hasMeta = pathExists(metaPath);
   if (!hasFile && !hasMeta) return 'absent';
   if (!hasMeta) throw new Error('Asset metadata is missing; refusing unsafe cleanup.');
 

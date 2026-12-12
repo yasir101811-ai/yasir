@@ -575,6 +575,13 @@ async function startServer() {
         includeAssets?: Array<{ assetId: string; fileName: string; folder?: string; kind?: string; mimeType?: string; byteSize?: number; sha256?: string; characterId?: string; episodeId?: string; rightsAuthorized?: boolean; archived?: boolean; sourceType?: string; dramaOrder?: number; episodeOrder?: number; sceneOrder?: number; clipOrder?: number; durationSeconds?: number }>;
       };
 
+      // Keep the body shape narrowed for the ZIP builder; authorization itself
+      // has already been completed by createProjectExportAuthorizationMiddleware.
+      if (!project || !isValidSafeId(project.id)) {
+        res.status(400).json({ error: 'Valid project object is required.' });
+        return;
+      }
+
       // Refuse export if any character or saved scene identity reference
       // is missing, unverified, belongs to another owner, or has changed.
       const projectDir = resolveConfinedPath(ASSETS_BASE_DIR, req.uid!, project.id);

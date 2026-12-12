@@ -40,7 +40,8 @@
     "test:single-instance-lock": "tsx server/singleInstanceLock.test.ts",
     "test:storage-diagnostics": "tsx server/storageDiagnostics.test.ts",
     "test:project-pack-integrity": "tsx server/projectPackIntegrity.test.ts",
-    "test:browser-project-pack": "tsx src/lib/projectPackRestore.test.ts"
+    "test:browser-project-pack": "tsx src/lib/projectPackRestore.test.ts",
+    "test:asset-deletion": "tsx server/assetDeletion.test.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

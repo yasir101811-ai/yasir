@@ -7,9 +7,11 @@ Delivery target: **Chrome browser only** on desktop/laptop and mobile. No PWA in
 
 ## Current active checkpoint (2026-12-12)
 
-- Active branch: `audit/production-readiness-2026-12-11`; current head: `1493f43d50eff845725c759e64881327451ae059`.
+- Active branch: `audit/production-readiness-2026-12-11`; current head: `97892426e80c5b98203d22cd667ac60234b02070`.
 - Draft PR #1 remains open. `main` is untouched. No deployment has been performed.
-- Latest Push CI run `48925578894` and PR CI run `48925582312` are in progress; do not mark this head green until both finish.
+- Latest PR CI run `48925970375` is in progress at dependency installation; do not mark this head green until it completes. Earlier runs on superseded commits are not proof for this head.
+- CI now avoids redundant push checks on the audit branch (PR checks remain enabled; main push checks remain enabled) and uses a PR-number concurrency group to cancel superseded checks.
+- Added `server/assetDeletion.ts` as a separately tested owner-verified media deletion helper. It validates owner/project/asset identifiers, confirms owner/project/asset metadata, refuses missing metadata and symlinked/special files, and now refuses symlinked storage directories. `server/assetDeletion.test.ts` covers absent/idempotent deletion, successful deletion, owner mismatch, missing metadata, traversal identifiers, file symlinks, and directory symlinks. CI runs `npm run test:asset-deletion`.
 - ZIP Restore now checks the declared expanded size from ZIP central-directory metadata before extracting entries. JSZip's eager CRC pre-scan is disabled because it can decompress entries before those limits are applied; each extracted file is still verified against the SHA-256 manifest.
 - Added a browser test with a highly compressible entry larger than the 35 MiB per-file limit; it must be rejected before entry extraction.
 - ZIP Restore failure cleanup now attempts to remove uploaded media through an authenticated, owner-metadata-verified DELETE endpoint, remove corresponding Firestore asset records, and delete the partially restored project. If cleanup itself fails, the UI reports the cleanup error. The underlying restore routine also removes a partially created project if character/episode restoration fails before returning its ID.

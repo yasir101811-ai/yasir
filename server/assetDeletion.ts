@@ -1,0 +1,52 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { readRegularAssetFile } from './assetFilesystem.ts';
+
+export type AssetDeletionResult = 'deleted' | 'absent';
+
+function resolveAssetPath(baseDir: string, ...segments: string[]): string {
+  const resolved = path.resolve(baseDir, ...segments);
+  const normalizedBase = path.resolve(baseDir) + path.sep;
+  if (!resolved.startsWith(normalizedBase)) {
+    throw new Error('Invalid asset path outside storage boundary.');
+  }
+  return resolved;
+}
+
+export function deleteOwnedAssetFiles(input: {
+  baseDir: string;
+  ownerId: string;
+  projectId: string;
+  assetId: string;
+}): AssetDeletionResult {
+  const { baseDir, ownerId, projectId, assetId } = input;
+  if (!ownerId || !/^[a-zA-Z0-9_-]{1,128}$/.test(projectId) ||
+      !/^[a-zA-Z0-9_-]{1,128}$/.test(assetId)) {
+    throw new Error('Invalid asset ownership or identifier.');
+  }
+
+  const projectDir = resolveAssetPath(baseDir, ownerId, projectId);
+  const filePath = resolveAssetPath(projectDir, `${assetId}.bin`);
+  const metaPath = resolveAssetPath(projectDir, `${assetId}.meta.json`);
+  const hasFile = fs.existsSync(filePath);
+  const hasMeta = fs.existsSync(metaPath);
+  if (!hasFile && !hasMeta) return 'absent';
+  if (!hasMeta) throw new Error('Asset metadata is missing; refusing unsafe cleanup.');
+
+  const meta = JSON.parse(readRegularAssetFile(metaPath).toString('utf8')) as {
+    assetId?: unknown;
+    projectId?: unknown;
+    ownerId?: unknown;
+  };
+  if (meta.assetId !== assetId || meta.projectId !== projectId || meta.ownerId !== ownerId) {
+    throw new Error('Asset ownership metadata does not authorize deletion.');
+  }
+
+  if (hasFile) {
+    const stat = fs.lstatSync(filePath);
+    if (!stat.isFile()) throw new Error('Asset binary must be a regular file.');
+    fs.unlinkSync(filePath);
+  }
+  fs.unlinkSync(metaPath);
+  return 'deleted';
+}

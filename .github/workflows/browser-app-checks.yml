@@ -122,6 +122,8 @@ jobs:
         run: npm run test:asset-deletion
       - name: Test ambiguous asset registration recovery identity
         run: npm run test:asset-registration-recovery
+      - name: Test Firestore project ownership enforcement
+        run: npm run test:project-ownership
       - name: Test asset deletion HTTP response mapping
         run: npm run test:asset-deletion-http
       - name: Test lossless story text extraction

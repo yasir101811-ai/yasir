@@ -108,7 +108,7 @@ export const FreeModeConfirmModal: React.FC<Props> = ({
             disabled={submitting}
             className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
           >
-            Cancel
+            {lang === 'ur' ? 'منسوخ کریں' : 'Cancel'}
           </button>
           <button
             type="button"

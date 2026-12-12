@@ -1,5 +1,18 @@
 type VerifyReference = (assetId: unknown, expectedHash: unknown, label: string) => void;
 
+function validateReferenceIds(primaryId: unknown, additionalIds: unknown, label: string): string[] {
+  if (additionalIds !== undefined && !Array.isArray(additionalIds)) {
+    throw new Error(`Export blocked: ${label} has an invalid additional reference list.`);
+  }
+  const ids = (additionalIds ?? []) as unknown[];
+  if (ids.length > 6 || ids.some((id) => typeof id !== 'string' || !id.trim())
+    || new Set(ids).size !== ids.length
+    || (typeof primaryId === 'string' && ids.includes(primaryId))) {
+    throw new Error(`Export blocked: ${label} has duplicate or invalid reference asset IDs.`);
+  }
+  return ids as string[];
+}
+
 function validateAdditionalHashMap(
   owner: Record<string, unknown>,
   ids: unknown[],
@@ -40,12 +53,9 @@ export function validateCharacterExportReferences(
     const character = rawCharacter as Record<string, unknown>;
     const name = typeof character.name === 'string' ? character.name : 'Unnamed character';
     verifyReference(character.referenceAssetId, character.referenceAssetHash, `${name} primary portrait`);
-    const extraIds = character.additionalRefAssetIds;
-    if (extraIds !== undefined && !Array.isArray(extraIds)) {
-      throw new Error(`Export blocked: ${name} has an invalid additional reference list.`);
-    }
-    const hashes = validateAdditionalHashMap(character, (extraIds ?? []) as unknown[], name);
-    for (const assetId of (extraIds ?? []) as unknown[]) {
+    const extraIds = validateReferenceIds(character.referenceAssetId, character.additionalRefAssetIds, name);
+    const hashes = validateAdditionalHashMap(character, extraIds, name);
+    for (const assetId of extraIds) {
       const hash = typeof assetId === 'string' ? hashes[assetId] : undefined;
       verifyReference(assetId, hash, `${name} additional portrait`);
     }
@@ -79,11 +89,9 @@ export function validateCharacterExportReferences(
         }
         const label = `Episode ${episode.episodeNumber} scene ${scene.sceneNumber} character ${binding.permanentCharacterCode}`;
         verifyReference(binding.referenceAssetId, binding.referenceAssetHash, `${label} primary portrait`);
-        if (!Array.isArray(binding.additionalRefAssetIds)) {
-          throw new Error(`Export blocked: ${label} has an invalid additional reference list.`);
-        }
-        const hashes = validateAdditionalHashMap(binding, binding.additionalRefAssetIds, label);
-        for (const assetId of binding.additionalRefAssetIds) {
+        const extraIds = validateReferenceIds(binding.referenceAssetId, binding.additionalRefAssetIds, label);
+        const hashes = validateAdditionalHashMap(binding, extraIds, label);
+        for (const assetId of extraIds) {
           const hash = typeof assetId === 'string' ? hashes[assetId] : undefined;
           verifyReference(assetId, hash, `${label} additional portrait`);
         }

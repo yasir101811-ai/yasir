@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { reconstructStoryFromChunks } from './storyChunking.ts';
 
 const originalCwd = process.cwd();
 const originalFetch = globalThis.fetch;
@@ -54,6 +55,35 @@ const response = (value: unknown) => new Response(JSON.stringify({
 try {
   const jobs = await import('./jobStore.ts');
   const quota = await import('./freeTierPolicy.ts');
+
+  // The editor's exact 180k source ceiling now traverses the real JobStore
+  // enqueue/worker/quota/merge path using a deterministic local mock provider.
+  const maximumStory = 'کہانی '.repeat(30000);
+  assert.equal(maximumStory.length, 180000);
+  let maximumCalls = 0;
+  globalThis.fetch = (async () => response(providerResult(maximumCalls++))) as typeof fetch;
+  const maximumOwner = 'story-chunks-180k';
+  const maximumSubmission = await jobs.enqueueJob({
+    ownerId: maximumOwner,
+    projectId: 'project-chunks-180k',
+    jobType: 'full_story_analysis',
+    model: 'local-llm',
+    idempotencyKey: 'chunk-worker-180k',
+    payload: payload(maximumStory),
+  });
+  const maximumPlan = maximumSubmission.job.storyAnalysisPlan;
+  assert.ok(maximumPlan);
+  assert.ok(maximumPlan.chunks.length > 1 && maximumPlan.chunks.length <= 16);
+  assert.equal(reconstructStoryFromChunks(maximumPlan.chunks), maximumStory);
+  const maximumCompleted = await waitForTerminalJob(jobs.getUserJob, maximumOwner, maximumSubmission.job.id);
+  assert.equal(maximumCompleted.status, 'completed');
+  assert.equal(maximumCalls, maximumPlan.chunks.length);
+  assert.deepEqual(
+    maximumCompleted.providerCalls?.map((call: { state: string }) => call.state),
+    maximumPlan.chunks.map(() => 'succeeded'),
+  );
+  assert.equal(quota.getUserUsage(maximumOwner).used, maximumPlan.chunks.length);
+  assert.equal(quota.getUserUsage(maximumOwner).reserved, 0);
 
   // A 30k source is split into two provider calls, each saved in order and merged.
   let successCalls = 0;

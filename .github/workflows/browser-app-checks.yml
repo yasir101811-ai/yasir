@@ -87,6 +87,8 @@ jobs:
         run: npm run test:browser-project-pack
       - name: Test asset filesystem path safety
         run: npm run test:asset-filesystem
+      - name: Test owner-verified asset deletion
+        run: npm run test:asset-deletion
       - name: Test lossless story text extraction
         run: npm run test:story-extractor
       - name: Test configurable hosting port

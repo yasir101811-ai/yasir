@@ -227,12 +227,15 @@ export async function duplicateDramaProject(sourceProject: DramaProject): Promis
   const hasCharacterMediaRefs = chars.some((character) =>
     Boolean(character.referenceAssetId) || (character.additionalRefAssetIds?.length ?? 0) > 0
   );
-  const hasSceneMediaRefs = eps.some((episode) => episode.scenes.some((scene) =>
-    Boolean(scene.manualMediaAssetId) || Boolean(scene.manualAudioAssetId) ||
-    (scene.characterReferenceBindings ?? []).some((binding) =>
-      Boolean(binding.referenceAssetId) || binding.additionalRefAssetIds.length > 0
+  const hasSceneMediaRefs = eps.some((episode) =>
+    (Array.isArray(episode.scenes) ? episode.scenes : []).some((scene) =>
+      Boolean(scene.manualMediaAssetId) || Boolean(scene.manualAudioAssetId) ||
+      (Array.isArray(scene.characterReferenceBindings) ? scene.characterReferenceBindings : []).some((binding) =>
+        Boolean(binding.referenceAssetId) ||
+        (Array.isArray(binding.additionalRefAssetIds) && binding.additionalRefAssetIds.length > 0)
+      )
     )
-  ));
+  );
   assertProjectMediaCanBeDuplicated({
     assetCount: sourceAssets.length,
     hasCharacterMediaRefs,

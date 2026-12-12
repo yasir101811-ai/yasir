@@ -8,6 +8,8 @@ import crypto from 'node:crypto';
 import JSZip from 'jszip';
 import { initializeApp as initializeAdminApp, getApps as getAdminApps, getApp as getAdminApp } from 'firebase-admin/app';
 import { getAuth as getAdminAuth } from 'firebase-admin/auth';
+import { getFirestore as getAdminFirestore } from 'firebase-admin/firestore';
+import { verifyProjectOwnership } from './server/projectOwnership.ts';
 import {
   FREE_MODE_DAILY_LIMIT,
   FREE_TIER_MODELS,
@@ -47,6 +49,7 @@ const adminApp = getAdminApps().length
   ? getAdminApp()
   : initializeAdminApp({ projectId: firebaseConfig.projectId });
 const adminAuth = getAdminAuth(adminApp);
+const adminDb = getAdminFirestore(adminApp, firebaseConfig.firestoreDatabaseId);
 
 const DATA_DIR = resolveDataDirectory(process.env.DASTAAN_DATA_DIR);
 const ASSETS_BASE_DIR = path.join(DATA_DIR, 'assets');
@@ -61,6 +64,27 @@ interface AuthenticatedRequest extends Request {
 
 function isValidSafeId(val: unknown): val is string {
   return typeof val === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(val);
+}
+
+async function ensureProjectOwner(req: AuthenticatedRequest, res: Response, projectId: unknown): Promise<boolean> {
+  if (!isValidSafeId(projectId)) {
+    res.status(400).json({ error: 'Invalid projectId.' });
+    return false;
+  }
+  const result = await verifyProjectOwnership(req.uid!, projectId, async (id) => {
+    const snapshot = await adminDb.collection('projects').doc(id).get();
+    if (!snapshot.exists) return null;
+    const data = snapshot.data();
+    return typeof data?.ownerId === 'string' ? data.ownerId : null;
+  });
+  if (result.ok) return true;
+  if (result.reason === 'unavailable') {
+    console.error('Project ownership lookup failed; request denied.');
+    res.status(503).json({ error: 'Project ownership could not be verified. Please retry.' });
+    return false;
+  }
+  res.status(403).json({ error: 'Project not found or access denied.' });
+  return false;
 }
 
 function resolveConfinedPath(baseDir: string, ...segments: string[]): string {
@@ -158,6 +182,7 @@ async function startServer() {
         preserveFile?: boolean;
       };
 
+      if (preserveFile !== false && !await ensureProjectOwner(req, res, projectId)) return;
       if (!fileName || !base64Data) {
         res.status(400).json({ error: 'fileName and base64Data are required.' });
         return;
@@ -306,6 +331,7 @@ async function startServer() {
         };
       };
 
+      if (!await ensureProjectOwner(req, res, projectId)) return;
       if (confirmed !== true) {
         res.status(400).json({ error: 'Explicit user confirmation is required before running an AI job.' });
         return;
@@ -405,7 +431,7 @@ async function startServer() {
   });
 
   // Persistent Manual Asset Upload (character refs, manual MP4/WebM clips, WAV/MP3 audio, story files)
-  app.post('/api/assets/upload', requireAuth, (req: AuthenticatedRequest, res) => {
+  app.post('/api/assets/upload', requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const { projectId, assetId, fileName, mimeType, base64Data, rightsAuthorized } = req.body as {
         projectId?: string;
@@ -416,6 +442,7 @@ async function startServer() {
         rightsAuthorized?: boolean;
       };
 
+      if (!await ensureProjectOwner(req, res, projectId)) return;
       if (!isValidSafeId(projectId) || !isValidSafeId(assetId)) {
         res.status(400).json({ error: 'Invalid projectId or assetId.' });
         return;
@@ -468,9 +495,10 @@ async function startServer() {
     }
   });
 
-  app.delete('/api/assets/:projectId/:assetId', requireAuth, (req: AuthenticatedRequest, res) => {
+  app.delete('/api/assets/:projectId/:assetId', requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const { projectId, assetId } = req.params;
+      if (!await ensureProjectOwner(req, res, projectId)) return;
       if (!isValidSafeId(projectId) || !isValidSafeId(assetId)) {
         res.status(400).json({ error: 'Invalid asset parameters.' });
         return;
@@ -488,9 +516,10 @@ async function startServer() {
     }
   });
 
-  app.get('/api/assets/:projectId/:assetId/download', requireAuth, (req: AuthenticatedRequest, res) => {
+  app.get('/api/assets/:projectId/:assetId/download', requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const { projectId, assetId } = req.params;
+      if (!await ensureProjectOwner(req, res, projectId)) return;
       if (!isValidSafeId(projectId) || !isValidSafeId(assetId)) {
         res.status(400).json({ error: 'Invalid asset parameters.' });
         return;

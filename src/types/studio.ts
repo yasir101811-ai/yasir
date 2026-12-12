@@ -155,6 +155,10 @@ export interface CharacterProfile {
   relationships?: string;
   characterDevelopment?: string;
   voiceProfileName: string;
+  /** Stable project character voice identity reused across every episode. */
+  voiceProfileId?: string;
+  /** Incremented whenever the voice configuration changes. */
+  voiceProfileRevision?: number;
   voiceTone?: string;
   voiceDeliveryStyle?: VoiceDeliveryStyle | string;
   voiceProviderRef?: string;

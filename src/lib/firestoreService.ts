@@ -19,6 +19,7 @@ import { assertTextWithinLimit, MAX_ORIGINAL_STORY_CHARS, MAX_STORY_BIBLE_CHARS 
 import { assertProjectMediaCanBeDuplicated } from './projectDuplicateSafety';
 import { deleteManualAsset } from './api';
 import { assertCharacterReferenceSet } from './characterReferenceIntegrity';
+import { resolveVoiceProfileRevision } from './voiceProfileRevision';
 import { getProjectCharacterCountAfterAdd } from './projectCharacterLimit';
 import { assertEpisodeSceneReferenceBindings } from './episodeSceneIntegrity';
 import { attachMissingSceneCharacterReferences } from './sceneCharacterSnapshots';
@@ -544,6 +545,8 @@ export async function createCharacterProfile(
     relationships: (input.relationships || '').slice(0, 1500),
     characterDevelopment: (input.characterDevelopment || '').slice(0, 1500),
     voiceProfileName: input.voiceProfileName.trim().slice(0, 120),
+    voiceProfileId: input.voiceProfileId || `voice_${id}`,
+    voiceProfileRevision: Number.isSafeInteger(input.voiceProfileRevision) && (input.voiceProfileRevision || 0) > 0 ? input.voiceProfileRevision! : 1,
     voiceTone: (input.voiceTone || '').slice(0, 400),
     voiceDeliveryStyle: (input.voiceDeliveryStyle || 'calm').slice(0, 120),
     voiceProviderRef: (input.voiceProviderRef || 'human-actor-direct').slice(0, 200),
@@ -612,6 +615,9 @@ export async function updateCharacterProfile(
   if (updates.permanentCharacterCode !== undefined) {
     throw new Error('Permanent character codes cannot be changed. Create a new character identity instead.');
   }
+  if (updates.voiceProfileId !== undefined || updates.voiceProfileRevision !== undefined) {
+    throw new Error('Voice profile identity and revision are managed automatically; edit voice settings instead.');
+  }
   try {
     const referenceFieldsChanged =
       updates.referenceAssetId !== undefined ||
@@ -662,24 +668,24 @@ export async function updateCharacterProfile(
     if (updates.rightsAuthorized !== undefined) payload.rightsAuthorized = updates.rightsAuthorized;
 
     const characterRef = doc(db, `projects/${projectId}/characters`, characterId);
-    if (referenceFieldsChanged) {
-      // Validate against the latest profile and write in the same transaction,
-      // preventing concurrent edits from leaving stale or mismatched references.
-      await runTransaction(db, async (transaction) => {
-        const current = await transaction.get(characterRef);
-        if (!current.exists()) throw new Error('Character profile no longer exists.');
-        const existing = current.data() as CharacterProfile;
+    // Always transact against the latest profile so simultaneous voice edits cannot reuse a revision.
+    await runTransaction(db, async (transaction) => {
+      const current = await transaction.get(characterRef);
+      if (!current.exists()) throw new Error('Character profile no longer exists.');
+      const existing = current.data() as CharacterProfile;
+      if (referenceFieldsChanged) {
         assertCharacterReferenceSet({
           referenceAssetId: updates.referenceAssetId !== undefined ? updates.referenceAssetId : existing.referenceAssetId,
           referenceAssetHash: updates.referenceAssetHash !== undefined ? updates.referenceAssetHash : existing.referenceAssetHash,
           additionalRefAssetIds: updates.additionalRefAssetIds !== undefined ? updates.additionalRefAssetIds : existing.additionalRefAssetIds,
           additionalRefAssetHashes: updates.additionalRefAssetHashes !== undefined ? updates.additionalRefAssetHashes : existing.additionalRefAssetHashes,
         });
-        transaction.update(characterRef, payload);
-      });
-    } else {
-      await updateDoc(characterRef, payload);
-    }
+      }
+      const voiceProfile = resolveVoiceProfileRevision(existing, updates);
+      payload.voiceProfileId = voiceProfile.voiceProfileId;
+      payload.voiceProfileRevision = voiceProfile.voiceProfileRevision;
+      transaction.update(characterRef, payload);
+    });
   } catch (err) {
     // Keep deterministic character-reference validation feedback readable in the UI.
     // Only genuine Firestore/network failures should be wrapped with operation metadata.

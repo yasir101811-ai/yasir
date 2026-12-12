@@ -93,9 +93,11 @@ async function requireAuth(req: AuthenticatedRequest, res: Response, next: NextF
     req.userEmail = decoded.email;
     next();
   } catch (err) {
+    // Keep Firebase verifier internals out of client responses.
+    // The client only needs to know that the supplied session is invalid.
+    console.warn('Firebase ID token verification failed.');
     res.status(401).json({
       error: 'Invalid or expired authentication token.',
-      details: err instanceof Error ? err.message : String(err),
     });
   }
 }

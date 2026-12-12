@@ -345,6 +345,10 @@ service cloud.firestore {
                 || (
                   'additionalRefAssetHashes' in incoming()
                   && incoming().additionalRefAssetHashes.keys().hasAll(existing().additionalRefAssetHashes.keys())
+                  && (
+                    !('additionalRefAssetIds' in existing())
+                    || !incoming().additionalRefAssetHashes.diff(existing().additionalRefAssetHashes).affectedKeys().hasAny(existing().additionalRefAssetIds)
+                  )
                 )
               )
             )

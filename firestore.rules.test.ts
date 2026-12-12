@@ -101,13 +101,6 @@ async function seedLockedCharacter(ownerId: string) {
 async function seedUnlockedCharacter(ownerId: string) {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
-    await setDoc(doc(db, 'projects/project_1/characterCodes/CHAR-002'), {
-      ownerId,
-      projectId: 'project_1',
-      permanentCharacterCode: 'CHAR-002',
-      characterId: 'char_2',
-      createdAt: new Date(),
-    });
     await setDoc(doc(db, 'projects/project_1/characters/char_2'), {
       id: 'char_2',
       projectId: 'project_1',

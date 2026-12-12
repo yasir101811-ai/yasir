@@ -52,7 +52,8 @@
     "test:scene-character-snapshots": "tsx src/lib/sceneCharacterSnapshots.test.ts",
     "test:provider-registry": "tsx server/providers/providerRegistry.test.ts",
     "test:asset-registration-recovery": "tsx src/lib/assetRegistrationRecovery.test.ts",
-    "test:tts-provider": "tsx server/providers/ttsProvider.test.ts"
+    "test:tts-provider": "tsx server/providers/ttsProvider.test.ts",
+    "test:speech-job-contract": "tsx server/providers/speechJobContract.test.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

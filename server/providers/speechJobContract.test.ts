@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import { validateSpeechJobRequest } from './speechJobContract.ts';
+
+const base = {
+  projectId: 'project_1',
+  episodeId: 'episode_1',
+  sceneId: 'scene_1',
+  permanentCharacterCode: 'CHAR_001',
+  voiceProfileId: 'voice_001',
+  voiceProfileRevision: 1,
+  language: 'ur-PK',
+  text: 'السلام علیکم، یہ ایک آزمائشی مکالمہ ہے۔',
+  voice: 'Kore',
+  style: 'warm dramatic narration',
+};
+const first = validateSpeechJobRequest(base);
+assert.equal(first.language, 'ur-PK');
+assert.equal(first.text, base.text);
+assert.match(first.speakerIdentityKey, /^[a-f0-9]{64}$/);
+const nextEpisode = validateSpeechJobRequest({ ...base, episodeId: 'episode_20', sceneId: 'scene_8' });
+assert.equal(nextEpisode.speakerIdentityKey, first.speakerIdentityKey);
+const changedRevision = validateSpeechJobRequest({ ...base, voiceProfileRevision: 2 });
+assert.notEqual(changedRevision.speakerIdentityKey, first.speakerIdentityKey);
+assert.throws(() => validateSpeechJobRequest({ ...base, permanentCharacterCode: '../other' }), /permanentCharacterCode/);
+assert.throws(() => validateSpeechJobRequest({ ...base, voiceProfileId: '' }), /voiceProfileId/);
+assert.throws(() => validateSpeechJobRequest({ ...base, voiceProfileRevision: 0 }), /revision/);
+assert.throws(() => validateSpeechJobRequest({ ...base, language: 'Urdu' }), /BCP-47/);
+assert.throws(() => validateSpeechJobRequest({ ...base, text: '   ' }), /Speech text/);
+assert.throws(() => validateSpeechJobRequest({ ...base, text: 'x'.repeat(4001) }), /4000/);
+assert.throws(() => validateSpeechJobRequest({ ...base, voice: '../voice' }), /voice name/);
+assert.throws(() => validateSpeechJobRequest(null), /object/);
+console.log('Speech job contract and cross-episode speaker identity tests passed.');

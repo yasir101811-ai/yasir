@@ -997,6 +997,7 @@ export default function App() {
                   />
                 ) : (
                   <JobsAndFilesView
+                    lang={lang}
                     activeSection={activeSection}
                     project={activeProject}
                     characters={characters}

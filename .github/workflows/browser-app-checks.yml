@@ -42,6 +42,8 @@ jobs:
         run: npm run lint
       - name: Test honest AI provider availability reporting
         run: npm run test:provider-registry
+      - name: Test validated Gemini TTS adapter
+        run: npm run test:tts-provider
       - name: Test API response parsing
         run: npm run test:api-response
       - name: Test actionable Google Sign-In error guidance

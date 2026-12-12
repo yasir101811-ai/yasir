@@ -23,7 +23,7 @@ import type {
 import { fetchAssetBlobUrl, uploadManualAsset } from '../lib/api';
 import {
   createCharacterProfile,
-  deleteUnlockedCharacter,
+  delete{isUrdu ? 'اَن لاک' : 'Unlocked'}Character,
   registerProjectAsset,
   updateCharacterProfile,
   updateDramaProject,
@@ -32,6 +32,7 @@ import { PaidFeatureNotice } from './PaidFeatureNotice';
 
 interface Props {
   activeSection: 'story-bible' | 'characters' | 'identity-studio' | 'voice-studio';
+  lang: 'en' | 'ur';
   project: DramaProject;
   characters: CharacterProfile[];
   onRefresh: () => Promise<void>;
@@ -52,11 +53,13 @@ const VOICE_STYLES: VoiceDeliveryStyle[] = [
 
 export const CharacterBibleTab: React.FC<Props> = ({
   activeSection,
+  lang,
   project,
   characters,
   onRefresh,
   onRequestAiJob,
 }) => {
+  const isUrdu = lang === 'ur';
   const [storyBible, setStoryBible] = useState(project.storyBible);
   const [logline, setLogline] = useState(project.logline);
   const [locations, setLocations] = useState<StoryLocation[]>(project.locations || []);
@@ -450,10 +453,10 @@ export const CharacterBibleTab: React.FC<Props> = ({
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
             <div>
               <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-                5. Story Bible, World Rules & Locations
+                {isUrdu ? '5۔ کہانی کی بائبل، دنیا کے اصول اور مقامات' : '5. Story Bible, World Rules & Locations'}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Saved directly to Firestore · Edit locations and world continuity manually anytime with $0 AI cost
+                {isUrdu ? 'Firestore میں محفوظ · مقامات اور کہانی کے تسلسل میں تبدیلی، بغیر AI خرچ کے' : 'Saved directly to Firestore · Edit locations and world continuity manually anytime with $0 AI cost'}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
@@ -471,7 +474,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
                 disabled={savingBible}
                 className="px-4 py-2 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg hover:bg-slate-800 dark:hover:bg-amber-300 disabled:opacity-50"
               >
-                {savingBible ? 'Saving...' : 'Save Story Bible & Locations'}
+                {savingBible ? (isUrdu ? 'محفوظ ہو رہا ہے...' : 'Saving...') : (isUrdu ? 'کہانی کی بائبل اور مقامات محفوظ کریں' : 'Save Story Bible & Locations')}
               </button>
             </div>
           </div>
@@ -493,7 +496,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                  Series Story Bible & Tone Guidelines
+                  {isUrdu ? 'سیریز کی کہانی اور لہجے کی رہنما ہدایات' : 'Series Story Bible & Tone Guidelines'}
                 </label>
                 <textarea
                   rows={8}
@@ -510,7 +513,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
             <div className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                  Direction Notes for Free AI Outline Assistant
+                  {isUrdu ? 'مفت AI خاکہ معاون کے لیے ہدایات' : 'Direction Notes for Free AI Outline Assistant'}
                 </label>
                 <textarea
                   rows={4}
@@ -529,7 +532,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
                   className="mt-0.5 rounded border-slate-300 dark:border-slate-700"
                 />
                 <span className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                  Require synthetic-media disclosure notice on exported episode packages and cue sheets.
+                  {isUrdu ? 'ایکسپورٹ کی گئی اقساط اور کیو شیٹس پر مصنوعی میڈیا کا انکشاف لازمی کریں۔' : 'Require synthetic-media disclosure notice on exported episode packages and cue sheets.'}
                 </span>
               </label>
 
@@ -544,7 +547,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
                 <MapPin className="w-4 h-4" />
-                Recurring Story Locations ({locations.length})
+                {isUrdu ? `کہانی کے بار بار آنے والے مقامات (${locations.length})` : `Recurring Story Locations (${locations.length})`}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <select
@@ -560,14 +563,14 @@ export const CharacterBibleTab: React.FC<Props> = ({
                   type="text"
                   value={locName}
                   onChange={(e) => setLocName(e.target.value)}
-                  placeholder="Location name (e.g. Haveli Courtyard)"
+                  placeholder={isUrdu ? 'مقام کا نام (مثلاً حویلی کا صحن)' : 'Location name (e.g. Haveli Courtyard)'}
                   className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100"
                 />
                 <input
                   type="text"
                   value={locEnv}
                   onChange={(e) => setLocEnv(e.target.value)}
-                  placeholder="Environment details..."
+                  placeholder={isUrdu ? 'ماحول کی تفصیل...' : 'Environment details...'}
                   className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100"
                 />
                 <input
@@ -582,7 +585,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
                   onClick={handleAddLocation}
                   className="px-3 py-1.5 text-xs font-medium bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700"
                 >
-                  Add Location
+                  {isUrdu ? 'مقام شامل کریں' : 'Add Location'}
                 </button>
               </div>
             </div>
@@ -632,10 +635,10 @@ export const CharacterBibleTab: React.FC<Props> = ({
             <div>
               <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                 <UserCheck className="w-5 h-5" />
-                7. Character Identity & Continuity Lock Studio
+                {isUrdu ? '7۔ کردار کی شناخت اور تسلسل لاک اسٹوڈیو' : '7. Character Identity & Continuity Lock Studio'}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Inspect and lock facial features, hair, body build, identifying marks, costume continuity, and reference images
+                {isUrdu ? 'چہرے، بالوں، جسمانی ساخت، نمایاں نشانات، لباس کے تسلسل اور حوالہ جاتی تصاویر کا جائزہ لے کر انہیں لاک کریں۔' : 'Inspect and lock facial features, hair, body build, identifying marks, costume continuity, and reference images'}
               </p>
             </div>
             {characters.length > 0 && (
@@ -699,10 +702,10 @@ export const CharacterBibleTab: React.FC<Props> = ({
           <div className="border-b border-slate-200 dark:border-slate-800 pb-4">
             <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
               <Mic className="w-5 h-5" />
-              8. Persistent Voice Identity Studio
+              {isUrdu ? '8۔ مستقل آواز کی شناخت کا اسٹوڈیو' : '8. Persistent Voice Identity Studio'}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Locked characters protect their permanent Voice Profile ID and reference from accidental silent replacement
+              {isUrdu ? 'لاک کیے گئے کرداروں کی مستقل وائس پروفائل شناخت اور حوالہ خاموشی سے تبدیل نہیں کیے جا سکتے۔' : 'Locked characters protect their permanent Voice Profile ID and reference from accidental silent replacement'}
             </p>
           </div>
 
@@ -714,7 +717,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
 
           {characters.length === 0 ? (
             <p className="text-sm text-slate-500 py-8 text-center">
-              No characters registered yet. Add characters in Character Library to assign persistent voice profiles.
+              {isUrdu ? 'ابھی کوئی کردار رجسٹر نہیں۔ مستقل آواز کی پروفائل دینے کے لیے کریکٹر لائبریری میں کردار شامل کریں۔' : 'No characters registered yet. Add characters in Character Library to assign persistent voice profiles.'}
             </p>
           ) : (
             <div className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -743,7 +746,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
         <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
           <div>
-            <strong>Continuity Review Needed:</strong> {incompleteCharacters.length} character(s) have unlocked identities or traits marked <span className="font-mono">[UNKNOWN - NEEDS REVIEW]</span>. Review and lock their permanent IDs before episode production.
+            <strong>{isUrdu ? 'تسلسل کا جائزہ ضروری:' : 'Continuity Review Needed:'}</strong> {incompleteCharacters.length} {isUrdu ? 'کرداروں کی شناخت اَن لاک ہے یا کچھ خصوصیات نامکمل ہیں۔ اقساط بنانے سے پہلے مستقل شناختی کوڈز کا جائزہ لے کر لاک کریں۔' : <>character(s) have unlocked identities or traits marked <span className="font-mono">[UNKNOWN - NEEDS REVIEW]</span>. Review and lock their permanent IDs before episode production.</>}
           </div>
         </div>
       )}
@@ -752,10 +755,10 @@ export const CharacterBibleTab: React.FC<Props> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
           <div>
             <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-              6. Permanent Character Library
+              {isUrdu ? '6۔ مستقل کریکٹر لائبریری' : '6. Permanent Character Library'}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Permanent character codes, detailed visual traits, costume continuity, relationships, and locked identity records
+              {isUrdu ? 'مستقل کردار کوڈ، ظاہری خصوصیات، لباس کا تسلسل، تعلقات اور لاک شدہ شناختی ریکارڈ' : 'Permanent character codes, detailed visual traits, costume continuity, relationships, and locked identity records'}
             </p>
           </div>
           <button
@@ -764,7 +767,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
             className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg hover:bg-slate-800 dark:hover:bg-amber-300"
           >
             <Plus className="w-3.5 h-3.5" />
-            {showAddChar ? 'Close Form' : 'Register Character'}
+            {showAddChar ? (isUrdu ? 'فارم بند کریں' : 'Close Form') : (isUrdu ? 'کردار رجسٹر کریں' : 'Register Character')}
           </button>
         </div>
 
@@ -784,7 +787,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Permanent Code
+                  {isUrdu ? 'مستقل کوڈ' : 'Permanent Code'}
                 </label>
                 <input
                   type="text"
@@ -890,7 +893,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Voice Identity Profile *
+                  {isUrdu ? 'آواز کی شناختی پروفائل *' : 'Voice Identity Profile *'}
                 </label>
                 <input
                   type="text"
@@ -903,7 +906,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Delivery Style
+                  {isUrdu ? 'ادائیگی کا انداز' : 'Delivery Style'}
                 </label>
                 <select
                   value={voiceDeliveryStyle}
@@ -983,14 +986,14 @@ export const CharacterBibleTab: React.FC<Props> = ({
                 onClick={() => setShowAddChar(false)}
                 className="px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
               >
-                Cancel
+                {isUrdu ? 'منسوخ کریں' : 'Cancel'}
               </button>
               <button
                 type="submit"
                 disabled={creatingChar}
                 className="px-4 py-2 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg hover:bg-slate-800 disabled:opacity-50"
               >
-                {creatingChar ? 'Saving & Locking...' : 'Save & Lock Character Identity'}
+                {creatingChar ? (isUrdu ? 'محفوظ اور لاک ہو رہا ہے...' : 'Saving & Locking...') : (isUrdu ? 'کردار کی شناخت محفوظ اور لاک کریں' : 'Save & Lock Character Identity')}
               </button>
             </div>
           </form>
@@ -999,7 +1002,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
         {characters.length === 0 ? (
           <div className="py-10 text-center space-y-3">
             <p className="text-sm text-slate-600 dark:text-slate-400">
-              No characters registered yet. Add characters manually or analyze your original story to populate the roster.
+              {isUrdu ? 'ابھی کوئی کردار رجسٹر نہیں۔ کردار خود شامل کریں یا فہرست بنانے کے لیے اپنی اصل کہانی کا تجزیہ کریں۔' : 'No characters registered yet. Add characters manually or analyze your original story to populate the roster.'}
             </p>
             <button
               type="button"
@@ -1069,7 +1072,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
                         >
                           {c.continuityLocked ? (
                             <>
-                              <Lock className="w-3.5 h-3.5" /> Identity Locked
+                              <Lock className="w-3.5 h-3.5" /> {isUrdu ? 'شناخت لاک ہے' : 'Identity Locked'}
                             </>
                           ) : (
                             <>
@@ -1119,7 +1122,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
                         <span className="font-medium text-slate-800 dark:text-slate-200">Face / Hair / Traits: </span>
                         {[c.facialFeatures, c.hairstyle, c.hairColour, c.bodyBuild, c.identifyingTraits, c.appearanceNotes]
                           .filter(Boolean)
-                          .join(' · ') || 'Not recorded'}
+                          .join(' · ') || '{isUrdu ? 'درج نہیں' : 'Not recorded'}'}
                       </div>
                       <div>
                         <span className="font-medium text-slate-800 dark:text-slate-200">Costume & Relationships: </span>
@@ -1139,7 +1142,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
                         <>
                           <span>·</span>
                           <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-sans font-medium">
-                            <ShieldCheck className="w-3 h-3" /> Rights Authorized
+                            <ShieldCheck className="w-3 h-3" /> {isUrdu ? 'استعمال کے حقوق کی اجازت موجود' : 'Rights Authorized'}
                           </span>
                         </>
                       )}

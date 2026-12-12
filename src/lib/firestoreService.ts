@@ -980,14 +980,10 @@ export async function registerProjectAsset(
     createdAt: serverTimestamp(),
   };
   try {
-    await setDoc(assetRef, payload);
-    return docData;
-  } catch (firstError) {
-    // A timed-out Firestore write may have committed even though the browser
-    // received an error. Read back before retrying so the binary is never
-    // deleted or registered twice based on an ambiguous client response.
-    try {
-      const existing = await getDoc(assetRef);
+    // A transaction makes create-or-verify atomic. Two uploads that race for
+    // the same asset ID cannot overwrite one another's metadata.
+    return await runTransaction(db, async (transaction) => {
+      const existing = await transaction.get(assetRef);
       if (existing.exists()) {
         if (isEquivalentRegisteredAsset(existing.data(), docData)) {
           return existing.data() as ProjectAsset;
@@ -996,22 +992,31 @@ export async function registerProjectAsset(
           'An asset with this ID is already registered with different metadata. The uploaded file was kept unchanged.'
         );
       }
-
-      // If the read confirms absence, retry the same deterministic document
-      // write once. If the retry response is also ambiguous, verify by reading.
-      await setDoc(assetRef, payload);
-      const confirmed = await getDoc(assetRef);
-      if (confirmed.exists() && isEquivalentRegisteredAsset(confirmed.data(), docData)) {
-        return confirmed.data() as ProjectAsset;
-      }
-      throw new Error(
-        'Asset registration could not be confirmed after retry. The uploaded file was kept to prevent data loss; check the project assets before retrying.'
-      );
+      transaction.set(assetRef, payload);
+      return docData;
+    });
+  } catch (firstError) {
+    // If the transaction committed but its acknowledgement was lost, a
+    // second transaction reads the committed record and returns it. If the
+    // first transaction did not commit, this safely retries the same create.
+    try {
+      return await runTransaction(db, async (transaction) => {
+        const existing = await transaction.get(assetRef);
+        if (existing.exists()) {
+          if (isEquivalentRegisteredAsset(existing.data(), docData)) {
+            return existing.data() as ProjectAsset;
+          }
+          throw new Error(
+            'An asset with this ID is already registered with different metadata. The uploaded file was kept unchanged.'
+          );
+        }
+        transaction.set(assetRef, payload);
+        return docData;
+      });
     } catch (recoveryError) {
       if (
         recoveryError instanceof Error &&
-        (recoveryError.message.startsWith('An asset with this ID') ||
-          recoveryError.message.startsWith('Asset registration could not be confirmed'))
+        recoveryError.message.startsWith('An asset with this ID')
       ) {
         throw recoveryError;
       }

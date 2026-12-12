@@ -579,6 +579,10 @@ async function startServer() {
         return;
       }
 
+      // Export is a project-scoped operation: verify the authenticated owner
+      // before reading any project media or returning a production pack.
+      if (!await ensureProjectOwner(req, res, project.id)) return;
+
       // Refuse export if any character or saved scene identity reference
       // is missing, unverified, belongs to another owner, or has changed.
       const projectDir = resolveConfinedPath(ASSETS_BASE_DIR, req.uid!, project.id);

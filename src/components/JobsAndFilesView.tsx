@@ -289,7 +289,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
         project,
         characters,
         episodes,
-        includeAssets: [...backupAssets.values()].map((a) => ({ assetId: a.id, fileName: a.fileName })),
+        includeAssets: [...backupAssets.values()].map((a) => ({ ...a, assetId: a.id })),
       });
 
       await recordExportHistory(project.id, {

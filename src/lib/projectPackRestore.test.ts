@@ -21,9 +21,9 @@ const snapshot = {
     rightsAuthorized: true,
   }],
 };
-async function makeZip(mediaBytes = bytes, extraPath?: string): Promise<File> {
+async function makeZip(mediaBytes = bytes, extraPath?: string, assets = snapshot.assets): Promise<File> {
   const zip = new JSZip();
-  const projectBytes = new TextEncoder().encode(JSON.stringify(snapshot));
+  const projectBytes = new TextEncoder().encode(JSON.stringify({ ...snapshot, assets }));
   const storyBytes = new TextEncoder().encode('Original story');
   zip.file('project-data.json', projectBytes);
   zip.file('original-story.txt', storyBytes);
@@ -48,6 +48,15 @@ const valid = await verifyBrowserProjectPack(await makeZip());
 assert.equal(valid.snapshot.project.title, 'Test Drama');
 assert.equal(valid.media.length, 1);
 assert.equal(valid.media[0].metadata.assetId, 'old_asset_1');
+
+await assert.rejects(
+  async () => verifyBrowserProjectPack(await makeZip(bytes, undefined, [...snapshot.assets, { ...snapshot.assets[0] }])),
+  /Asset ID|فائل ایک سے زیادہ/i,
+);
+await assert.rejects(
+  async () => verifyBrowserProjectPack(await makeZip(bytes, undefined, [{ ...snapshot.assets[0], fileName: '../ref.png' }])),
+  /Metadata|نامکمل|غلط/i,
+);
 
 const modified = new TextEncoder().encode('modified media');
 await assert.rejects(async () => verifyBrowserProjectPack(await makeZip(modified)), /SHA-256|media file|میڈیا فائل/i);

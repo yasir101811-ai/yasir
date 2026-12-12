@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 
 /**
  * Open an asset without following symlinks where the platform supports O_NOFOLLOW,

@@ -165,6 +165,9 @@ jobs:
           assert.equal(health.paidFeaturesEnabled, false, 'paid features must remain disabled');
           assert.ok(Array.isArray(health.allowedModels), 'health response must expose the model allowlist');
           assert.ok(health.allowedModels.length > 0, 'model allowlist must not be empty');
+          assert.equal(Object.hasOwn(health, 'hasGeminiKey'), false, 'public health must not reveal provider key configuration');
+          assert.equal(Object.hasOwn(health, 'firebaseProjectId'), false, 'public health must not disclose Firebase project identifiers');
+          assert.equal(Object.hasOwn(health, 'firestoreDatabaseId'), false, 'public health must not disclose Firestore database identifiers');
           console.log('Container health response and strict Free Mode flags verified.');
           NODE
               exit 0

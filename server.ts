@@ -155,9 +155,7 @@ async function startServer() {
       paidFeaturesEnabled: false,
       allowedModels: FREE_TIER_MODELS,
       dailyLimit: FREE_MODE_DAILY_LIMIT,
-      hasGeminiKey,
-      firebaseProjectId: firebaseConfig.projectId,
-      firestoreDatabaseId: firebaseConfig.firestoreDatabaseId,
+      // Keep public health limited to operational status and non-sensitive policy.
     });
   });
 

@@ -30,7 +30,7 @@ import {
   updateDramaProject,
 } from '../lib/firestoreService';
 import { PaidFeatureNotice } from './PaidFeatureNotice';
-import { CHARACTER_VOICE_DIRECTIONS, buildCharacterVoiceStyle, getCharacterProviderVoice } from '../lib/characterVoiceDirections';
+import { buildCharacterVoiceStyle } from '../lib/characterVoiceDirections';
 import { buildAgeVoiceInstruction, getLocalUrduVoiceSettings, inferVoiceAgeCategory } from '../lib/localUrduVoiceVariants';
 import { VoiceAudioSampleTester } from './VoiceAudioSampleTester';
 type VoiceAgeChoice = 'auto' | VoiceAgeCategory;
@@ -97,10 +97,10 @@ export const CharacterBibleTab: React.FC<Props> = ({
   const [charRelations, setCharRelations] = useState('');
   const [voiceProfileName, setVoiceProfileName] = useState('');
   const [voiceAgeCategory, setVoiceAgeCategory] = useState<VoiceAgeChoice>('auto');
-  const [voiceDirectionId, setVoiceDirectionId] = useState('warm-lead');
+  const [voiceBaseVoice, setVoiceBaseVoice] = useState<'ur_male' | 'ur_female'>('ur_male');
   const [voiceTone, setVoiceTone] = useState('Warm, measured dramatic Urdu cadence');
   const [voiceDeliveryStyle, setVoiceDeliveryStyle] = useState<VoiceDeliveryStyle>('calm');
-  const [voiceProviderRef, setVoiceProviderRef] = useState(getCharacterProviderVoice('warm-lead'));
+  const [voiceProviderRef, setVoiceProviderRef] = useState<'ur_male' | 'ur_female'>('ur_male');
   const [voiceConsentVerified, setVoiceConsentVerified] = useState(false);
   const [rightsAuthorized, setRightsAuthorized] = useState(false);
   const [refFile, setRefFile] = useState<File | null>(null);
@@ -320,7 +320,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
           relationships: charRelations.trim(),
           voiceProfileName: voiceProfileName.trim(),
           voiceAgeCategory: voiceAgeCategory === 'auto' ? inferVoiceAgeCategory(charAge) : voiceAgeCategory,
-          voiceTone: [buildCharacterVoiceStyle(voiceDirectionId), buildAgeVoiceInstruction(voiceAgeCategory === 'auto' ? inferVoiceAgeCategory(charAge) : voiceAgeCategory), voiceTone.trim()].filter(Boolean).join(' ').slice(0, 1_000),
+          voiceTone: [buildCharacterVoiceStyle('warm-lead'), buildAgeVoiceInstruction(voiceAgeCategory === 'auto' ? inferVoiceAgeCategory(charAge) : voiceAgeCategory), voiceTone.trim()].filter(Boolean).join(' ').slice(0, 1_000),
           voiceDeliveryStyle,
           voiceProviderRef: voiceProviderRef.trim() || 'human-actor-direct',
           voiceConsentVerified,
@@ -799,11 +799,12 @@ export const CharacterBibleTab: React.FC<Props> = ({
           <form onSubmit={handleCreateCharacter} className="p-5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{isUrdu ? 'کردار کی مستقل آواز کا خاکہ' : 'Persistent Character Voice Direction'}</label>
-                <select value={voiceDirectionId} onChange={(e) => { const id = e.target.value; setVoiceDirectionId(id); const preset = CHARACTER_VOICE_DIRECTIONS.find((item) => item.id === id); if (preset) { setVoiceDeliveryStyle(preset.delivery); setVoiceProviderRef(getCharacterProviderVoice(id)); } }} className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-900 dark:text-slate-100">
-                  {CHARACTER_VOICE_DIRECTIONS.map((direction) => <option key={direction.id} value={direction.id}>{direction.label}</option>)}
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{isUrdu ? 'کردار کی بنیادی اردو آواز' : 'Base Urdu Voice'}</label>
+                <select value={voiceBaseVoice} onChange={(e) => { const voice = e.target.value === 'ur_female' ? 'ur_female' : 'ur_male'; setVoiceBaseVoice(voice); setVoiceProviderRef(voice); }} className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-900 dark:text-slate-100">
+                  <option value="ur_male">{isUrdu ? 'مردانہ اردو آواز' : 'Male Urdu voice'}</option>
+                  <option value="ur_female">{isUrdu ? 'زنانہ اردو آواز' : 'Female Urdu voice'}</option>
                 </select>
-                <p className="mt-1 text-[10px] text-slate-500">{isUrdu ? 'یہ خاکہ کردار کے ساتھ محفوظ ہوگا؛ اصل آواز کا فرق آڈیو ٹیسٹ کے بعد ہی ثابت ہوگا۔' : 'Saved with the character; actual acoustic distinction still requires audio testing.'}</p>
+                <p className="mt-1 text-[10px] text-slate-500">{isUrdu ? 'ہر کردار کے لیے یہی دو بنیادی آوازیں ہیں؛ فرق پچ اور رفتار سے ایڈیٹر میں محفوظ ہوگا۔' : 'Characters share these two base voices; editor pitch and pace settings create restrained variants.'}</p>
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -1439,14 +1440,13 @@ const VoiceRowEditor: React.FC<{
   onSave: (patch: Partial<CharacterProfile>) => Promise<void>;
 }> = ({ lang, character, onSave }) => {
   const isUrdu = lang === 'ur';
-  const matchedDirection = CHARACTER_VOICE_DIRECTIONS.find((item) => (character.voiceTone || '').includes(item.instruction));
   const [voiceName, setVoiceName] = useState(character.voiceProfileName);
-  const [tone, setTone] = useState((character.voiceTone || '').replace(matchedDirection?.instruction || '', '').replace(/(?:Child voice profile|Teen voice profile|Adult voice profile|Elder voice profile):[^.]*\./g, '').trim());
+  const [tone, setTone] = useState((character.voiceTone || '').replace(/(?:Child voice profile|Teen voice profile|Adult voice profile|Elder voice profile):[^.]*\./g, '').trim());
   const [style, setStyle] = useState(String(character.voiceDeliveryStyle || 'calm'));
-  const [directionId, setDirectionId] = useState(matchedDirection?.id || 'warm-lead');
+  const [baseVoice, setBaseVoice] = useState<'ur_male' | 'ur_female'>(character.voiceProviderRef === 'ur_female' ? 'ur_female' : 'ur_male');
   const [ageChoice, setAgeChoice] = useState<VoiceAgeChoice>(character.voiceAgeCategory && character.voiceAgeCategory !== inferVoiceAgeCategory(character.ageRange) ? character.voiceAgeCategory : 'auto');
   const resolvedAgeCategory = ageChoice === 'auto' ? inferVoiceAgeCategory(character.ageRange) : ageChoice;
-  const audioVariant = getLocalUrduVoiceSettings(directionId, 'ur_male', resolvedAgeCategory);
+  const audioVariant = getLocalUrduVoiceSettings('warm-lead', baseVoice, resolvedAgeCategory);
   const [consent, setConsent] = useState(Boolean(character.voiceConsentVerified));
   const [saving, setSaving] = useState(false);
 
@@ -1497,8 +1497,9 @@ const VoiceRowEditor: React.FC<{
         </select>
       </div>
       <div className="lg:col-span-3">
-        <select value={directionId} disabled={character.continuityLocked} onChange={(e) => setDirectionId(e.target.value)} className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-slate-900 dark:text-slate-100 disabled:opacity-60">
-          {CHARACTER_VOICE_DIRECTIONS.map((direction) => <option key={direction.id} value={direction.id}>{direction.label}</option>)}
+        <select value={baseVoice} disabled={character.continuityLocked} onChange={(e) => setBaseVoice(e.target.value === 'ur_female' ? 'ur_female' : 'ur_male')} aria-label={isUrdu ? 'بنیادی اردو آواز' : 'Base Urdu voice'} className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-slate-900 dark:text-slate-100 disabled:opacity-60">
+          <option value="ur_male">{isUrdu ? 'مردانہ اردو آواز' : 'Male Urdu voice'}</option>
+          <option value="ur_female">{isUrdu ? 'زنانہ اردو آواز' : 'Female Urdu voice'}</option>
         </select>
         <input
           type="text"
@@ -1522,9 +1523,9 @@ const VoiceRowEditor: React.FC<{
             setSaving(true);
             try {
               await onSave({
-                ...(character.continuityLocked ? {} : { voiceProfileName: voiceName, voiceProviderRef: getCharacterProviderVoice(directionId) }),
+                ...(character.continuityLocked ? {} : { voiceProfileName: voiceName, voiceProviderRef: baseVoice }),
                 voiceAgeCategory: resolvedAgeCategory,
-                voiceTone: [buildCharacterVoiceStyle(directionId), buildAgeVoiceInstruction(resolvedAgeCategory), tone.trim()].filter(Boolean).join(' ').slice(0, 1_000),
+                voiceTone: [buildCharacterVoiceStyle('warm-lead'), buildAgeVoiceInstruction(resolvedAgeCategory), tone.trim()].filter(Boolean).join(' ').slice(0, 1_000),
                 voiceDeliveryStyle: style,
                 voiceConsentVerified: consent,
               });

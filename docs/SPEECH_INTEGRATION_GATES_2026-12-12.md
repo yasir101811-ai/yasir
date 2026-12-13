@@ -91,6 +91,14 @@ The product requirement is a genuinely no-cost workflow that can produce at leas
 - Tests now assert the documented request shape and reject unsupported voice names. This is mocked adapter validation only; no real API call or audio sample was generated.
 - Official reference: https://ai.google.dev/gemini-api/docs/speech-generation (single-speaker JavaScript example, voice options and supported-language table).
 
+## Updated Urdu and zero-cost provider evidence — 2026-12-13
+
+- Google's current Cloud Text-to-Speech Gemini-TTS language table lists **Urdu (Pakistan, ur-PK) as Preview**. This is evidence for the Cloud Text-to-Speech Gemini-TTS product, not proof that the repository's current Gemini API Interactions adapter supports Urdu identically. A real Urdu sample on the exact adapter remains mandatory.
+- Google's current Gemini 3.8 platform TTS guide documents 132 languages, but its displayed language table does not include Urdu. Do not infer Urdu support from the aggregate language count.
+- Google's Cloud Text-to-Speech pricing page states Gemini 3.8 Flash TTS has **no free usage limit through December 31, 2026**. The Cloud TTS setup guide also requires billing to be enabled. This fails the user's strict no-billing/no-payment requirement for that Cloud TTS route, even if a separate API route may have different account terms.
+- Therefore, do not switch the app to Cloud Text-to-Speech, enable billing, or enable AI voice generation. Keep Free Mode TTS disabled until a genuinely $0, no-card route is verified for this account and passes real Pakistani Urdu listening tests.
+- Official sources: https://docs.cloud.google.com/text-to-speech/docs/gemini-tts ; https://cloud.google.com/text-to-speech/pricing ; https://docs.cloud.google.com/gemini/platform/models/text-to-speech
+
 ## Character preset-to-provider mapping — 2026-12-13
 
 - Added a deterministic one-to-one mapping from the ten original character voice directions to ten allowlisted Gemini prebuilt voice IDs in `src/lib/characterVoiceDirections.ts`.

@@ -35,7 +35,7 @@ try {
  assert.equal(fs.existsSync(path.join(root,'assets','user_1','project_1','never_saved.bin')),false);
  await assert.rejects(()=>executeNawaCharacterSpeechJob({...input,context:{...input.context,voiceConsentVerified:false}}),/consent/);
  const failingDb = {
-  collection(){return {doc(){return {get:async()=>({exists:false}),collection(){return {doc(){return {};}};}};}};},
+  collection(){return {doc(){return {get:async()=>({exists:false}),collection(){return {doc(){return {get:async()=>({exists:false})};}};}};}};},
   async runTransaction(){throw new Error('synthetic Firestore outage');},
  };
  await assert.rejects(()=>executeNawaCharacterSpeechJob({

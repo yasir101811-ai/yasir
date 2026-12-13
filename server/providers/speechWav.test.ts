@@ -22,6 +22,8 @@ assert.throws(() => decodeVerifiedWav('not-base64'), /base64|oversized/);
 assert.throws(() => decodeVerifiedWav(Buffer.from('RIFFxxxxNOPE').toString('base64')), /WAV/);
 const wrongLength = Buffer.from(valid); wrongLength.writeUInt32LE(999, 4);
 assert.throws(() => decodeVerifiedWav(wrongLength.toString('base64')), /WAV/);
+const wrongByteRate = Buffer.from(valid); wrongByteRate.writeUInt32LE(7_999, 28);
+assert.throws(() => decodeVerifiedWav(wrongByteRate.toString('base64')), /WAV/);
 const missingData = Buffer.from(valid); missingData.write('JUNK', 36, 'ascii');
 assert.throws(() => decodeVerifiedWav(missingData.toString('base64')), /WAV/);
 console.log('Provider-neutral WAV validation tests passed.');

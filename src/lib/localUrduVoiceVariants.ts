@@ -67,3 +67,13 @@ export function getLocalUrduVoiceSettings(
 export function getLocalUrduVoiceVariantIds(): string[] {
   return VARIANTS.map((item) => item.id);
 }
+
+export function buildAgeVoiceInstruction(ageCategory: VoiceAgeCategory): string {
+  switch (ageCategory) {
+    case 'child': return 'Child voice profile: use a naturally youthful, lighter, higher vocal register and slightly lively pace; keep Urdu pronunciation clear and never caricature.';
+    case 'teen': return 'Teen voice profile: use a youthful, moderately higher register with natural conversational pace and clear Urdu articulation.';
+    case 'adult': return 'Adult voice profile: use a balanced mid-range register and natural conversational pace.';
+    case 'elder': return 'Elder voice profile: use a mature, lower, weightier register and measured pace; remain warm, clear, and intelligible without caricature.';
+    default: throw new Error('A supported voice age category is required.');
+  }
+}

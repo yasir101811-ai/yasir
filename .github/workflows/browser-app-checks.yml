@@ -70,6 +70,8 @@ jobs:
         run: npm run test:nawa-character-request
       - name: Test end-to-end character profile to Nawa adapter execution seam
         run: npm run test:nawa-character-execution
+      - name: Test owner-scoped Nawa character speech asset persistence
+        run: npm run test:nawa-character-asset-storage
       - name: Test ten original Urdu character voice directions
         run: npm run test:character-voice-directions
       - name: Test stable conservative local Urdu voice variants

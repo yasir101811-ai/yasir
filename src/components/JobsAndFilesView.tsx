@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Archive,
   CheckCircle2,
@@ -92,6 +92,29 @@ export const JobsAndFilesView: React.FC<Props> = ({
   const [downloadMsg, setDownloadMsg] = useState('');
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [exportingZip, setExportingZip] = useState(false);
+  const [audioPreviewUrl, setAudioPreviewUrl] = useState<string | null>(null);
+  const [audioPreviewAssetId, setAudioPreviewAssetId] = useState<string | null>(null);
+  const [previewingAudioId, setPreviewingAudioId] = useState<string | null>(null);
+  const [audioPreviewError, setAudioPreviewError] = useState('');
+
+  useEffect(() => () => {
+    if (audioPreviewUrl) URL.revokeObjectURL(audioPreviewUrl);
+  }, [audioPreviewUrl]);
+
+  const handlePreviewAudio = async (asset: ProjectAsset) => {
+    setPreviewingAudioId(asset.id);
+    setAudioPreviewError('');
+    try {
+      const { blob } = await downloadAssetBlob(project.id, asset.id, false, asset.sha256);
+      const nextUrl = URL.createObjectURL(blob);
+      setAudioPreviewUrl(nextUrl);
+      setAudioPreviewAssetId(asset.id);
+    } catch (err) {
+      setAudioPreviewError(err instanceof Error ? err.message : tx('Could not load audio preview.', 'آڈیو پیش منظر لوڈ نہیں ہو سکا۔'));
+    } finally {
+      setPreviewingAudioId(null);
+    }
+  };
 
   const orderedAssets = useMemo(() => sortAssetsChronologically(assets), [assets]);
 
@@ -509,6 +532,7 @@ export const JobsAndFilesView: React.FC<Props> = ({
             <option value="all">{tx('All File Types', 'تمام فائل اقسام')} ({orderedAssets.length})</option>
             <option value="manual_video">{tx('Video Clips (MP4/WebM)', 'ویڈیو کلپس (MP4/WebM)')}</option>
             <option value="manual_audio">{tx('Voice & Audio (WAV/MP3)', 'آواز اور آڈیو (WAV/MP3)')}</option>
+            <option value="generated_audio">{tx('AI-Generated Voice Audio', 'AI سے تیار کردہ آواز')}</option>
             <option value="character_ref">{tx('Character Reference Images', 'کرداروں کی حوالہ تصاویر')}</option>
             <option value="story_source">{tx('Original Story Documents', 'اصل کہانی کی دستاویزات')}</option>
           </select>
@@ -525,6 +549,16 @@ export const JobsAndFilesView: React.FC<Props> = ({
             ))}
           </select>
         </div>
+
+        {audioPreviewError && <p role="alert" className="text-xs text-red-700 dark:text-red-400">{audioPreviewError}</p>}
+        {audioPreviewUrl && audioPreviewAssetId && (
+          <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 space-y-2">
+            <div className="text-xs font-medium text-slate-800 dark:text-slate-200">
+              {tx('Audio preview', 'آڈیو کا پیش منظر')}: {orderedAssets.find((asset) => asset.id === audioPreviewAssetId)?.fileName || audioPreviewAssetId}
+            </div>
+            <audio key={audioPreviewAssetId} controls preload="metadata" src={audioPreviewUrl} className="w-full" />
+          </div>
+        )}
 
         {downloadMsg && (
           <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200">
@@ -562,6 +596,16 @@ export const JobsAndFilesView: React.FC<Props> = ({
                 </div>
 
                 <div className="flex items-center gap-2">
+                  {(asset.kind === 'manual_audio' || asset.kind === 'generated_audio') && (
+                    <button
+                      type="button"
+                      disabled={previewingAudioId === asset.id}
+                      onClick={() => void handlePreviewAudio(asset)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 font-medium border border-slate-300 dark:border-slate-600 rounded-lg"
+                    >
+                      {previewingAudioId === asset.id ? tx('Loading audio...', 'آڈیو لوڈ ہو رہی ہے...') : tx('Play Audio', 'آڈیو سنیں')}
+                    </button>
+                  )}
                   <button
                     type="button"
                     disabled={downloadingId === asset.id}

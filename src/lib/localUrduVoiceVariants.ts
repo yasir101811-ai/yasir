@@ -13,21 +13,27 @@ export type VoiceAgeCategory = 'child' | 'teen' | 'adult' | 'elder';
 /** Infer an age-appropriate voice direction from the character bible's age text. */
 export function inferVoiceAgeCategory(ageText: string | undefined): VoiceAgeCategory {
   const raw = (ageText || '').toLowerCase().trim();
-  if (/\b(?:baby|infant|toddler|child|kid)\b/.test(raw) || ['بچہ', 'بچی', 'کمسن', 'ننھا', 'ننھی'].some((word) => raw.includes(word))) return 'child';
-  if (/\b(?:elder|elderly|old|senior)\b/.test(raw) || ['بزرگ', 'بوڑھا', 'بوڑھی', 'عمر رسیدہ'].some((word) => raw.includes(word))) return 'elder';
-  if (/\b(?:teen|teenager|adolescent)\b/.test(raw) || ['نوجوان', 'لڑکا', 'لڑکی'].some((word) => raw.includes(word))) return 'teen';
-  // Accept Western, Urdu/Persian, and Devanagari numerals in character biographies.
+  // Normalize Western, Urdu/Persian, and Devanagari digits before applying age thresholds.
   const normalized = raw
     .replace(/[۰-۹]/g, (digit: string) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
     .replace(/[०-९]/g, (digit: string) => String('०१२३४५६७८९'.indexOf(digit)));
   const numbers = normalized.match(/\d{1,3}/g)?.map(Number).filter((n) => n >= 0 && n <= 120) || [];
-  if (!numbers.length) return 'adult';
-  const representativeAge = numbers.length > 1
-    ? (Math.min(...numbers) + Math.max(...numbers)) / 2
-    : numbers[0];
-  if (representativeAge <= 12) return 'child';
-  if (representativeAge <= 19) return 'teen';
-  if (representativeAge >= 60) return 'elder';
+  // A stated numeric age takes precedence over ambiguous gender/role words such as لڑکا/لڑکی.
+  if (numbers.length) {
+    const representativeAge = numbers.length > 1
+      ? (Math.min(...numbers) + Math.max(...numbers)) / 2
+      : numbers[0];
+    if (representativeAge <= 12) return 'child';
+    if (representativeAge <= 19) return 'teen';
+    if (representativeAge >= 60) return 'elder';
+    return 'adult';
+  }
+  if (/\b(?:baby|infant|toddler|child|kid)\b/.test(raw)
+    || ['بچہ', 'بچی', 'کمسن', 'ننھا', 'ننھی'].some((word) => raw.includes(word))) return 'child';
+  if (/\b(?:elder|elderly|old|senior)\b/.test(raw)
+    || ['بزرگ', 'بوڑھا', 'بوڑھی', 'عمر رسیدہ'].some((word) => raw.includes(word))) return 'elder';
+  if (/\b(?:teen|teenager|adolescent)\b/.test(raw)
+    || ['نوجوان', 'لڑکا', 'لڑکی'].some((word) => raw.includes(word))) return 'teen';
   return 'adult';
 }
 

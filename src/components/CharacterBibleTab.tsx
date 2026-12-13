@@ -1516,7 +1516,7 @@ const VoiceRowEditor: React.FC<{
               await onSave({
                 ...(character.continuityLocked ? {} : { voiceProfileName: voiceName, voiceProviderRef: getCharacterProviderVoice(directionId) }),
                 voiceAgeCategory: ageCategory,
-                voiceTone: [buildCharacterVoiceStyle(directionId), buildAgeVoiceInstruction(ageCategory), tone.trim()]
+                voiceTone: [buildCharacterVoiceStyle(directionId), buildAgeVoiceInstruction(ageCategory), tone.trim()].filter(Boolean).join(' ').slice(0, 400),
                 voiceDeliveryStyle: style,
                 voiceConsentVerified: consent,
               });

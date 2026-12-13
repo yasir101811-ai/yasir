@@ -7,11 +7,14 @@
  */
 export type LocalUrduBaseVoice = 'ur_male' | 'ur_female';
 
+export type VoiceAgeCategory = 'child' | 'teen' | 'adult' | 'elder';
+
 export interface LocalUrduVoiceSettings {
   baseVoice: LocalUrduBaseVoice;
   pitchShift: number;
   speed: number;
   seed: number;
+  ageCategory: VoiceAgeCategory;
 }
 
 interface Variant {
@@ -37,13 +40,28 @@ const VARIANTS: readonly Variant[] = [
 export function getLocalUrduVoiceSettings(
   directionId: string,
   baseVoice: LocalUrduBaseVoice,
+  ageCategory: VoiceAgeCategory = 'adult',
 ): LocalUrduVoiceSettings {
   if (baseVoice !== 'ur_male' && baseVoice !== 'ur_female') {
     throw new Error('A supported local Urdu base voice is required.');
   }
+  if (!['child', 'teen', 'adult', 'elder'].includes(ageCategory)) throw new Error('A supported voice age category is required.');
   const variant = VARIANTS.find((item) => item.id === directionId);
   if (!variant) throw new Error('Unknown character voice direction.');
-  return { baseVoice, pitchShift: variant.pitchShift, speed: variant.speed, seed: variant.seed };
+  const ageAdjustment = {
+    child: { pitch: 0.16, speed: 1.035 },
+    teen: { pitch: 0.075, speed: 1.015 },
+    adult: { pitch: 0, speed: 1 },
+    elder: { pitch: -0.15, speed: 0.94 },
+  }[ageCategory];
+  return {
+    baseVoice,
+    // Age is the dominant cue; direction adds only a restrained character-specific variation.
+    pitchShift: Math.max(-0.24, Math.min(0.24, ageAdjustment.pitch + variant.pitchShift * 0.35)),
+    speed: Math.max(0.88, Math.min(1.08, ageAdjustment.speed * variant.speed)),
+    seed: variant.seed,
+    ageCategory,
+  };
 }
 
 export function getLocalUrduVoiceVariantIds(): string[] {

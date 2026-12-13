@@ -158,3 +158,32 @@ The product requirement is a genuinely no-cost workflow that can produce at leas
 - For the next engineering proof, evaluate Nawa first for a small local Urdu WAV generation test because its model card explicitly documents ONNX CPU deployment and an MIT model-card license. Keep Tiny Voca as the pitch-control comparison candidate, subject to its eSpeak NG GPL-3.0 dependency review.
 - Neither candidate is approved for production yet. The required proof remains: clean offline install, actual Urdu WAV generation, native Pakistani listener review of pronunciation/naturalness and child/elder variants, measurable runtime/memory on the intended free host, dependency/model/data license review, and full authenticated end-to-end integration tests.
 - Keep the public Free Mode speech-generation feature disabled until every gate passes. No paid service, billing activation, API credit, music, or subtitles are to be introduced.
+
+
+## Speech pipeline integration audit — 2026-12-13
+
+A source-level trace was completed from the current provider adapter through job execution and Firestore asset registration. This is a code inspection, not a live synthesis test.
+
+### Confirmed integration blockers
+
+1. `server/providers/ttsProvider.ts` currently exposes only `generateGeminiSpeech`, hardcodes `gemini-3.8-flash-tts`, and accepts only the 30 Gemini prebuilt voice IDs. A Nawa or Tiny Voca runtime cannot be substituted by setting `LOCAL_TTS_PROVIDER_URL`; that variable currently changes provider status text only.
+2. `server/providers/speechJobExecution.ts` imports the Gemini WAV decoder and uses it as the universal audio validator. It also records the generated provider model in persisted metadata. A local ONNX provider needs an explicit provider-neutral audio contract and its own validated output adapter.
+3. `server/providers/speechProjectAsset.ts` imports `GEMINI_TTS_MODEL` and rejects any other model string during Firestore asset mapping. `speechAssetStorage.ts` and its tests also need review for provider-specific metadata assumptions before another engine can be accepted.
+4. `server/providers/speechJobContract.ts` validates every requested voice against the Gemini allowlist. The persistent speaker identity key currently includes the provider voice string; migration design must ensure a stable character-to-local-speaker mapping and profile revision semantics across every episode.
+5. `server.ts` imports the Firestore registration helper but does not expose an authenticated user-facing speech-generation route. The orchestration helper is tested in isolation; this does not mean the UI can request and play generated audio.
+6. `server/freeTierPolicy.ts` correctly keeps `ai_voice_generation.availableInFreeMode = false`. Do not change that flag as part of adapter scaffolding.
+
+### Required implementation sequence before enabling TTS
+
+- Introduce a typed provider-neutral interface (provider ID, model ID, voice ID, output MIME/sample rate, generation function) and a strict allowlist for local engines. Keep Gemini disabled for this feature unless its exact zero-cost/no-card entitlement and Urdu output are independently proven.
+- Implement a local Nawa ONNX adapter only after validating model and dependency artifacts, offline installation, and the actual ONNX runtime on the target free host. Normalize output to verified WAV and validate RIFF chunks, PCM format, duration, sample rate, and size before persistence.
+- Make speech job validation, asset metadata, Firestore mapping, and speaker identity provider-aware without allowing clients to choose arbitrary provider/model/voice IDs. Resolve provider/voice mapping from the trusted persisted character profile.
+- Wire the orchestration behind authenticated owner-scoped project/episode/scene authorization, verified voice consent, quota reservation, asset persistence, and atomic Firestore registration. Add HTTP tests for unauthorized, wrong-owner, locked-profile, stale-revision, invalid-scene, provider failure, and successful WAV playback/download paths.
+- Add a user-facing generation/playback/download flow and a real sample test. Keep the feature visibly unavailable until the complete route passes end-to-end tests.
+- Test ten permanent character assignments across at least two episodes, including child/elder pitch and pace variants, with native Pakistani Urdu listeners. Derived variants must not be mislabeled as ten independently trained speakers.
+
+### Current truthful status
+
+- Existing voice-age controls, character voice directions, stable speaker identity contract, quota helper, storage/registration helpers, and focused tests are foundations only.
+- No Nawa ONNX adapter, model weights, real WAV sample, authenticated speech HTTP endpoint, or working user-facing generation/playback flow has been delivered yet.
+- AI voice generation remains unavailable in Free Mode. No billing, payment, paid API, music, or subtitle feature is to be added.

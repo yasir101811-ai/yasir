@@ -249,7 +249,7 @@ export async function fetchAssetBlobUrl(
   assetId: string,
   expectedSha256?: string,
 ): Promise<string> {
-  const { blob, sha256: serverSha256 } = await downloadAssetBlob(projectId, assetId, false);
+  const { blob, sha256: serverSha256 } = await downloadAssetBlob(projectId, assetId, false, expectedSha256);
   if (expectedSha256) {
     const expected = expectedSha256.trim().toLowerCase();
     if (!/^[a-f0-9]{64}$/.test(expected)) {

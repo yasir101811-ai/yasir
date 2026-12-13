@@ -16,10 +16,14 @@ export interface GeneratedSpeech {
   model: typeof GEMINI_TTS_MODEL;
 }
 
-export interface TtsInteractionClient {
-  interactions: {
-    create(input: unknown): Promise<{
-      output_audio?: { data?: string; mime_type?: string };
+export interface TtsGenerationClient {
+  models: {
+    generateContent(input: unknown): Promise<{
+      candidates?: Array<{
+        content?: {
+          parts?: Array<{ inlineData?: { data?: string; mimeType?: string } }>;
+        };
+      }>;
     }>;
   };
 }
@@ -100,7 +104,7 @@ export function decodeVerifiedWav(base64: unknown): Buffer {
 /** Calls Gemini TTS through the Interactions API. Urdu quality and voice identity are not inferred here. */
 export async function generateGeminiSpeech(
   request: SpeechRequest,
-  client?: TtsInteractionClient,
+  client?: TtsGenerationClient,
 ): Promise<GeneratedSpeech> {
   const validated = validateSpeechRequest(request);
   const apiKey = process.env.GEMINI_API_KEY;
@@ -110,24 +114,25 @@ export async function generateGeminiSpeech(
   const sdk = client ?? new GoogleGenAI({
     apiKey,
     httpOptions: { apiVersion: 'v1beta', headers: { 'User-Agent': 'dastaan-studio' } },
-  }) as unknown as TtsInteractionClient;
+  }) as unknown as TtsGenerationClient;
 
-  const content = [{
-    type: 'text',
-    text: validated.text,
-    ...(validated.style ? {
-      annotations: [{ type: 'speech_metadata', style: validated.style }],
-    } : {}),
-  }];
-  const response = await sdk.interactions.create({
+  const response = await sdk.models.generateContent({
     model: GEMINI_TTS_MODEL,
-    input: [{ type: 'user_input', content }],
-    response_format: { type: 'audio' },
-    generation_config: { speech_config: [{ voice: validated.voice }] },
+    contents: [{
+      role: 'user',
+      parts: [{
+        text: validated.text,
+        ...(validated.style ? { speechMetadata: { style: validated.style } } : {}),
+      }],
+    }],
+    config: {
+      responseModalities: ['AUDIO'],
+      speechConfig: { voiceConfig: { voice: validated.voice } },
+    },
   });
-  const audio = response.output_audio;
-  if (audio?.mime_type && audio.mime_type !== 'audio/wav') {
-    throw new Error(`Unsupported TTS audio MIME type: ${audio.mime_type}`);
+  const audio = response.candidates?.[0]?.content?.parts?.find((part) => part.inlineData?.data)?.inlineData;
+  if (audio?.mimeType && !audio.mimeType.toLowerCase().startsWith('audio/wav')) {
+    throw new Error(`Unsupported TTS audio MIME type: ${audio.mimeType}`);
   }
   return {
     bytes: decodeVerifiedWav(audio?.data),

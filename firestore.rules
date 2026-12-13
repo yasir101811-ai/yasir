@@ -102,7 +102,7 @@ service cloud.firestore {
           'name', 'role', 'ageRange', 'appearanceNotes',
           'facialFeatures', 'hairstyle', 'hairColour', 'bodyBuild', 'identifyingTraits',
           'wardrobeContinuity', 'speakingStyle', 'relationships', 'characterDevelopment',
-          'voiceProfileName', 'voiceAgeCategory', 'voiceProfileId', 'voiceProfileRevision', 'voiceTone', 'voiceDeliveryStyle', 'voiceProviderRef', 'voiceConsentVerified',
+          'voiceProfileName', 'voiceAgeCategory', 'voicePitchSemitones', 'voicePlaybackRate', 'voiceProfileId', 'voiceProfileRevision', 'voiceTone', 'voiceDeliveryStyle', 'voiceProviderRef', 'voiceConsentVerified',
           'referenceAssetId', 'referenceAssetHash', 'referenceImageName', 'additionalRefAssetIds',
           'additionalRefAssetHashes', 'continuityLocked', 'rightsAuthorized', 'createdAt', 'updatedAt'
         ])
@@ -127,6 +127,8 @@ service cloud.firestore {
         && (!('voiceProfileId' in data) || (data.voiceProfileId is string && data.voiceProfileId.matches('^voice_[A-Za-z0-9_-]{1,120}$')))
         && (!('voiceProfileRevision' in data) || (data.voiceProfileRevision is int && data.voiceProfileRevision >= 1 && data.voiceProfileRevision <= 1000000))
         && (!('voiceAgeCategory' in data) || data.voiceAgeCategory in ['child', 'teen', 'adult', 'elder'])
+        && (!('voicePitchSemitones' in data) || (data.voicePitchSemitones is number && data.voicePitchSemitones >= -4 && data.voicePitchSemitones <= 4))
+        && (!('voicePlaybackRate' in data) || (data.voicePlaybackRate is number && data.voicePlaybackRate >= 0.88 && data.voicePlaybackRate <= 1.08))
         && (!('voiceTone' in data) || (data.voiceTone is string && data.voiceTone.size() <= 1000))
         && (!('voiceDeliveryStyle' in data) || (data.voiceDeliveryStyle is string && data.voiceDeliveryStyle.size() <= 120))
         && (!('additionalRefAssetHashes' in data) || (data.additionalRefAssetHashes is map && data.additionalRefAssetHashes.size() <= 6))

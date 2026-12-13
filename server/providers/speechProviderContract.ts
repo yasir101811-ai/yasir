@@ -1,6 +1,7 @@
 /** Provider-neutral speech contracts. This registry is scaffolding only: no engine is enabled by default. */
 export const MAX_SPEECH_TEXT_CHARACTERS = 4_000;
 export const MAX_SPEECH_AUDIO_BYTES = 10 * 1024 * 1024;
+import { readVerifiedWavInfo } from './speechWav.ts';
 
 export interface SpeechProviderRequest {
   text: string;
@@ -127,6 +128,10 @@ export function validateSpeechProviderOutput(
     || output.providerId !== expected.providerId || output.modelId !== expected.modelId
     || output.sampleRateHz !== expected.sampleRateHz) {
     throw new Error('Speech provider output does not match the approved audio contract.');
+  }
+  const wav = readVerifiedWavInfo(output.bytes);
+  if (wav.sampleRateHz !== expected.sampleRateHz) {
+    throw new Error('Speech WAV sample rate does not match the approved adapter capability.');
   }
   return output;
 }

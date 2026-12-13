@@ -528,6 +528,12 @@ export async function createCharacterProfile(
   assertCharacterReferenceSet(input);
   const additionalRefAssetIds = input.additionalRefAssetIds || [];
   const additionalRefAssetHashes = input.additionalRefAssetHashes || {};
+  if (input.voicePitchSemitones !== undefined && (!Number.isFinite(input.voicePitchSemitones) || input.voicePitchSemitones < -4 || input.voicePitchSemitones > 4)) {
+    throw new Error('Voice pitch must be between -4 and +4 semitones.');
+  }
+  if (input.voicePlaybackRate !== undefined && (!Number.isFinite(input.voicePlaybackRate) || input.voicePlaybackRate < 0.88 || input.voicePlaybackRate > 1.08)) {
+    throw new Error('Voice playback rate must be between 0.88x and 1.08x.');
+  }
 
   const docData: CharacterProfile = {
     id,

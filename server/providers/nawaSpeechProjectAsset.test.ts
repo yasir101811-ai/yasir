@@ -20,7 +20,7 @@ const context={
 const asset=buildNawaSpeechProjectAsset(metadata,context);
 assert.equal(asset.kind,'generated_audio');assert.equal(asset.characterId,'character_1');
 assert.equal(asset.episodeOrder,1);assert.equal(asset.sceneOrder,4);assert.equal(asset.rightsAuthorized,false);
-assert.throws(()=>buildNawaSpeechProjectAsset({...metadata,providerId:'gemini'},context),/identity or integrity/);
+assert.throws(()=>buildNawaSpeechProjectAsset({...metadata,providerId:'gemini'} as unknown as NawaCharacterSpeechAssetMetadata,context),/identity or integrity/);
 assert.throws(()=>buildNawaSpeechProjectAsset(metadata,{...context,voiceConsentVerified:false}),/identity or integrity/);
 assert.throws(()=>buildNawaSpeechProjectAsset(metadata,{...context,episode:{...context.episode,scenes:[{sceneId:'scene_2',characterCodes:['CHAR_002']}]}}),/does not contain/);
 console.log('Nawa Firestore ProjectAsset mapping tests passed.');

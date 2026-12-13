@@ -1,7 +1,7 @@
 /** Provider-neutral speech contracts. This registry is scaffolding only: no engine is enabled by default. */
+import { MAX_SPEECH_AUDIO_BYTES, readVerifiedWavInfo } from './speechWav.ts';
+
 export const MAX_SPEECH_TEXT_CHARACTERS = 4_000;
-export const MAX_SPEECH_AUDIO_BYTES = 10 * 1024 * 1024;
-import { readVerifiedWavInfo } from './speechWav.ts';
 
 export interface SpeechProviderRequest {
   text: string;

@@ -109,7 +109,7 @@ service cloud.firestore {
         && data.id == characterId
         && data.projectId == projectId
         && data.ownerId == request.auth.uid
-        && data.permanentCharacterCode is string && data.permanentCharacterCode.size() >= 3 && data.permanentCharacterCode.size() <= 32 && data.permanentCharacterCode.matches('^[A-Z0-9\\-]+$')
+        && data.permanentCharacterCode is string && data.permanentCharacterCode.size() >= 3 && data.permanentCharacterCode.size() <= 32 && data.permanentCharacterCode.matches('^[A-Z0-9_\\-]+$')
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
         && data.role is string && data.role.size() >= 1 && data.role.size() <= 100
         && (!('ageRange' in data) || (data.ageRange is string && data.ageRange.size() <= 80))

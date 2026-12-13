@@ -1,6 +1,7 @@
 import type { ProjectAsset } from '../../src/types/studio.ts';
 import type { SpeechAssetMetadata } from './speechAssetStorage.ts';
 import { buildSpeakerIdentityKey } from './speechJobContract.ts';
+import { GEMINI_TTS_MODEL, MAX_TTS_AUDIO_BYTES } from './ttsProvider.ts';
 
 interface SpeechCharacterRecord {
   id: string; projectId: string; ownerId: string; permanentCharacterCode: string;
@@ -26,6 +27,16 @@ export function buildSpeechProjectAsset(
   context: SpeechAssetRegistrationContext,
 ): Omit<ProjectAsset, 'createdAt'> {
   if (!metadata || !context || !/^[A-Za-z0-9_-]{1,128}$/.test(metadata.assetId)
+    || !/^[A-Za-z0-9_-]{1,128}$/.test(metadata.projectId)
+    || !/^[A-Za-z0-9_-]{1,128}$/.test(metadata.ownerId)
+    || !/^[A-Za-z0-9_-]{1,128}$/.test(metadata.episodeId)
+    || (metadata.sceneId !== undefined && !/^[A-Za-z0-9_-]{1,128}$/.test(metadata.sceneId))
+    || !/^[A-Z0-9-]{3,32}$/.test(metadata.permanentCharacterCode)
+    || !/^voice_[A-Za-z0-9_-]{1,120}$/.test(metadata.voiceProfileId)
+    || !Number.isSafeInteger(metadata.voiceProfileRevision) || metadata.voiceProfileRevision < 1
+    || !/^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8}){0,2}$/.test(metadata.language)
+    || !/^[A-Za-z0-9_-]{1,80}$/.test(metadata.voice)
+    || metadata.model !== GEMINI_TTS_MODEL
     || !/^[A-Za-z0-9_-]{1,128}$/.test(context.ownerId)
     || !/^[A-Za-z0-9_-]{1,128}$/.test(context.projectId)) {
     throw new Error('Speech asset registration identity is invalid.');
@@ -44,7 +55,7 @@ export function buildSpeechProjectAsset(
     throw new Error('Speech character voice identity or verified voice consent does not match.');
   }
   if (metadata.mimeType !== 'audio/wav' || !metadata.fileName.endsWith('.wav')
-    || !Number.isSafeInteger(metadata.byteSize) || metadata.byteSize < 44
+    || !Number.isSafeInteger(metadata.byteSize) || metadata.byteSize < 44 || metadata.byteSize > MAX_TTS_AUDIO_BYTES
     || !/^[a-f0-9]{64}$/.test(metadata.sha256)
     || typeof metadata.voice !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(metadata.voice)
     || !/^[a-f0-9]{64}$/.test(metadata.speakerIdentityKey)

@@ -31,7 +31,8 @@ import {
 } from '../lib/firestoreService';
 import { PaidFeatureNotice } from './PaidFeatureNotice';
 import { CHARACTER_VOICE_DIRECTIONS, buildCharacterVoiceStyle, getCharacterProviderVoice } from '../lib/characterVoiceDirections';
-import { buildAgeVoiceInstruction, inferVoiceAgeCategory } from '../lib/localUrduVoiceVariants';
+import { buildAgeVoiceInstruction, getLocalUrduVoiceSettings, inferVoiceAgeCategory } from '../lib/localUrduVoiceVariants';
+import { VoiceAudioSampleTester } from './VoiceAudioSampleTester';
 type VoiceAgeChoice = 'auto' | VoiceAgeCategory;
 
 interface Props {
@@ -1445,6 +1446,7 @@ const VoiceRowEditor: React.FC<{
   const [directionId, setDirectionId] = useState(matchedDirection?.id || 'warm-lead');
   const [ageChoice, setAgeChoice] = useState<VoiceAgeChoice>(character.voiceAgeCategory && character.voiceAgeCategory !== inferVoiceAgeCategory(character.ageRange) ? character.voiceAgeCategory : 'auto');
   const resolvedAgeCategory = ageChoice === 'auto' ? inferVoiceAgeCategory(character.ageRange) : ageChoice;
+  const audioVariant = getLocalUrduVoiceSettings(directionId, 'ur_male', resolvedAgeCategory);
   const [consent, setConsent] = useState(Boolean(character.voiceConsentVerified));
   const [saving, setSaving] = useState(false);
 
@@ -1534,6 +1536,13 @@ const VoiceRowEditor: React.FC<{
         >
           {saving ? (isUrdu ? '...' : '...') : (isUrdu ? 'محفوظ کریں' : 'Save')}
         </button>
+      </div>
+      <div className="lg:col-span-12">
+        <VoiceAudioSampleTester
+          lang={lang}
+          initialPitchSemitones={Math.round(audioVariant.pitchShift / 0.058)}
+          initialSpeed={audioVariant.speed}
+        />
       </div>
     </div>
   );

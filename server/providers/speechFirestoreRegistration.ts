@@ -55,6 +55,23 @@ export async function registerSpeechAssetInFirestore(input: {
       || character.projectId !== projectId || episode.projectId !== projectId) {
       throw new Error('Speech registration ownership or record identity verification failed.');
     }
+    // Re-check the exact speaker and scene binding inside the registration
+    // transaction to prevent stale authorization from registering an asset.
+    if (character.permanentCharacterCode !== metadata.permanentCharacterCode
+      || character.voiceProfileId !== metadata.voiceProfileId
+      || character.voiceProfileRevision !== metadata.voiceProfileRevision
+      || character.voiceProviderRef !== metadata.voice
+      || character.voiceConsentVerified !== true) {
+      throw new Error('Speech registration character voice profile or verified consent mismatch.');
+    }
+    const scenes = episode.scenes;
+    const scene = Array.isArray(scenes) ? scenes.find((candidate) =>
+      !!candidate && typeof candidate === 'object'
+      && (candidate as Record<string, unknown>).sceneId === metadata.sceneId) : undefined;
+    if (!scene || !Array.isArray((scene as Record<string, unknown>).characterCodes)
+      || !((scene as Record<string, unknown>).characterCodes as unknown[]).includes(metadata.permanentCharacterCode)) {
+      throw new Error('Speech registration scene does not contain the selected character.');
+    }
     const asset = buildSpeechProjectAsset(metadata, {
       ownerId, projectId,
       character: character as never,

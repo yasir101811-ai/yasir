@@ -54,7 +54,8 @@ export function buildSpeechProjectAsset(
     || !Number.isSafeInteger(metadata.voiceProfileRevision) || metadata.voiceProfileRevision < 1
     || !/^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8}){0,2}$/.test(metadata.language)
     || !/^[A-Za-z0-9_-]{1,80}$/.test(metadata.voice)
-    || metadata.model !== GEMINI_TTS_MODEL
+    || metadata.providerId !== 'gemini' || metadata.modelId !== GEMINI_TTS_MODEL
+    || metadata.model !== metadata.modelId || metadata.model !== GEMINI_TTS_MODEL
     || !/^[A-Za-z0-9_-]{1,128}$/.test(context.ownerId)
     || !/^[A-Za-z0-9_-]{1,128}$/.test(context.projectId)
     || !Number.isSafeInteger(context.episode.episodeNumber) || context.episode.episodeNumber < 1
@@ -81,7 +82,7 @@ export function buildSpeechProjectAsset(
     || !/^[a-f0-9]{64}$/.test(metadata.sha256)
     || typeof metadata.voice !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(metadata.voice)
     || !/^[a-f0-9]{64}$/.test(metadata.speakerIdentityKey)
-    || metadata.speakerIdentityKey !== buildSpeakerIdentityKey(metadata.permanentCharacterCode, metadata.voiceProfileId, metadata.voiceProfileRevision, metadata.voice, metadata.language)) {
+    || metadata.speakerIdentityKey !== buildSpeakerIdentityKey(metadata.permanentCharacterCode, metadata.voiceProfileId, metadata.voiceProfileRevision, metadata.voice, metadata.language, metadata.providerId, metadata.modelId)) {
     throw new Error('Speech WAV metadata failed integrity validation.');
   }
 

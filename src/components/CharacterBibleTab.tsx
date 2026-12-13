@@ -1439,7 +1439,7 @@ const VoiceRowEditor: React.FC<{
   const isUrdu = lang === 'ur';
   const matchedDirection = CHARACTER_VOICE_DIRECTIONS.find((item) => (character.voiceTone || '').includes(item.instruction));
   const [voiceName, setVoiceName] = useState(character.voiceProfileName);
-  const [tone, setTone] = useState((character.voiceTone || '').replace(matchedDirection?.instruction || '', '').replace(/(?:Child voice profile|Teen voice profile|Adult voice profile|Elder voice profile):[^.]*\\./g, '').trim());
+  const [tone, setTone] = useState((character.voiceTone || '').replace(matchedDirection?.instruction || '', '').replace(/(?:Child voice profile|Teen voice profile|Adult voice profile|Elder voice profile):[^.]*\./g, '').trim());
   const [style, setStyle] = useState(String(character.voiceDeliveryStyle || 'calm'));
   const [directionId, setDirectionId] = useState(matchedDirection?.id || 'warm-lead');
   const [ageChoice, setAgeChoice] = useState<VoiceAgeChoice>(character.voiceAgeCategory && character.voiceAgeCategory !== inferVoiceAgeCategory(character.ageRange) ? character.voiceAgeCategory : 'auto');

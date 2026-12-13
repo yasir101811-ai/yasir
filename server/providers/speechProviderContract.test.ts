@@ -7,7 +7,7 @@ import {
   type SpeechProviderAdapter,
 } from './speechProviderContract.ts';
 
-function wav(sampleRate: number) {
+function wav(sampleRate: number, channels = 1, audioFormat = 1, bitsPerSample = 8) {
   const bytes = Buffer.alloc(46);
   bytes.write('RIFF', 0, 'ascii'); bytes.writeUInt32LE(38, 4); bytes.write('WAVE', 8, 'ascii');
   bytes.write('fmt ', 12, 'ascii'); bytes.writeUInt32LE(16, 16); bytes.writeUInt16LE(1, 20);
@@ -64,4 +64,10 @@ assert.throws(() => validateSpeechProviderOutput({ ...valid, providerId: 'spoofe
 assert.throws(() => validateSpeechProviderOutput({ ...valid, bytes: wav(8_000) }, {
   providerId: 'test-local', modelId: 'test-urdu-1', sampleRateHz: 22_050,
 }), /sample rate/);
+assert.throws(() => validateSpeechProviderOutput({ ...valid, bytes: wav(22_050, 2) }, {
+  providerId: 'test-local', modelId: 'test-urdu-1', sampleRateHz: 22_050,
+}), /mono/);
+assert.throws(() => validateSpeechProviderOutput({ ...valid, bytes: wav(22_050, 1, 3, 16) }, {
+  providerId: 'test-local', modelId: 'test-urdu-1', sampleRateHz: 22_050,
+}), /32-bit/);
 console.log('Provider-neutral speech contract tests passed (closed allowlist, adapter capability matching, and output identity checks).');

@@ -187,3 +187,12 @@ A source-level trace was completed from the current provider adapter through job
 - Existing voice-age controls, character voice directions, stable speaker identity contract, quota helper, storage/registration helpers, and focused tests are foundations only.
 - No Nawa ONNX adapter, model weights, real WAV sample, authenticated speech HTTP endpoint, or working user-facing generation/playback flow has been delivered yet.
 - AI voice generation remains unavailable in Free Mode. No billing, payment, paid API, music, or subtitle feature is to be added.
+
+
+## Provider-neutral speech contract scaffolding — 2026-12-13
+
+- Added `server/providers/speechProviderContract.ts` with typed provider/model/voice identifiers, WAV MIME/sample-rate metadata, bounded Urdu text validation, a closed provider registry, and output identity checks.
+- The initial policy deliberately keeps both Gemini and Nawa disabled with explicit reasons. No client-supplied provider/model/voice can become trusted merely by naming it; an adapter must match a policy entry and its approved voice list.
+- Added focused tests using a test-only adapter to verify disabled-by-default behavior, strict provider/model/voice allowlisting, adapter capability matching, and output metadata binding.
+- This is an isolated contract foundation. The existing Gemini-bound generation, storage, Firestore mapping and job contract have not yet been migrated to it; no Nawa adapter, model weights, real WAV, endpoint, or playback UI is included.
+- Free Mode TTS remains disabled. No billing, paid API, music, subtitles, merge, or deployment changes were made.

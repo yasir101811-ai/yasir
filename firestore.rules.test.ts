@@ -281,6 +281,12 @@ async function run() {
     await assertSucceeds(updateDoc(doc(owner, 'projects/project_1/characters/char_2'), {
       voiceAgeCategory: 'elder', updatedAt: serverTimestamp(),
     }));
+    await assertSucceeds(updateDoc(doc(owner, 'projects/project_1/characters/char_2'), {
+      voiceTone: 'و'.repeat(1_000), updatedAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(doc(owner, 'projects/project_1/characters/char_2'), {
+      voiceTone: 'و'.repeat(1_001), updatedAt: serverTimestamp(),
+    }));
     await assertFails(updateDoc(doc(owner, 'projects/project_1/characters/char_2'), {
       voiceAgeCategory: 'infant-robot', updatedAt: serverTimestamp(),
     }));

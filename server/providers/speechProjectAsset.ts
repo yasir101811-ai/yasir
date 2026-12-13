@@ -26,7 +26,11 @@ export function buildSpeechProjectAsset(
   metadata: SpeechAssetMetadata,
   context: SpeechAssetRegistrationContext,
 ): Omit<ProjectAsset, 'createdAt'> {
-  if (!metadata || !context || !/^[A-Za-z0-9_-]{1,128}$/.test(metadata.assetId)
+  if (!metadata || !context || !context.character || typeof context.character !== 'object'
+    || !context.episode || typeof context.episode !== 'object' || !Array.isArray(context.episode.scenes)
+    || context.episode.scenes.some((scene) => !scene || typeof scene !== 'object')
+    || typeof context.character.id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(context.character.id)
+    || !/^[A-Za-z0-9_-]{1,128}$/.test(metadata.assetId)
     || !/^[A-Za-z0-9_-]{1,128}$/.test(metadata.projectId)
     || !/^[A-Za-z0-9_-]{1,128}$/.test(metadata.ownerId)
     || !/^[A-Za-z0-9_-]{1,128}$/.test(metadata.episodeId)

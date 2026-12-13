@@ -51,7 +51,7 @@ function fixture() {
 test('registers generated WAV metadata atomically against owner-scoped Firestore records', async () => {
   const { db, records, metadata } = fixture();
   const asset = await registerSpeechAssetInFirestore({
-    db, ownerId: 'user_1', projectId: 'project_1', characterId: 'character_1',
+    db: db as never, ownerId: 'user_1', projectId: 'project_1', characterId: 'character_1',
     metadata, timestamp: new Date(1),
   });
   assert.equal(asset.id, 'speech_1');
@@ -62,7 +62,7 @@ test('registers generated WAV metadata atomically against owner-scoped Firestore
 
 test('rejects duplicate assets and cross-owner Firestore records', async () => {
   const { db, records, metadata } = fixture();
-  const input = { db, ownerId: 'user_1', projectId: 'project_1', characterId: 'character_1', metadata, timestamp: new Date(1) };
+  const input = { db: db as never, ownerId: 'user_1', projectId: 'project_1', characterId: 'character_1', metadata, timestamp: new Date(1) };
   await registerSpeechAssetInFirestore(input);
   await assert.rejects(registerSpeechAssetInFirestore(input), /already registered/);
   records.set('projects/project_1/characters/character_1', {

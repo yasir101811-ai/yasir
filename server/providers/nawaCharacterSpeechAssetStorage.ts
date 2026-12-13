@@ -31,6 +31,37 @@ export interface NawaCharacterSpeechAssetOptions {
   verifyProjectOwner: (ownerId: string, projectId: string) => Promise<boolean> | boolean;
   createAssetId?: () => string;
 }
+/** Remove only this job's two regular files after a downstream registration failure. */
+export async function removeNawaCharacterSpeechAsset(
+  options: NawaCharacterSpeechAssetOptions,
+  context: NawaCharacterAssetContext,
+  assetId: string,
+): Promise<void> {
+  if (!options || !path.isAbsolute(options.baseDir) || !SAFE_ID.test(options.ownerId)
+    || context.ownerId !== options.ownerId || !SAFE_ID.test(context.projectId)
+    || !SAFE_ID.test(assetId) || typeof options.verifyProjectOwner !== 'function') {
+    throw new Error('Nawa asset cleanup identity is invalid.');
+  }
+  let isOwner = false;
+  try { isOwner = await options.verifyProjectOwner(options.ownerId, context.projectId); } catch { /* fail closed */ }
+  if (isOwner !== true) throw new Error('Project ownership could not be reverified; Nawa cleanup denied.');
+  const dir = ensureRealDirectoryTree(options.baseDir, 'assets', options.ownerId, context.projectId);
+  for (const suffix of ['.meta.json', '.bin']) {
+    const target = path.join(dir, assetId + suffix);
+    try {
+      const stat = fs.lstatSync(target);
+      if (!stat.isFile() || stat.isSymbolicLink()) {
+        throw new Error('Nawa cleanup target must be a regular file.');
+      }
+      fs.unlinkSync(target);
+    } catch (error) {
+      if (error instanceof Error && 'code' in error
+        && (error as NodeJS.ErrnoException).code === 'ENOENT') continue;
+      throw error;
+    }
+  }
+}
+
 export function createNawaCharacterSpeechAssetPersister(options: NawaCharacterSpeechAssetOptions) {
   if (!options || typeof options.baseDir !== 'string' || !path.isAbsolute(options.baseDir)
     || typeof options.ownerId !== 'string' || !SAFE_ID.test(options.ownerId)

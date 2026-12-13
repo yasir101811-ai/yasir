@@ -10,7 +10,7 @@ const metadata: SpeechAssetMetadata = {
   sha256: 'a'.repeat(64), speakerIdentityKey: buildSpeakerIdentityKey('CHAR-001', 'voice_001', 3, 'Kore', 'ur-PK'), voice: 'Kore',
   permanentCharacterCode: 'CHAR-001', voiceProfileId: 'voice_001',
   voiceProfileRevision: 3, episodeId: 'episode_1', sceneId: 'scene_2',
-  language: 'ur-PK', model: 'gemini-3.8-flash-tts', createdAt: new Date(0).toISOString(),
+  language: 'ur-PK', providerId: 'gemini', modelId: 'gemini-3.8-flash-tts', model: 'gemini-3.8-flash-tts', createdAt: new Date(0).toISOString(),
 };
 const context = {
   ownerId: 'user_1', projectId: 'project_1',

@@ -31,7 +31,6 @@ import {
 } from '../lib/firestoreService';
 import { PaidFeatureNotice } from './PaidFeatureNotice';
 import { CHARACTER_VOICE_DIRECTIONS, buildCharacterVoiceStyle, getCharacterProviderVoice } from '../lib/characterVoiceDirections';
-import { getLocalUrduVoiceSettings } from '../lib/localUrduVoiceVariants';
 
 interface Props {
   activeSection: 'story-bible' | 'characters' | 'identity-studio' | 'voice-studio';
@@ -1440,6 +1439,7 @@ const VoiceRowEditor: React.FC<{
   const [tone, setTone] = useState((character.voiceTone || '').replace(matchedDirection?.instruction || '', '').trim());
   const [style, setStyle] = useState(String(character.voiceDeliveryStyle || 'calm'));
   const [directionId, setDirectionId] = useState(matchedDirection?.id || 'warm-lead');
+  const [ageCategory, setAgeCategory] = useState<VoiceAgeCategory>(character.voiceAgeCategory || 'adult');
   const [consent, setConsent] = useState(Boolean(character.voiceConsentVerified));
   const [saving, setSaving] = useState(false);
 
@@ -1474,6 +1474,20 @@ const VoiceRowEditor: React.FC<{
           ))}
         </select>
       </div>
+      <div className="lg:col-span-2">
+        <select
+          value={ageCategory}
+          disabled={character.continuityLocked}
+          onChange={(e) => setAgeCategory(e.target.value as VoiceAgeCategory)}
+          aria-label={isUrdu ? 'آواز کی عمر کا پروفائل' : 'Voice age profile'}
+          className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-slate-900 dark:text-slate-100 disabled:opacity-60"
+        >
+          <option value="child">{isUrdu ? 'بچہ — اونچی پچ' : 'Child — higher pitch'}</option>
+          <option value="teen">{isUrdu ? 'نوعمر' : 'Teen'}</option>
+          <option value="adult">{isUrdu ? 'بالغ' : 'Adult'}</option>
+          <option value="elder">{isUrdu ? 'اولڈ / بزرگ — نیچی پچ' : 'Elder — lower pitch'}</option>
+        </select>
+      </div>
       <div className="lg:col-span-3">
         <select value={directionId} disabled={character.continuityLocked} onChange={(e) => setDirectionId(e.target.value)} className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-slate-900 dark:text-slate-100 disabled:opacity-60">
           {CHARACTER_VOICE_DIRECTIONS.map((direction) => <option key={direction.id} value={direction.id}>{direction.label}</option>)}
@@ -1500,7 +1514,8 @@ const VoiceRowEditor: React.FC<{
             try {
               await onSave({
                 ...(character.continuityLocked ? {} : { voiceProfileName: voiceName, voiceProviderRef: getCharacterProviderVoice(directionId) }),
-                voiceTone: [buildCharacterVoiceStyle(directionId), tone.trim()].filter(Boolean).join(' ').slice(0, 400),
+                voiceAgeCategory: ageCategory,
+                voiceTone: [buildCharacterVoiceStyle(directionId), ageCategory === 'child' ? 'Use a youthful childlike vocal register with gentle higher pitch; keep articulation clear and never caricature.' : ageCategory === 'elder' ? 'Use a mature elderly register with a lower, weightier pitch and measured pace; keep it natural and intelligible.' : ageCategory === 'teen' ? 'Use a youthful adolescent register with a moderately higher pitch and natural pace.' : 'Use an adult mid-range vocal register with natural pace.', tone.trim()].filter(Boolean).join(' ').slice(0, 400),
                 voiceDeliveryStyle: style,
                 voiceConsentVerified: consent,
               });

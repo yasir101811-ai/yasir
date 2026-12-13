@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { decodeVerifiedWav, MAX_SPEECH_AUDIO_BYTES } from './speechWav.ts';
+import { decodeVerifiedWav, MAX_SPEECH_AUDIO_BYTES, readVerifiedWavInfo } from './speechWav.ts';
 
 function wav(): Buffer {
   const bytes = Buffer.alloc(46);
@@ -14,6 +14,9 @@ function wav(): Buffer {
 }
 const valid = wav();
 assert.deepEqual(decodeVerifiedWav(valid.toString('base64')), valid);
+assert.deepEqual(readVerifiedWavInfo(valid), {
+  audioFormat: 1, channels: 1, sampleRateHz: 8_000, bitsPerSample: 8,
+});
 assert.equal(MAX_SPEECH_AUDIO_BYTES, 10 * 1024 * 1024);
 assert.throws(() => decodeVerifiedWav('not-base64'), /base64|oversized/);
 assert.throws(() => decodeVerifiedWav(Buffer.from('RIFFxxxxNOPE').toString('base64')), /WAV/);

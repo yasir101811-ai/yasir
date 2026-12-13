@@ -28,7 +28,7 @@ function dependencies(overrides: Partial<Pick<SpeechGenerationOrchestrationDepen
     commitQuota: () => { events.push('commit'); },
     releaseQuota: () => { events.push('release'); },
     generateSpeech: async () => { events.push('generate'); return audio; },
-    persistAudio: async ({ request }: { request: { projectId: string; episodeId: string; sceneId: string; permanentCharacterCode: string; voiceProfileId: string; voiceProfileRevision: number; language: string; voice: string; speakerIdentityKey: string } }) => {
+    persistAudio: async ({ request }: { request: { projectId: string; episodeId: string; sceneId: string; permanentCharacterCode: string; voiceProfileId: string; voiceProfileRevision: number; language: string; voice: string; providerId: string; modelId: string; speakerIdentityKey: string } }) => {
       events.push('persist');
       const assetId = 'speech_asset_1';
       return {

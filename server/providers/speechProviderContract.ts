@@ -48,9 +48,9 @@ export const SPEECH_PROVIDER_POLICY: readonly SpeechProviderPolicyEntry[] = Obje
   {
     providerId: 'nawa',
     modelId: 'nawa-tts-onnx',
-    voiceIds: Object.freeze([]),
+    voiceIds: Object.freeze(['ur_female', 'ur_male']),
     enabled: false,
-    reason: 'Local ONNX runtime, complete dependency licensing and native Urdu audio tests are pending.',
+    reason: 'Runtime installation and native Urdu audio acceptance tests are pending; keep disabled.',
   },
 ]);
 

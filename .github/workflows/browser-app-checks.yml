@@ -54,6 +54,8 @@ jobs:
         run: npm run test:speech-project-asset
       - name: Test persistent character voice profile revisioning
         run: npm run test:voice-profile-revision
+      - name: Test ten original Urdu character voice directions
+        run: npm run test:character-voice-directions
       - name: Test API response parsing
         run: npm run test:api-response
       - name: Test actionable Google Sign-In error guidance

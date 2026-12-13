@@ -36,10 +36,10 @@ export async function authorizeSpeechRequest(input: {
   const project = projectSnapshot.data() ?? {};
   const character = characterSnapshot.data() ?? {};
   const episode = episodeSnapshot.data() ?? {};
-  if (project.ownerId !== ownerId || character.ownerId !== ownerId || episode.ownerId !== ownerId
-    || character.projectId !== request.projectId || episode.projectId !== request.projectId
-    || (character.id !== undefined && character.id !== characterId)
-    || (episode.id !== undefined && episode.id !== request.episodeId)) {
+  if (project.id !== request.projectId || project.ownerId !== ownerId
+    || character.id !== characterId || character.ownerId !== ownerId
+    || episode.id !== request.episodeId || episode.ownerId !== ownerId
+    || character.projectId !== request.projectId || episode.projectId !== request.projectId) {
     throw new Error('Speech authorization ownership or record identity verification failed.');
   }
   if (character.permanentCharacterCode !== request.permanentCharacterCode

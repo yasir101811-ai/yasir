@@ -547,6 +547,8 @@ export async function createCharacterProfile(
     characterDevelopment: (input.characterDevelopment || '').slice(0, 1500),
     voiceProfileName: input.voiceProfileName.trim().slice(0, 120),
     voiceAgeCategory: input.voiceAgeCategory || 'adult',
+    voicePitchSemitones: Number.isFinite(input.voicePitchSemitones) ? Math.max(-4, Math.min(4, input.voicePitchSemitones!)) : 0,
+    voicePlaybackRate: Number.isFinite(input.voicePlaybackRate) ? Math.max(0.88, Math.min(1.08, input.voicePlaybackRate!)) : 1,
     voiceProfileId: input.voiceProfileId || `voice_${id}`,
     voiceProfileRevision: Number.isSafeInteger(input.voiceProfileRevision) && (input.voiceProfileRevision || 0) > 0 ? input.voiceProfileRevision! : 1,
     voiceTone: (input.voiceTone || '').slice(0, 1_000),
@@ -652,6 +654,14 @@ export async function updateCharacterProfile(
     if (updates.voiceAgeCategory !== undefined) {
       if (!['child', 'teen', 'adult', 'elder'].includes(updates.voiceAgeCategory)) throw new Error('Unsupported voice age category.');
       payload.voiceAgeCategory = updates.voiceAgeCategory;
+    }
+    if (updates.voicePitchSemitones !== undefined) {
+      if (!Number.isFinite(updates.voicePitchSemitones) || updates.voicePitchSemitones < -4 || updates.voicePitchSemitones > 4) throw new Error('Voice pitch must be between -4 and +4 semitones.');
+      payload.voicePitchSemitones = updates.voicePitchSemitones;
+    }
+    if (updates.voicePlaybackRate !== undefined) {
+      if (!Number.isFinite(updates.voicePlaybackRate) || updates.voicePlaybackRate < 0.88 || updates.voicePlaybackRate > 1.08) throw new Error('Voice playback rate must be between 0.88x and 1.08x.');
+      payload.voicePlaybackRate = updates.voicePlaybackRate;
     }
     if (updates.voiceTone !== undefined) payload.voiceTone = updates.voiceTone.slice(0, 1_000);
     if (updates.voiceDeliveryStyle !== undefined)

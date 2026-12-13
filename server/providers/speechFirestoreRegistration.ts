@@ -5,7 +5,7 @@ interface Snapshot { exists: boolean; data(): Record<string, unknown> | undefine
 interface DocumentReference { get(): Promise<Snapshot>; }
 interface Transaction {
   get(ref: DocumentReference): Promise<Snapshot>;
-  create(ref: unknown, data: Record<string, unknown>): void;
+  create(ref: DocumentReference, data: Record<string, unknown>): void;
 }
 interface FirestoreLike {
   collection(name: string): { doc(id: string): DocumentReference & {

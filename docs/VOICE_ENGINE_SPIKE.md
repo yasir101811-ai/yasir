@@ -18,12 +18,13 @@ References:
 
 ## Integration blockers
 
-1. The project currently has no Python runtime/service contract for Nawa and no pinned ONNX model artifact.
-2. Upstream package dependencies include NumPy, ONNX Runtime, SoundFile, and Hugging Face Hub. Their exact transitive licenses and install/runtime compatibility must be audited and pinned before bundling.
+1. A pinned Python runtime worker is now included in the deployment image, and CI has generated and verified real male and female Urdu WAV samples inside that image. This is a container smoke test, not yet an authenticated app job/service integration.
+2. The Nawa source revision is pinned in `requirements-nawa.txt`; the full transitive dependency license audit and SBOM are still outstanding.
 3. Two base speakers do not meet the product requirement for 8–10 distinct persistent character identities. Pitch/pace manipulation must not be presented as genuinely different identities without listening tests.
 4. The upstream model card reports limitations with formal/religious-domain bias, unwritten short vowels, and Latin-script code-switching. Real Pakistani dialogue needs a native-speaker test set.
-5. Model output must be checked for deterministic speaker consistency, valid mono WAV metadata, long-input chunking, cancellation, resource bounds, and CPU latency on the actual free deployment target.
-6. Keep the provider policy disabled until all gates below pass. Do not add a paid or hosted inference dependency.
+5. Model output still needs deterministic multi-character/episode acceptance, long-input chunking, cancellation, resource-bound tests, and CPU/memory/latency measurements on the actual free deployment target.
+6. The character editor stores base voice IDs while the existing trusted speech-job authorization, execution, and Firestore asset-registration path remains Gemini-bound. A safe base-voice/provider mapping and provider-neutral processing/persistence path must be implemented before Nawa can be wired in.
+7. Keep the provider policy disabled until all gates below pass. Do not add a paid or hosted inference dependency.
 
 ## Required acceptance gates
 

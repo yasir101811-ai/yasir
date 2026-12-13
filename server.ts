@@ -40,6 +40,7 @@ import { resolveAppPort } from './server/listenPort.ts';
 import { resolveDataDirectory } from './server/storagePaths.ts';
 import { acquireSingleInstanceLock } from './server/singleInstanceLock.ts';
 import { probeStorageDirectory } from './server/storageDiagnostics.ts';
+import { registerSpeechAssetInFirestore } from './server/providers/speechFirestoreRegistration.ts';
 
 const firebaseConfigPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
 const firebaseConfig = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf-8')) as {
@@ -391,6 +392,57 @@ async function startServer() {
     cancelUserJob,
     getUserUsage,
   }));
+
+  // Register a server-persisted generated WAV against its trusted character and episode records.
+  app.post('/api/speech/assets/:projectId/:assetId/register', requireAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const { projectId, assetId } = req.params;
+      const { characterId } = req.body as { characterId?: string };
+      if (!await ensureProjectOwner(req, res, projectId)) return;
+      if (!isValidSafeId(projectId) || !isValidSafeId(assetId) || !isValidSafeId(characterId)) {
+        res.status(400).json({ error: 'Valid projectId, assetId, and characterId are required.' });
+        return;
+      }
+      const projectDir = resolveConfinedPath(ASSETS_BASE_DIR, req.uid!, projectId);
+      const metaPath = resolveConfinedPath(projectDir, `${assetId}.meta.json`);
+      if (!fs.existsSync(metaPath)) {
+        res.status(404).json({ error: 'Persisted speech asset metadata was not found.' });
+        return;
+      }
+      const metadata = JSON.parse(readRegularAssetFile(metaPath).toString('utf-8')) as Record<string, unknown>;
+      if (metadata.assetId !== assetId || metadata.projectId !== projectId || metadata.ownerId !== req.uid
+        || metadata.mimeType !== 'audio/wav' || metadata.fileName !== `${assetId}.wav`) {
+        res.status(403).json({ error: 'Persisted speech asset ownership or metadata verification failed.' });
+        return;
+      }
+      const filePath = resolveConfinedPath(projectDir, `${assetId}.bin`);
+      if (!fs.existsSync(filePath)) {
+        res.status(404).json({ error: 'Persisted speech WAV file was not found.' });
+        return;
+      }
+      const audioBytes = readRegularAssetFile(filePath);
+      const actualHash = crypto.createHash('sha256').update(audioBytes).digest('hex');
+      if (metadata.byteSize !== audioBytes.length || metadata.sha256 !== actualHash) {
+        res.status(409).json({ error: 'Persisted speech WAV failed its integrity check.' });
+        return;
+      }
+      const record = await registerSpeechAssetInFirestore({
+        db: adminDb,
+        ownerId: req.uid!,
+        projectId,
+        characterId,
+        metadata: metadata as never,
+        timestamp: new Date(),
+      });
+      res.status(201).json({ asset: record });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Speech asset registration failed.';
+      const status = /already registered/.test(message) ? 409
+        : /not found/.test(message) ? 404
+          : /ownership|mismatch|identity|consent|bound/.test(message) ? 403 : 400;
+      res.status(status).json({ error: message });
+    }
+  });
 
   // Persistent Manual Asset Upload (character refs, manual MP4/WebM clips, WAV/MP3 audio, story files)
   app.post('/api/assets/upload', requireAuth, async (req: AuthenticatedRequest, res) => {

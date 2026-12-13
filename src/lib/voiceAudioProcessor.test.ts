@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { normalizeVoiceAudioSettings } from './voiceAudioSettings';
-import { encodePcmWav } from './voiceAudioProcessor';
+import { encodePcmWav } from './voiceWavEncoder';
 
 assert.deepEqual(normalizeVoiceAudioSettings({ pitchShift: 0, speed: 1 }), {
   speed: 1,

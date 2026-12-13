@@ -5,18 +5,22 @@ interface Props {
   lang: 'en' | 'ur';
   initialPitchSemitones: number;
   initialSpeed: number;
+  onSaveSettings: (pitchSemitones: number, playbackRate: number) => Promise<void>;
 }
 
 export const VoiceAudioSampleTester: React.FC<Props> = ({
   lang,
   initialPitchSemitones,
   initialSpeed,
+  onSaveSettings,
 }) => {
   const isUrdu = lang === 'ur';
   const [file, setFile] = useState<File | null>(null);
   const [pitch, setPitch] = useState(Math.max(-4, Math.min(4, initialPitchSemitones)));
   const [speed, setSpeed] = useState(Math.max(0.88, Math.min(1.08, initialSpeed)));
   const [busy, setBusy] = useState(false);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [settingsSaved, setSettingsSaved] = useState(false);
   const [error, setError] = useState('');
   const [resultUrl, setResultUrl] = useState('');
 
@@ -66,13 +70,32 @@ export const VoiceAudioSampleTester: React.FC<Props> = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <label className="text-xs text-slate-700 dark:text-slate-300">
           {isUrdu ? 'پچ' : 'Pitch'}: {pitch > 0 ? '+' : ''}{pitch} {isUrdu ? 'سیمی ٹون' : 'semitones'}
-          <input type="range" min="-4" max="4" step="1" value={pitch} onChange={(event) => setPitch(Number(event.target.value))} className="block w-full mt-1" />
+          <input type="range" min="-4" max="4" step="1" value={pitch} onChange={(event) => { setPitch(Number(event.target.value)); setSettingsSaved(false); }} className="block w-full mt-1" />
         </label>
         <label className="text-xs text-slate-700 dark:text-slate-300">
           {isUrdu ? 'رفتار' : 'Speed'}: {speed.toFixed(2)}x
-          <input type="range" min="0.88" max="1.08" step="0.01" value={speed} onChange={(event) => setSpeed(Number(event.target.value))} className="block w-full mt-1" />
+          <input type="range" min="0.88" max="1.08" step="0.01" value={speed} onChange={(event) => { setSpeed(Number(event.target.value)); setSettingsSaved(false); }} className="block w-full mt-1" />
         </label>
       </div>
+      <button
+        type="button"
+        disabled={savingSettings}
+        onClick={async () => {
+          setSavingSettings(true);
+          setError('');
+          try {
+            await onSaveSettings(pitch, speed);
+            setSettingsSaved(true);
+          } catch (cause) {
+            setError(cause instanceof Error ? cause.message : 'Could not save voice settings.');
+          } finally {
+            setSavingSettings(false);
+          }
+        }}
+        className="mr-2 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 text-xs font-medium disabled:opacity-50"
+      >
+        {savingSettings ? (isUrdu ? 'محفوظ ہو رہا ہے...' : 'Saving...') : settingsSaved ? (isUrdu ? 'سیٹنگز محفوظ ہیں' : 'Settings saved') : (isUrdu ? 'کردار کی آواز محفوظ کریں' : 'Save character voice')}
+      </button>
       <button
         type="button"
         disabled={!file || busy}

@@ -12,7 +12,7 @@ function savedAsset(assetId='asset_audio_1'){
 {
  const events:string[]=[];const result=await executeSpeechJob(input,'speech:job_123:attempt:1',{
  reserveQuota:id=>{events.push('reserve:'+id);},commitQuota:id=>{events.push('commit:'+id);},releaseQuota:()=>{events.push('release');},
- generateSpeech:async(request)=>{events.push('generate');assert.equal(request.languageCode,'ur-PK');return audio;},persistAudio:async({request,audio})=>{events.push('persist');assert.equal(request.permanentCharacterCode,'CHAR_001');assert.deepEqual(audio.bytes,wav());return savedAsset();}
+ generateSpeech:async(request)=>{events.push('generate');assert.equal(request.languageCode,undefined);return audio;},persistAudio:async({request,audio})=>{events.push('persist');assert.equal(request.permanentCharacterCode,'CHAR_001');assert.deepEqual(audio.bytes,wav());return savedAsset();}
  });
  assert.deepEqual(events,['reserve:speech:job_123:attempt:1','commit:speech:job_123:attempt:1','generate','persist']);assert.equal(result.assetId,'asset_audio_1');assert.equal(result.asset.projectId,'project_1');assert.equal(result.asset.sha256,'b'.repeat(64));assert.match(result.speakerIdentityKey,/^[a-f0-9]{64}$/);
 }

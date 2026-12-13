@@ -10,7 +10,7 @@ function fixture() {
     ['projects/project_1/characters/character_1', {
       id: 'character_1', projectId: 'project_1', ownerId: 'user_1',
       permanentCharacterCode: 'CHAR-001', voiceProfileId: 'voice_001',
-      voiceProfileRevision: 2, voiceConsentVerified: true,
+      voiceProfileRevision: 2, voiceProviderRef: 'Kore', voiceConsentVerified: true,
     }],
     ['projects/project_1/episodes/episode_1', {
       id: 'episode_1', projectId: 'project_1', ownerId: 'user_1',

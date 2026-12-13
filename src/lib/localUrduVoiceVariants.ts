@@ -9,6 +9,25 @@ export type LocalUrduBaseVoice = 'ur_male' | 'ur_female';
 
 export type VoiceAgeCategory = 'child' | 'teen' | 'adult' | 'elder';
 
+
+/** Infer an age-appropriate voice direction from the character bible's age text. */
+export function inferVoiceAgeCategory(ageText: string | undefined): VoiceAgeCategory {
+  const raw = (ageText || '').toLowerCase().trim();
+  if (/\b(?:baby|infant|toddler|child|kid|بچہ|بچی|کمسن|ننھا|ننھی)\b/.test(raw)) return 'child';
+  if (/\b(?:elder|elderly|old|senior|بزرگ|بوڑھا|بوڑھی|عمر رسیدہ)\b/.test(raw)) return 'elder';
+  if (/\b(?:teen|teenager|adolescent|نوجوان|لڑکا|لڑکی)\b/.test(raw)) return 'teen';
+  const normalized = raw.replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)));
+  const numbers = normalized.match(/\d{1,3}/g)?.map(Number).filter((n) => n >= 0 && n <= 120) || [];
+  if (!numbers.length) return 'adult';
+  const representativeAge = numbers.length > 1
+    ? (Math.min(...numbers) + Math.max(...numbers)) / 2
+    : numbers[0];
+  if (representativeAge <= 12) return 'child';
+  if (representativeAge <= 19) return 'teen';
+  if (representativeAge >= 60) return 'elder';
+  return 'adult';
+}
+
 export interface LocalUrduVoiceSettings {
   baseVoice: LocalUrduBaseVoice;
   pitchShift: number;

@@ -66,10 +66,11 @@ assert.equal(generated.model, 'gemini-3.8-flash-tts');
 assert.deepEqual(generated.bytes, expected);
 assert.ok(captured && typeof captured === 'object');
 assert.equal((captured as { model: string }).model, 'gemini-3.8-flash-tts');
-const request = captured as { contents: Array<{ parts: Array<{ text: string; speechMetadata?: { style: string } }> }>; config: { responseModalities: string[]; speechConfig: { voiceConfig: { voice: string } } } };
+const request = captured as { contents: Array<{ parts: Array<{ text: string; speechMetadata?: { style: string } }> }>; config: { responseModalities: string[]; speechConfig: { languageCode: string; voiceConfig: { voice: string } } } };
 assert.equal(request.contents[0].parts[0].text, 'السلام علیکم');
 assert.equal(request.contents[0].parts[0].speechMetadata?.style, 'warm and calm');
 assert.deepEqual(request.config.responseModalities, ['AUDIO']);
+assert.equal(request.config.speechConfig.languageCode, 'ur-PK');
 assert.equal(request.config.speechConfig.voiceConfig.voice, 'Kore');
 
 await assert.rejects(

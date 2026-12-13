@@ -44,14 +44,14 @@ export function validateSpeechRequest(input: SpeechRequest): SpeechRequest {
     throw new Error('A supported Gemini prebuilt voice name is required.');
   }
   const languageCode = input.languageCode?.trim();
-  if (languageCode !== undefined && !/^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8}){0,2}$/.test(languageCode)) {
-    throw new Error('A valid BCP-47 language code is required when explicitly supplied.');
+  if (languageCode) {
+    throw new Error('This Gemini TTS adapter relies on automatic language detection; explicit languageCode is not supported.');
   }
   const style = input.style?.trim();
   if (style !== undefined && style.length > 200) {
     throw new Error('Speech style must not exceed 200 characters.');
   }
-  return { text, voice: input.voice, ...(languageCode ? { languageCode } : {}), ...(style ? { style } : {}) };
+  return { text, voice: input.voice, ...(style ? { style } : {}) };
 }
 
 export function decodeVerifiedWav(base64: unknown): Buffer {

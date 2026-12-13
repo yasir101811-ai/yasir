@@ -59,5 +59,10 @@ test('rejects malformed integrity metadata and marks AI output as not user-right
   assert.throws(() => buildSpeechProjectAsset({ ...metadata, voice: 'Puck' }, context), /integrity/);
   assert.throws(() => buildSpeechProjectAsset({ ...metadata, speakerIdentityKey: 'b'.repeat(64) }, context), /integrity/);
   assert.throws(() => buildSpeechProjectAsset({ ...metadata, byteSize: 10 }, context), /integrity/);
+  assert.throws(() => buildSpeechProjectAsset({ ...metadata, language: 'not a language' }, context), /identity is invalid/);
+  assert.throws(() => buildSpeechProjectAsset({ ...metadata, model: 'unverified-model' }, context), /identity is invalid/);
+  assert.throws(() => buildSpeechProjectAsset({ ...metadata, voiceProfileId: '../voice' }, context), /identity is invalid/);
+  assert.throws(() => buildSpeechProjectAsset({ ...metadata, permanentCharacterCode: '../CHAR' }, context), /identity is invalid/);
+  assert.throws(() => buildSpeechProjectAsset({ ...metadata, sceneId: '../scene' }, context), /identity is invalid/);
   assert.equal(buildSpeechProjectAsset(metadata, context).rightsAuthorized, false);
 });

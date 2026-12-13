@@ -6,7 +6,7 @@ import type { SpeechAssetMetadata } from './speechAssetStorage.ts';
 
 function fixture() {
   const records = new Map<string, Record<string, unknown>>([
-    ['projects/project_1', { ownerId: 'user_1' }],
+    ['projects/project_1', { id: 'project_1', ownerId: 'user_1' }],
     ['projects/project_1/characters/character_1', {
       id: 'character_1', projectId: 'project_1', ownerId: 'user_1',
       permanentCharacterCode: 'CHAR-001', voiceProfileId: 'voice_001',
@@ -71,4 +71,22 @@ test('rejects duplicate assets and cross-owner Firestore records', async () => {
   await assert.rejects(registerSpeechAssetInFirestore({
     ...input, metadata: { ...metadata, assetId: 'speech_2', fileName: 'speech_2.wav' },
   }), /ownership verification failed/);
+});
+
+test('rejects missing or mismatched Firestore document identity fields', async () => {
+  for (const [path, patch] of [
+    ['projects/project_1', { id: 'other_project' }],
+    ['projects/project_1/characters/character_1', { id: 'other_character' }],
+    ['projects/project_1/episodes/episode_1', { id: 'other_episode' }],
+  ] as const) {
+    const { db, records, metadata } = fixture();
+    records.set(path, { ...records.get(path), ...patch });
+    await assert.rejects(
+      registerSpeechAssetInFirestore({
+        db: db as never, ownerId: 'user_1', projectId: 'project_1',
+        characterId: 'character_1', metadata, timestamp: new Date(1),
+      }),
+      /ownership or record identity/,
+    );
+  }
 });

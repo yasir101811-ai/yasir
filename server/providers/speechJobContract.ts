@@ -7,7 +7,7 @@ const LANGUAGE_TAG = /^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8}){0,2}$/;
 export interface SpeechJobRequest {
   projectId: string;
   episodeId: string;
-  sceneId?: string;
+  sceneId: string;
   permanentCharacterCode: string;
   voiceProfileId: string;
   voiceProfileRevision: number;
@@ -54,8 +54,8 @@ export function validateSpeechJobRequest(input: unknown): ValidatedSpeechJobRequ
       throw new Error(`Invalid speech job ${field}.`);
     }
   }
-  if (value.sceneId !== undefined && (typeof value.sceneId !== 'string' || !SAFE_ID.test(value.sceneId))) {
-    throw new Error('Invalid speech job sceneId.');
+  if (typeof value.sceneId !== 'string' || !SAFE_ID.test(value.sceneId)) {
+    throw new Error('A valid speech job sceneId is required.');
   }
   if (!Number.isSafeInteger(value.voiceProfileRevision) || (value.voiceProfileRevision ?? 0) < 1) {
     throw new Error('A positive voice profile revision is required.');
@@ -78,7 +78,7 @@ export function validateSpeechJobRequest(input: unknown): ValidatedSpeechJobRequ
   return {
     projectId: value.projectId!,
     episodeId: value.episodeId!,
-    ...(value.sceneId ? { sceneId: value.sceneId } : {}),
+    sceneId: value.sceneId!,
     permanentCharacterCode: value.permanentCharacterCode!,
     voiceProfileId: value.voiceProfileId!,
     voiceProfileRevision: value.voiceProfileRevision!,

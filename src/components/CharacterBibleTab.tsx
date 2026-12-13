@@ -1501,6 +1501,7 @@ const VoiceRowEditor: React.FC<{
         <input
           type="text"
           value={tone}
+          maxLength={1_000}
           disabled={character.continuityLocked}
           onChange={(e) => setTone(e.target.value)}
           placeholder={isUrdu ? 'لہجہ، آواز کی بلندی، بولنے کی رفتار...' : 'Accent, pitch, pace...'}

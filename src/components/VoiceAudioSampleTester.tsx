@@ -6,6 +6,7 @@ interface Props {
   initialPitchSemitones: number;
   initialSpeed: number;
   onSaveSettings: (pitchSemitones: number, playbackRate: number) => Promise<void>;
+  settingsLocked?: boolean;
 }
 
 export const VoiceAudioSampleTester: React.FC<Props> = ({
@@ -13,6 +14,7 @@ export const VoiceAudioSampleTester: React.FC<Props> = ({
   initialPitchSemitones,
   initialSpeed,
   onSaveSettings,
+  settingsLocked = false,
 }) => {
   const isUrdu = lang === 'ur';
   const [file, setFile] = useState<File | null>(null);
@@ -28,6 +30,12 @@ export const VoiceAudioSampleTester: React.FC<Props> = ({
     if (resultUrl) URL.revokeObjectURL(resultUrl);
   }, [resultUrl]);
 
+  useEffect(() => {
+    setPitch(Math.max(-4, Math.min(4, initialPitchSemitones)));
+    setSpeed(Math.max(0.88, Math.min(1.08, initialSpeed)));
+    setSettingsSaved(false);
+  }, [initialPitchSemitones, initialSpeed]);
+
   const process = async () => {
     if (!file) return;
     setBusy(true);
@@ -37,10 +45,7 @@ export const VoiceAudioSampleTester: React.FC<Props> = ({
         pitchShift: pitch * 0.058,
         speed,
       });
-      setResultUrl((previous) => {
-        if (previous) URL.revokeObjectURL(previous);
-        return URL.createObjectURL(output);
-      });
+      setResultUrl(URL.createObjectURL(output));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Audio processing failed.');
     } finally {
@@ -70,16 +75,16 @@ export const VoiceAudioSampleTester: React.FC<Props> = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <label className="text-xs text-slate-700 dark:text-slate-300">
           {isUrdu ? 'پچ' : 'Pitch'}: {pitch > 0 ? '+' : ''}{pitch} {isUrdu ? 'سیمی ٹون' : 'semitones'}
-          <input type="range" min="-4" max="4" step="1" value={pitch} onChange={(event) => { setPitch(Number(event.target.value)); setSettingsSaved(false); }} className="block w-full mt-1" />
+          <input type="range" min="-4" max="4" step="1" value={pitch} disabled={settingsLocked} onChange={(event) => { setPitch(Number(event.target.value)); setSettingsSaved(false); }} className="block w-full mt-1" />
         </label>
         <label className="text-xs text-slate-700 dark:text-slate-300">
           {isUrdu ? 'رفتار' : 'Speed'}: {speed.toFixed(2)}x
-          <input type="range" min="0.88" max="1.08" step="0.01" value={speed} onChange={(event) => { setSpeed(Number(event.target.value)); setSettingsSaved(false); }} className="block w-full mt-1" />
+          <input type="range" min="0.88" max="1.08" step="0.01" value={speed} disabled={settingsLocked} onChange={(event) => { setSpeed(Number(event.target.value)); setSettingsSaved(false); }} className="block w-full mt-1" />
         </label>
       </div>
       <button
         type="button"
-        disabled={savingSettings}
+        disabled={savingSettings || settingsLocked}
         onClick={async () => {
           setSavingSettings(true);
           setError('');

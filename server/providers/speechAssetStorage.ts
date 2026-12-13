@@ -15,7 +15,7 @@ export interface SpeechAssetMetadata {
   mimeType: 'audio/wav'; byteSize: number; sha256: string;
   speakerIdentityKey: string; permanentCharacterCode: string;
   voiceProfileId: string; voiceProfileRevision: number; voice: string; episodeId: string;
-  sceneId?: string; language: string; model: string; createdAt: string;
+  sceneId: string; language: string; model: string; createdAt: string;
 }
 export interface SpeechAssetPersistenceResult { assetId: string; metadata: SpeechAssetMetadata; }
 export interface SpeechAssetPersistenceOptions {
@@ -35,7 +35,7 @@ export function createOwnerScopedSpeechAssetPersister(options: SpeechAssetPersis
   return async (input: { request: ValidatedSpeechJobRequest; audio: GeneratedSpeech }): Promise<SpeechAssetPersistenceResult> => {
     const { request, audio } = input;
     if (!request || !SAFE_ID.test(request.projectId) || !SAFE_ID.test(request.episodeId)
-      || (request.sceneId !== undefined && !SAFE_ID.test(request.sceneId))
+      || !SAFE_ID.test(request.sceneId)
       || !SAFE_ID.test(request.permanentCharacterCode) || !SAFE_ID.test(request.voiceProfileId)
       || !/^[a-f0-9]{64}$/.test(request.speakerIdentityKey)
       || request.speakerIdentityKey !== buildSpeakerIdentityKey(request.permanentCharacterCode, request.voiceProfileId, request.voiceProfileRevision, request.voice, request.language)
@@ -70,7 +70,7 @@ export function createOwnerScopedSpeechAssetPersister(options: SpeechAssetPersis
       permanentCharacterCode: request.permanentCharacterCode,
       voiceProfileId: request.voiceProfileId, voiceProfileRevision: request.voiceProfileRevision,
       voice: request.voice,
-      episodeId: request.episodeId, ...(request.sceneId ? { sceneId: request.sceneId } : {}),
+      episodeId: request.episodeId, sceneId: request.sceneId,
       language: request.language, model: audio.model, createdAt: new Date().toISOString(),
     };
     writeNewFileAtomic(filePath, bytes);

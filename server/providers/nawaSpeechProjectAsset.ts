@@ -1,7 +1,6 @@
 import type { ProjectAsset } from '../../src/types/studio.ts';
 import type { NawaCharacterSpeechAssetMetadata } from './nawaCharacterSpeechAssetStorage.ts';
 import type { NawaCharacterAssetContext } from './nawaCharacterSpeechAssetStorage.ts';
-import type { ResolvedCharacterVoiceProfile } from './characterVoiceProfile.ts';
 
 export interface NawaProjectAssetRegistrationContext extends NawaCharacterAssetContext {
   character: {

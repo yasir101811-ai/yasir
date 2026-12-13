@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import { getLocalUrduVoiceSettings, getLocalUrduVoiceVariantIds } from './localUrduVoiceVariants.ts';
+
+const ids = getLocalUrduVoiceVariantIds();
+assert.equal(ids.length, 10);
+assert.equal(new Set(ids).size, 10);
+
+for (const id of ids) {
+  for (const baseVoice of ['ur_male', 'ur_female'] as const) {
+    const first = getLocalUrduVoiceSettings(id, baseVoice);
+    const second = getLocalUrduVoiceSettings(id, baseVoice);
+    assert.deepEqual(first, second, 'voice settings must remain deterministic for a character');
+    assert.equal(first.baseVoice, baseVoice);
+    assert.ok(first.pitchShift >= -0.12 && first.pitchShift <= 0.12, 'pitch shift must remain conservative');
+    assert.ok(first.speed >= 0.94 && first.speed <= 1.06, 'speed must remain in a natural range');
+    assert.ok(Number.isSafeInteger(first.seed) && first.seed > 0);
+  }
+}
+
+const male = ids.map((id) => getLocalUrduVoiceSettings(id, 'ur_male'));
+const female = ids.map((id) => getLocalUrduVoiceSettings(id, 'ur_female'));
+assert.equal(new Set(male.map((voice) => voice.pitchShift)).size, 10);
+assert.equal(new Set(male.map((voice) => voice.seed)).size, 10);
+assert.ok(male.every((voice, index) => voice.pitchShift === female[index].pitchShift
+  && voice.speed === female[index].speed));
+assert.throws(() => getLocalUrduVoiceSettings('unknown', 'ur_male'), /Unknown/);
+assert.throws(() => getLocalUrduVoiceSettings('warm-lead', 'other' as never), /base voice/);
+console.log('Ten deterministic, conservative Urdu pitch/speed variants passed.');

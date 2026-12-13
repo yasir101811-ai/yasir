@@ -65,6 +65,9 @@ export function validateSpeechProviderRequest(input: SpeechProviderRequest): Spe
   if (typeof input.language !== 'string' || !/^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8}){0,2}$/.test(input.language)) {
     throw new Error('A valid BCP-47 language tag is required.');
   }
+  if (input.style !== undefined && typeof input.style !== 'string') {
+    throw new Error('Speech style must be text when provided.');
+  }
   const style = input.style?.trim();
   if (style !== undefined && style.length > 200) throw new Error('Speech style must not exceed 200 characters.');
   return { text, voiceId: input.voiceId, language: input.language, ...(style ? { style } : {}) };

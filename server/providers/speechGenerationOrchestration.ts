@@ -3,6 +3,7 @@ import {
   type SpeechJobExecutionDependencies,
   type SpeechJobExecutionResult,
 } from './speechJobExecution.ts';
+import { validateSpeechJobRequest } from './speechJobContract.ts';
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
@@ -48,9 +49,10 @@ export async function generateAndRegisterSpeech(
     throw new Error('Authenticated owner and character IDs are required for speech generation.');
   }
 
-  const result = await executeSpeechJob(input, reservationId, dependencies);
+  const validatedRequest = validateSpeechJobRequest(input);
+  const result = await executeSpeechJob(validatedRequest, reservationId, dependencies);
   if (result.asset.ownerId !== ownerId
-    || result.asset.projectId !== result.asset.projectId
+    || result.asset.projectId !== validatedRequest.projectId
     || !SAFE_ID.test(result.asset.projectId)
     || result.asset.assetId !== result.assetId) {
     throw new Error('Persisted speech asset does not match the authenticated owner or project.');

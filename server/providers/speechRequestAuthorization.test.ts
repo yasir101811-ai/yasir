@@ -10,7 +10,7 @@ const request = validateSpeechJobRequest({
 });
 function fixture() {
   const records = new Map<string, Record<string, unknown>>([
-    ['projects/project_1', { ownerId: 'user_1' }],
+    ['projects/project_1', { id: 'project_1', ownerId: 'user_1' }],
     ['projects/project_1/characters/character_1', {
       id: 'character_1', ownerId: 'user_1', projectId: 'project_1',
       permanentCharacterCode: 'CHAR-001', voiceProfileId: 'voice_001',
@@ -47,6 +47,22 @@ test('rejects cross-owner records and wrong project/episode identities', async (
     ...second.records.get('projects/project_1/episodes/episode_1'), projectId: 'other_project',
   });
   await assert.rejects(authorizeSpeechRequest({ db: second.db as never, ownerId: 'user_1', characterId: 'character_1', request }), /ownership/);
+});
+
+
+test('rejects missing or mismatched Firestore document identity fields', async () => {
+  for (const [path, patch] of [
+    ['projects/project_1', { id: 'other_project' }],
+    ['projects/project_1/characters/character_1', { id: 'other_character' }],
+    ['projects/project_1/episodes/episode_1', { id: 'other_episode' }],
+  ] as const) {
+    const { db, records } = fixture();
+    records.set(path, { ...records.get(path), ...patch });
+    await assert.rejects(
+      authorizeSpeechRequest({ db: db as never, ownerId: 'user_1', characterId: 'character_1', request }),
+      /ownership or record identity/,
+    );
+  }
 });
 
 test('rejects changed voice revision, provider voice, or missing consent', async () => {

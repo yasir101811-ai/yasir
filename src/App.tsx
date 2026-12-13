@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   Activity,
@@ -66,7 +66,8 @@ import { EpisodeStudioTab } from './components/EpisodeStudioTab';
 import { JobsAndFilesView } from './components/JobsAndFilesView';
 import { SystemViews } from './components/SystemViews';
 import { FreeModeConfirmModal } from './components/FreeModeConfirmModal';
-import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
+import { OfflineIndicator } from './components/OfflineIndicator';
+import { getGoogleSignInErrorMessage } from './lib/googleSignInErrors';
 
 export type StudioSection =
   | 'dashboard'
@@ -124,6 +125,9 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [authError, setAuthError] = useState('');
+  const projectListRequestRef = useRef(0);
+  const projectDataRequestRef = useRef(0);
+  const projectJobsRequestRef = useRef(0);
 
   // Appearance & Language Preferences
   const [theme, setTheme] = useState<'light' | 'dark'>(() =>
@@ -141,6 +145,11 @@ export default function App() {
 
   useEffect(() => {
     localStorage.setItem('dastaan_lang', lang);
+    // Keep document-level language and direction in sync with the selected UI.
+    // This improves screen-reader pronunciation and native RTL behavior beyond
+    // the app shell (dialogs, browser-managed controls, and portal content).
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ur' ? 'rtl' : 'ltr';
   }, [lang]);
 
   const [health, setHealth] = useState<{
@@ -182,41 +191,58 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (u) => {
-      setUser(u);
-      setAuthReady(true);
-    });
+    const unsub = onAuthStateChanged(
+      auth,
+      (u) => {
+        setAuthError('');
+        setUser(u);
+        setAuthReady(true);
+      },
+      (err) => {
+        setUser(null);
+        setAuthError(err instanceof Error ? err.message : 'Firebase authentication state could not be loaded.');
+        setAuthReady(true);
+      }
+    );
     return unsub;
   }, []);
 
   const loadProjects = useCallback(async () => {
-    if (!auth.currentUser) return;
+    const uid = auth.currentUser?.uid;
+    if (!uid) return;
+    const requestId = ++projectListRequestRef.current;
     setLoadingProjects(true);
     try {
       const [list, caps] = await Promise.all([
         listUserProjects(),
         fetchCapabilities().catch(() => null),
       ]);
+      // Ignore results from a session or request that is no longer current.
+      if (requestId !== projectListRequestRef.current || auth.currentUser?.uid !== uid) return;
       setProjects(list);
       if (caps) {
         setCapabilities(caps);
-        await ensureUserProfile(0, caps.dailyUsed).catch(() => null);
+        await ensureUserProfile().catch(() => null);
       } else {
-        await ensureUserProfile(0, 0).catch(() => null);
+        // Project assets have not loaded yet; preserve the last known storage total.
+        await ensureUserProfile().catch(() => null);
       }
+      if (requestId !== projectListRequestRef.current || auth.currentUser?.uid !== uid) return;
       if (list.length > 0 && (!selectedProjectId || !list.some((p) => p.id === selectedProjectId))) {
         setSelectedProjectId(list[0].id);
       } else if (list.length === 0) {
         setSelectedProjectId(null);
       }
     } finally {
-      setLoadingProjects(false);
+      if (requestId === projectListRequestRef.current) setLoadingProjects(false);
     }
   }, [selectedProjectId]);
 
   useEffect(() => {
     if (authReady && user) {
-      void loadProjects();
+      void loadProjects().catch((err) => {
+        setGlobalNotice(err instanceof Error ? err.message : 'Unable to load projects. Please try again.');
+      });
     } else if (authReady && !user) {
       setProjects([]);
       setSelectedProjectId(null);
@@ -231,13 +257,18 @@ export default function App() {
   const activeProject = projects.find((p) => p.id === selectedProjectId) ?? null;
 
   const refreshProjectData = useCallback(async () => {
-    if (!activeProject || !auth.currentUser) return;
+    const uid = auth.currentUser?.uid;
+    if (!activeProject || !uid) return;
+    const requestId = ++projectDataRequestRef.current;
+    const projectId = activeProject.id;
     const [chars, eps, ast, exps] = await Promise.all([
-      listProjectCharacters(activeProject.id),
-      listProjectEpisodes(activeProject.id),
-      listProjectAssets(activeProject.id),
-      listProjectExports(activeProject.id),
+      listProjectCharacters(projectId),
+      listProjectEpisodes(projectId),
+      listProjectAssets(projectId),
+      listProjectExports(projectId),
     ]);
+    // A late response must not overwrite a newer project selection or auth session.
+    if (requestId !== projectDataRequestRef.current || auth.currentUser?.uid !== uid) return;
     setCharacters(chars);
     setEpisodes(eps);
     setAssets(ast);
@@ -245,20 +276,25 @@ export default function App() {
     if (eps.length > 0 && (!selectedEpisodeId || !eps.some((e) => e.id === selectedEpisodeId))) {
       setSelectedEpisodeId(eps[0].id);
     }
-    const totalBytes = ast.reduce((s, a) => s + (a.byteSize || 0), 0);
-    await ensureUserProfile(totalBytes, capabilities?.dailyUsed ?? 0).catch(() => null);
-  }, [activeProject, selectedEpisodeId, capabilities?.dailyUsed]);
+    await ensureUserProfile().catch(() => null);
+  }, [activeProject, selectedEpisodeId]);
 
   const refreshJobs = useCallback(async () => {
-    if (!activeProject || !auth.currentUser) return;
+    const uid = auth.currentUser?.uid;
+    if (!activeProject || !uid) return;
+    const projectId = activeProject.id;
+    const requestId = ++projectJobsRequestRef.current;
     try {
       const [{ jobs: serverJobs }, caps] = await Promise.all([
-        fetchProjectJobs(activeProject.id),
+        fetchProjectJobs(projectId),
         fetchCapabilities().catch(() => null),
       ]);
+      // Ignore late polling responses after a project switch or newer poll.
+      if (requestId !== projectJobsRequestRef.current || auth.currentUser?.uid !== uid) return;
       setJobs(serverJobs);
       if (caps) setCapabilities(caps);
       for (const j of serverJobs.slice(0, 12)) {
+        if (requestId !== projectJobsRequestRef.current || auth.currentUser?.uid !== uid) return;
         await syncJobToFirestore(j).catch(() => null);
       }
     } catch {
@@ -267,8 +303,18 @@ export default function App() {
   }, [activeProject]);
 
   useEffect(() => {
+    return () => {
+      // Invalidate in-flight reads as soon as the selected project or user changes.
+      projectDataRequestRef.current += 1;
+      projectJobsRequestRef.current += 1;
+    };
+  }, [activeProject?.id, user?.uid]);
+
+  useEffect(() => {
     if (activeProject && user) {
-      void refreshProjectData();
+      void refreshProjectData().catch((err) => {
+        setGlobalNotice(err instanceof Error ? err.message : 'Unable to refresh project data. Please try again.');
+      });
       void refreshJobs();
     }
   }, [activeProject?.id, user, refreshProjectData, refreshJobs]);
@@ -289,7 +335,7 @@ export default function App() {
     try {
       await signInWithGoogle();
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Google Sign-In failed.');
+      setAuthError(getGoogleSignInErrorMessage(err));
     }
   };
 
@@ -312,6 +358,8 @@ export default function App() {
       await loadProjects();
       setSelectedProjectId(created.id);
       setActiveSection('story-submit');
+    } catch (err) {
+      setGlobalNotice(err instanceof Error ? err.message : 'Project creation failed. Please try again.');
     } finally {
       setCreatingProj(false);
     }
@@ -390,6 +438,7 @@ export default function App() {
             permanentCharacterCode: c.permanentCharacterCode,
             name: c.name,
             role: c.role,
+            ageRange: c.ageRange,
             appearanceNotes: c.appearanceNotes,
             facialFeatures: c.facialFeatures,
             hairstyle: c.hairstyle,
@@ -397,8 +446,13 @@ export default function App() {
             bodyBuild: c.bodyBuild,
             identifyingTraits: c.identifyingTraits,
             wardrobeContinuity: c.wardrobeContinuity,
+            speakingStyle: c.speakingStyle,
             voiceProfileName: c.voiceProfileName,
             voiceTone: c.voiceTone,
+            voiceDeliveryStyle: c.voiceDeliveryStyle,
+            referenceAssetId: c.referenceAssetId,
+            referenceAssetHash: c.referenceAssetHash,
+            additionalRefAssetIds: c.additionalRefAssetIds,
             continuityLocked: c.continuityLocked,
           })),
         },
@@ -614,7 +668,7 @@ export default function App() {
                   Submit your original Urdu or English story, lock character & voice continuity, and export organized drama packs.
                 </h1>
                 <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl">
-                  Dastaan Studio preserves your story verbatim on Google AI Studio’s shared-quota Cloud Firestore database, breaks stories into episodes and timed shots, enforces character continuity, and delivers direct individual MP4 clip downloads alongside optional flat ZIP packs.
+                  Dastaan Studio organizes your original story into episode plans, character identity records, scripts, scene prompts, and production packs. You can upload and manage your own authorized MP4/audio files. This build does not generate AI video, images, Urdu speech, or lip-sync; those outputs require an integrated provider that is not currently available.
                 </p>
               </div>
 
@@ -632,7 +686,6 @@ export default function App() {
                 >
                   Sign in with Google (Free)
                 </button>
-                <PWAInstallButton />
               </div>
             </div>
 
@@ -644,7 +697,7 @@ export default function App() {
                 <li className="flex items-start gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
                   <span>
-                    <strong>Free Firebase Integration:</strong> Uses shared-quota Cloud Firestore (<span className="font-mono">{FIREBASE_DB_META.databaseId}</span>) and Google Sign-In without Blaze plan or billing.
+                    <strong>Firebase Workspace:</strong> Uses Google Sign-In and the configured Cloud Firestore database (<span className="font-mono">{FIREBASE_DB_META.databaseId}</span>). Access and quota depend on the Firebase project configuration; this app does not enable billing.
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5">
@@ -656,7 +709,7 @@ export default function App() {
                 <li className="flex items-start gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
                   <span>
-                    <strong>Direct Normal MP4 Downloads:</strong> Download clips one-by-one, by scene, by episode, or whole drama in sequential numeric order with optional non-nested ZIP packs.
+                    <strong>User-supplied Media:</strong> Upload, organize, and download authorized MP4/audio files; AI-generated clips are not produced by this build.
                   </span>
                 </li>
               </ul>
@@ -720,8 +773,6 @@ export default function App() {
                   {lang === 'en' ? 'اردو' : 'English'}
                 </button>
 
-                <PWAInstallButton />
-
                 <span className="hidden sm:inline text-xs text-slate-600 dark:text-slate-400 truncate max-w-[160px]">
                   {user.email}
                 </span>
@@ -752,7 +803,7 @@ export default function App() {
 
             {health && !health.hasGeminiKey && (
               <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200">
-                Server note: No free-tier <span className="font-mono">GEMINI_API_KEY</span> detected in environment secrets. Manual Story Bible, story upload/extraction, character identity locking, Urdu dialogue scripting, MP4 clip management, and downloads remain 100% functional offline from AI APIs.
+                Server note: No <span className="font-mono">GEMINI_API_KEY</span> detected in environment secrets. Story editing, file extraction, character records, scripts/prompts, and user-supplied media management do not require a paid AI provider. Firebase sign-in and cloud storage still require internet access.
               </div>
             )}
 
@@ -875,6 +926,7 @@ export default function App() {
                   />
                 ) : activeSection === 'dashboard' || activeSection === 'dramas' ? (
                   <DashboardAndDramasView
+                    lang={lang}
                     mode={activeSection}
                     projects={projects}
                     activeProject={activeProject}
@@ -905,6 +957,7 @@ export default function App() {
                   </div>
                 ) : activeSection === 'story-submit' || activeSection === 'story-analysis' ? (
                   <StorySubmissionAndAnalysisView
+                    lang={lang}
                     mode={activeSection === 'story-submit' ? 'submit' : 'analysis'}
                     project={activeProject}
                     onRefresh={refreshProjectData}
@@ -918,6 +971,7 @@ export default function App() {
                   activeSection === 'identity-studio' ||
                   activeSection === 'voice-studio' ? (
                   <CharacterBibleTab
+                    lang={lang}
                     activeSection={activeSection}
                     project={activeProject}
                     characters={characters}
@@ -929,6 +983,7 @@ export default function App() {
                   activeSection === 'video-prod' ||
                   activeSection === 'voice-prod' ? (
                   <EpisodeStudioTab
+                    lang={lang}
                     activeSection={activeSection}
                     project={activeProject}
                     episodes={episodes}
@@ -942,6 +997,7 @@ export default function App() {
                   />
                 ) : (
                   <JobsAndFilesView
+                    lang={lang}
                     activeSection={activeSection}
                     project={activeProject}
                     characters={characters}
@@ -967,6 +1023,7 @@ export default function App() {
       </footer>
 
       <FreeModeConfirmModal
+        lang={lang}
         open={Boolean(pendingEstimate)}
         jobLabel={pendingEstimate?.jobLabel || ''}
         jobType={pendingEstimate?.jobType || 'scene_breakdown'}
@@ -983,7 +1040,7 @@ export default function App() {
         onConfirm={() => void handleConfirmJob()}
       />
 
-      <OfflineIndicator />
+      <OfflineIndicator lang={lang} />
     </div>
   );
 }

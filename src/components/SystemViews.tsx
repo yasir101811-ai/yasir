@@ -40,6 +40,7 @@ export const SystemViews: React.FC<Props> = ({
   const [diagCheckedAt, setDiagCheckedAt] = useState('');
   const [diagError, setDiagError] = useState('');
   const [copiedDiag, setCopiedDiag] = useState(false);
+  const tx = (en: string, ur: string) => (lang === 'ur' ? ur : en);
 
   const handleRunDiagnostics = async () => {
     setRunningDiag(true);
@@ -69,7 +70,7 @@ export const SystemViews: React.FC<Props> = ({
       setDiagChecks([...serverRes.checks, ...clientChecks]);
       setDiagCheckedAt(serverRes.checkedAt);
     } catch (err) {
-      setDiagError(err instanceof Error ? err.message : 'Diagnostics failed.');
+      setDiagError(err instanceof Error ? err.message : tx('Diagnostics failed.', 'تشخیص ناکام ہو گئی۔'));
     } finally {
       setRunningDiag(false);
     }
@@ -101,10 +102,10 @@ export const SystemViews: React.FC<Props> = ({
         <div className="border-b border-slate-200 dark:border-slate-800 pb-4">
           <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <Cpu className="w-5 h-5" />
-            16. Provider-Independent Media & AI Architecture
+            {tx('16. Provider-Independent Media & AI Architecture', '16۔ فراہم کنندہ سے آزاد میڈیا اور AI نظام')}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Swap or connect free local open-source providers via environment configuration without altering studio workflows. Paid providers remain blocked.
+            {tx('Swap or connect free local open-source providers via environment configuration without altering studio workflows. Paid providers remain blocked.', 'اسٹوڈیو کا طریقۂ کار بدلے بغیر مفت مقامی اوپن سورس فراہم کنندگان تبدیل یا منسلک کریں۔ بامعاوضہ فراہم کنندگان بند رہیں گے۔')}
           </p>
         </div>
 
@@ -119,10 +120,10 @@ export const SystemViews: React.FC<Props> = ({
                   </span>
                 </div>
                 <div className="text-slate-700 dark:text-slate-300">{p.statusMessage}</div>
-                <div className="font-mono text-[11px] text-slate-500">Endpoint / Model: {p.modelOrEndpoint}</div>
+                <div className="font-mono text-[11px] text-slate-500">{tx('Endpoint / Model:', 'اینڈ پوائنٹ / ماڈل:')} {p.modelOrEndpoint}</div>
                 {p.hardwareNote && (
                   <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Requirements: {p.hardwareNote}
+                    {tx('Requirements:', 'ضروریات:')} {p.hardwareNote}
                   </div>
                 )}
               </div>
@@ -130,10 +131,16 @@ export const SystemViews: React.FC<Props> = ({
                 className={`font-mono font-semibold whitespace-nowrap shrink-0 ${
                   p.connected
                     ? 'text-emerald-700 dark:text-emerald-400'
-                    : 'text-amber-700 dark:text-amber-400'
+                    : p.configured
+                      ? 'text-amber-700 dark:text-amber-400'
+                      : 'text-slate-500 dark:text-slate-400'
                 }`}
               >
-                {p.connected ? 'CONNECTED (FREE TIER)' : 'NOT CONNECTED'}
+                {p.connected
+                  ? tx('VERIFIED CONNECTED', 'تصدیق شدہ منسلک')
+                  : p.configured
+                    ? tx('CONFIGURED · NOT VERIFIED', 'ترتیب موجود · تصدیق نہیں ہوئی')
+                    : tx('NOT CONFIGURED', 'ترتیب موجود نہیں')}
               </span>
             </div>
           ))}
@@ -150,32 +157,33 @@ export const SystemViews: React.FC<Props> = ({
           <div className="flex items-center gap-2.5">
             <ShieldCheck className="w-5 h-5 text-emerald-700 dark:text-emerald-400" />
             <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-              17. Free Mode Policy, Firebase Separation & Zero-Cost Guarantee
+              {tx('17. Free Mode Policy, Firebase Separation & Zero-Cost Guarantee', '17۔ فری موڈ پالیسی، فائر بیس کی علیحدگی اور صفر لاگت کی ضمانت')}
             </h2>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
             <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-1.5">
               <div className="font-semibold text-slate-900 dark:text-slate-100">
-                Google AI Studio Free Firebase Integration
+                {tx('Google AI Studio Free Firebase Integration', 'Google AI Studio فری فائر بیس انضمام')}
               </div>
-              <div>Project ID: <span className="font-mono">{FIREBASE_DB_META.projectId}</span></div>
-              <div>Database ID: <span className="font-mono">{FIREBASE_DB_META.databaseId}</span></div>
-              <div>Auth: Google Sign-In · Shared-Quota Firestore · No Blaze plan or Cloud Billing</div>
+              <div>{tx('Project ID:', 'پروجیکٹ آئی ڈی:')} <span className="font-mono">{FIREBASE_DB_META.projectId}</span></div>
+              <div>{tx('Database ID:', 'ڈیٹابیس آئی ڈی:')} <span className="font-mono">{FIREBASE_DB_META.databaseId}</span></div>
+              <div>{tx('Auth: Google Sign-In · Shared-Quota Firestore · No Blaze plan or Cloud Billing', 'توثیق: Google سائن اِن · مشترکہ کوٹہ Firestore · Blaze پلان یا Cloud Billing نہیں')}</div>
             </div>
             <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-1.5">
               <div className="font-semibold text-slate-900 dark:text-slate-100">
-                Strict AI Key & Model Separation
+                {tx('Strict AI Key & Model Separation', 'AI کیز اور ماڈلز کی سخت علیحدگی')}
               </div>
-              <div>Allowed Models: <span className="font-mono">gemini-4-hydrogen, gemini-3.5-flash-lite, local-llm</span></div>
-              <div>Paid Models: Hard-blocked with &ldquo;This feature is unavailable in Free Mode.&rdquo;</div>
-              <div>Quota: {capabilities ? `${capabilities.dailyUsed}/${capabilities.dailyLimit} used today` : 'Tracked daily'}</div>
+              <div>{tx('Policy Allowlist (not proof of access):', 'پالیسی کی اجازت یافتہ فہرست (رسائی کا ثبوت نہیں):')} <span className="font-mono">gemini-4-hydrogen, local-llm</span></div>
+              <div>{tx('Actual model access must be verified for this project in Live Diagnostics. A listed model is not a promise of free availability.', 'اس پروجیکٹ میں ماڈل کی حقیقی رسائی لائیو تشخیص سے جانچنا ضروری ہے۔ فہرست میں نام ہونا مفت دستیابی کی ضمانت نہیں۔')}</div>
+              <div>{tx('Paid Models: Hard-blocked with “This feature is unavailable in Free Mode.”', 'بامعاوضہ ماڈلز بند ہیں؛ یہ سہولت فری موڈ میں دستیاب نہیں۔')}</div>
+              <div>{tx('Quota:', 'کوٹہ:')} {capabilities ? `${capabilities.dailyUsed}/${capabilities.dailyLimit} ${tx('used/reserved today', 'آج استعمال شدہ/مختص')}` : tx('Tracked daily', 'روزانہ شمار ہوتا ہے')}</div>
             </div>
           </div>
         </section>
 
         <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4">
           <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-            Studio Feature Availability Matrix
+            {tx('Studio Feature Availability Matrix', 'اسٹوڈیو کی سہولتوں کی دستیابی')}
           </h3>
           <div className="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
             {capabilities &&
@@ -185,8 +193,8 @@ export const SystemViews: React.FC<Props> = ({
                     <div className="font-semibold text-slate-900 dark:text-slate-100">{feat.label}</div>
                     <div className="text-slate-600 dark:text-slate-400 mt-0.5">
                       {feat.availableInFreeMode
-                        ? `Available in Free Mode (${feat.model}) · ${feat.freeAlternative}`
-                        : `${feat.message} Free alternative: ${feat.freeAlternative}`}
+                        ? `${tx('Available in Free Mode', 'فری موڈ میں دستیاب')} (${feat.model}) · ${feat.freeAlternative}`
+                        : `${feat.message} ${tx('Free alternative:', 'مفت متبادل:')} ${feat.freeAlternative}`}
                     </div>
                   </div>
                   <span
@@ -196,7 +204,7 @@ export const SystemViews: React.FC<Props> = ({
                         : 'text-amber-700 dark:text-amber-400'
                     }`}
                   >
-                    {feat.availableInFreeMode ? 'FREE TIER' : 'DISABLED IN FREE MODE'}
+                    {feat.availableInFreeMode ? tx('FREE TIER', 'مفت درجہ') : tx('DISABLED IN FREE MODE', 'فری موڈ میں بند')}
                   </span>
                 </div>
               ))}
@@ -214,10 +222,10 @@ export const SystemViews: React.FC<Props> = ({
           <div>
             <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
               <Activity className="w-5 h-5" />
-              18. Live System Diagnostics & Self-Test
+              {tx('18. Live System Diagnostics & Self-Test', '18۔ نظام کی براہِ راست تشخیص اور خودکار جانچ')}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Runs real server, storage, AI API, provider, ZIP integrity, and browser checks — never fakes success
+              {tx('Runs real server, storage, AI API, provider, ZIP integrity, and browser checks — never fakes success', 'سرور، اسٹوریج، AI API، فراہم کنندہ، ZIP سالمیت اور براؤزر کی حقیقی جانچ کرتا ہے؛ کامیابی فرض نہیں کرتا۔')}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -229,7 +237,7 @@ export const SystemViews: React.FC<Props> = ({
                   className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg"
                 >
                   <Clipboard className="w-3.5 h-3.5" />
-                  {copiedDiag ? 'Copied JSON' : 'Copy Diagnostics'}
+                  {copiedDiag ? tx('Copied JSON', 'JSON نقل ہو گیا') : tx('Copy Diagnostics', 'تشخیصی معلومات نقل کریں')}
                 </button>
                 <button
                   type="button"
@@ -237,7 +245,7 @@ export const SystemViews: React.FC<Props> = ({
                   className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  Download Report
+                  {tx('Download Report', 'رپورٹ ڈاؤن لوڈ کریں')}
                 </button>
               </>
             )}
@@ -248,7 +256,7 @@ export const SystemViews: React.FC<Props> = ({
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${runningDiag ? 'animate-spin' : ''}`} />
-              {runningDiag ? 'Running Live Probes...' : 'Run Live Diagnostics'}
+              {runningDiag ? tx('Running Live Probes...', 'براہِ راست جانچ جاری ہے...') : tx('Run Live Diagnostics', 'براہِ راست تشخیص چلائیں')}
             </button>
           </div>
         </div>
@@ -261,7 +269,7 @@ export const SystemViews: React.FC<Props> = ({
 
         {!diagChecks ? (
           <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-            Click &ldquo;Run Live Diagnostics&rdquo; to verify real connectivity for auth, Firestore, storage, free-tier Gemini API, providers, and ZIP export.
+            {tx('Click “Run Live Diagnostics” to verify real connectivity for auth, Firestore, storage, free-tier Gemini API, providers, and ZIP export.', 'توثیق، Firestore، اسٹوریج، مفت Gemini API، فراہم کنندگان اور ZIP ایکسپورٹ کا حقیقی رابطہ جانچنے کے لیے ’براہِ راست تشخیص چلائیں‘ دبائیں۔')}
           </div>
         ) : (
           <div className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -278,10 +286,10 @@ export const SystemViews: React.FC<Props> = ({
                   <div className="space-y-1">
                     <div className="font-semibold text-slate-900 dark:text-slate-100">{c.name}</div>
                     <div className="text-slate-600 dark:text-slate-400">{c.detail}</div>
-                    <div className="text-[11px] text-slate-500">Affects: {c.affectedFeature}</div>
+                    <div className="text-[11px] text-slate-500">{tx('Affects:', 'متاثرہ سہولت:')} {c.affectedFeature}</div>
                     {c.troubleshooting && (
                       <div className="text-[11px] text-amber-800 dark:text-amber-300">
-                        Guidance: {c.troubleshooting}
+                        {tx('Guidance:', 'رہنمائی:')} {c.troubleshooting}
                       </div>
                     )}
                   </div>
@@ -310,20 +318,20 @@ export const SystemViews: React.FC<Props> = ({
     <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-6">
       <div className="border-b border-slate-200 dark:border-slate-800 pb-4">
         <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-          19. Application Appearance & Language Settings
+          {tx('19. Application Appearance & Language Settings', '19۔ ایپ کی ظاہری شکل اور زبان کی ترتیبات')}
         </h2>
         <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-          Preferences are persisted locally in your browser without server billing calls
+          {tx('Preferences are persisted locally in your browser without server billing calls', 'ترجیحات آپ کے براؤزر میں مقامی طور پر محفوظ ہوتی ہیں؛ سرور پر بلنگ کالز نہیں ہوتیں۔')}
         </p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
         <div className="p-5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
           <div className="font-semibold text-sm text-slate-900 dark:text-slate-100">
-            Studio Theme
+            {tx('Studio Theme', 'اسٹوڈیو تھیم')}
           </div>
           <p className="text-slate-600 dark:text-slate-400">
-            Switch between crisp Editorial Light Mode and Low-Glare Studio Dark Mode.
+            {tx('Switch between crisp Editorial Light Mode and Low-Glare Studio Dark Mode.', 'روشن ایڈیٹوریل موڈ اور آنکھوں پر کم دباؤ والے ڈارک موڈ کے درمیان تبدیل کریں۔')}
           </p>
           <div className="flex gap-3">
             <button
@@ -336,7 +344,7 @@ export const SystemViews: React.FC<Props> = ({
               }`}
             >
               <Sun className="w-4 h-4" />
-              Light Mode
+              {tx('Light Mode', 'لائٹ موڈ')}
             </button>
             <button
               type="button"
@@ -348,17 +356,17 @@ export const SystemViews: React.FC<Props> = ({
               }`}
             >
               <Moon className="w-4 h-4" />
-              Dark Mode
+              {tx('Dark Mode', 'ڈارک موڈ')}
             </button>
           </div>
         </div>
 
         <div className="p-5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
           <div className="font-semibold text-sm text-slate-900 dark:text-slate-100">
-            Interface Language & Direction (RTL / LTR)
+            {tx('Interface Language & Direction (RTL / LTR)', 'انٹرفیس کی زبان اور سمت (RTL / LTR)')}
           </div>
           <p className="text-slate-600 dark:text-slate-400">
-            Toggle full Studio navigation between English (LTR) and Urdu (RTL). Both modes support full Urdu Nastaliq-ready script editing.
+            {tx('Toggle full Studio navigation between English (LTR) and Urdu (RTL). Both modes support full Urdu Nastaliq-ready script editing.', 'اسٹوڈیو نیویگیشن کو انگریزی (LTR) اور اردو (RTL) میں تبدیل کریں۔ دونوں طریقوں میں اردو رسم الخط کی تدوین ممکن ہے۔')}
           </p>
           <div className="flex gap-3">
             <button
@@ -371,7 +379,7 @@ export const SystemViews: React.FC<Props> = ({
               }`}
             >
               <Globe className="w-4 h-4" />
-              English (LTR)
+              {tx('English (LTR)', 'English (LTR)')}
             </button>
             <button
               type="button"

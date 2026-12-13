@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Calculator,
@@ -22,7 +22,7 @@ import type {
   JobType,
   SceneShot,
 } from '../types/studio';
-import { uploadManualAsset } from '../lib/api';
+import { fetchAssetBlobUrl, uploadManualAsset } from '../lib/api';
 import {
   createEpisode,
   registerProjectAsset,
@@ -32,6 +32,7 @@ import {
 import { PaidFeatureNotice } from './PaidFeatureNotice';
 
 interface Props {
+  lang: 'en' | 'ur';
   activeSection: 'episodes' | 'scenes' | 'video-prod' | 'voice-prod';
   project: DramaProject;
   episodes: Episode[];
@@ -53,6 +54,7 @@ interface Props {
 }
 
 export const EpisodeStudioTab: React.FC<Props> = ({
+  lang,
   activeSection,
   project,
   episodes,
@@ -87,6 +89,23 @@ export const EpisodeStudioTab: React.FC<Props> = ({
   const [savingEp, setSavingEp] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
   const [copiedSceneIdx, setCopiedSceneIdx] = useState<number | null>(null);
+  const [characterReferencePreviews, setCharacterReferencePreviews] = useState<Record<string, string>>({});
+  const [characterReferenceErrors, setCharacterReferenceErrors] = useState<Record<string, string>>({});
+  const characterReferenceObjectUrls = useRef<Set<string>>(new Set());
+
+  useEffect(() => () => {
+    characterReferenceObjectUrls.current.forEach((url) => URL.revokeObjectURL(url));
+    characterReferenceObjectUrls.current.clear();
+  }, []);
+
+  // Asset IDs are scoped to a project. Never reuse image URLs or load errors
+  // after switching projects, even if two projects happen to reuse an ID.
+  useEffect(() => {
+    characterReferenceObjectUrls.current.forEach((url) => URL.revokeObjectURL(url));
+    characterReferenceObjectUrls.current.clear();
+    setCharacterReferencePreviews({});
+    setCharacterReferenceErrors({});
+  }, [project.id]);
 
   useEffect(() => {
     setPrefEpCount(project.preferredEpisodeCount || 3);
@@ -107,6 +126,109 @@ export const EpisodeStudioTab: React.FC<Props> = ({
       );
     }
   }, [activeEpisode]);
+
+  // Load the exact registered character reference images used by the scene roster.
+  useEffect(() => {
+    let cancelled = false;
+    const loadSceneReferences = async () => {
+      const usedCodes = new Set(scenes.flatMap((scene) => scene.characterCodes || []).map((code) => code.trim().toUpperCase()));
+      const requestedAssetIds = new Set<string>();
+      const boundReferences = new Map<string, string | undefined>();
+      for (const scene of scenes) {
+        for (const binding of scene.characterReferenceBindings || []) {
+          if (binding.referenceAssetId) boundReferences.set(binding.referenceAssetId, binding.referenceAssetHash);
+          for (const assetId of binding.additionalRefAssetIds || []) {
+            boundReferences.set(assetId, binding.additionalRefAssetHashes?.[assetId]);
+          }
+        }
+      }
+      for (const character of characters) {
+        if (!usedCodes.has(character.permanentCharacterCode.trim().toUpperCase())) continue;
+        const profileReferences = [
+          ...(character.referenceAssetId ? [{ assetId: character.referenceAssetId, hash: character.referenceAssetHash }] : []),
+          ...(character.additionalRefAssetIds || []).map((assetId) => ({
+            assetId,
+            hash: character.additionalRefAssetHashes?.[assetId],
+          })),
+        ];
+        for (const reference of profileReferences) {
+          const { assetId, hash } = reference;
+          // A persisted scene binding wins over mutable roster fields for this episode snapshot.
+          if (boundReferences.has(assetId) || characterReferencePreviews[assetId] || characterReferenceErrors[assetId] || requestedAssetIds.has(assetId)) continue;
+          requestedAssetIds.add(assetId);
+          if (!hash || !/^[a-f0-9]{64}$/i.test(hash)) {
+            if (!cancelled) {
+              setCharacterReferenceErrors((previous) => ({
+                ...previous,
+                [assetId]: 'Reference image is not shown because its SHA-256 integrity hash is missing or invalid.',
+              }));
+            }
+            continue;
+          }
+          try {
+            const url = await fetchAssetBlobUrl(project.id, assetId, hash);
+            if (!cancelled) {
+              characterReferenceObjectUrls.current.add(url);
+              setCharacterReferencePreviews((previous) => ({ ...previous, [assetId]: url }));
+              setCharacterReferenceErrors((previous) => {
+                const next = { ...previous };
+                delete next[assetId];
+                return next;
+              });
+            } else {
+              URL.revokeObjectURL(url);
+            }
+          } catch (error) {
+            if (!cancelled) {
+              setCharacterReferenceErrors((previous) => ({
+                ...previous,
+                [assetId]: error instanceof Error ? error.message : 'Reference image could not be verified or loaded.',
+              }));
+            }
+          }
+        }
+      }
+      // Scene bindings are the persisted snapshot; load their exact assets even if a roster profile is temporarily unavailable.
+      for (const [assetId, expectedHash] of boundReferences) {
+        if (characterReferencePreviews[assetId] || characterReferenceErrors[assetId] || requestedAssetIds.has(assetId)) continue;
+        requestedAssetIds.add(assetId);
+        if (!expectedHash || !/^[a-f0-9]{64}$/i.test(expectedHash)) {
+          if (!cancelled) {
+            setCharacterReferenceErrors((previous) => ({
+              ...previous,
+              [assetId]: 'Saved scene reference is not shown because its SHA-256 integrity hash is missing or invalid.',
+            }));
+          }
+          continue;
+        }
+        try {
+          const url = await fetchAssetBlobUrl(project.id, assetId, expectedHash);
+          if (!cancelled) {
+            characterReferenceObjectUrls.current.add(url);
+            setCharacterReferencePreviews((previous) => ({ ...previous, [assetId]: url }));
+            setCharacterReferenceErrors((previous) => {
+              const next = { ...previous };
+              delete next[assetId];
+              return next;
+            });
+          } else {
+            URL.revokeObjectURL(url);
+          }
+        } catch (error) {
+          if (!cancelled) {
+            setCharacterReferenceErrors((previous) => ({
+              ...previous,
+              [assetId]: error instanceof Error ? error.message : 'Bound reference image could not be verified or loaded.',
+            }));
+          }
+        }
+      }
+    };
+    void loadSceneReferences();
+    return () => {
+      cancelled = true;
+    };
+  }, [characters, scenes, project.id, characterReferencePreviews, characterReferenceErrors]);
 
   const handleCreateEpisode = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -285,11 +407,38 @@ export const EpisodeStudioTab: React.FC<Props> = ({
     setTimeout(() => setCopiedSceneIdx(null), 1500);
   };
 
-  // Validate character continuity references in scenes
-  const registeredCodeSet = new Set(characters.map((c) => c.permanentCharacterCode));
+  // Resolve scenes only through permanent character codes, never display names.
+  const characterByCode = new Map(
+    characters.map((character) => [character.permanentCharacterCode.trim().toUpperCase(), character])
+  );
   const sceneWarnings = scenes.map((sc) => {
-    const missing = (sc.characterCodes || []).filter((code) => !registeredCodeSet.has(code));
-    return missing.length > 0 ? `Unregistered code(s): ${missing.join(', ')}` : null;
+    const warnings = new Set(sc.continuityWarnings || []);
+    for (const rawCode of sc.characterCodes || []) {
+      const code = rawCode.trim().toUpperCase();
+      const binding = sc.characterReferenceBindings?.find(
+        (item) => item.permanentCharacterCode.trim().toUpperCase() === code
+      );
+      const character = characterByCode.get(code);
+      if (!binding && !character) {
+        warnings.add(`Unregistered character code: ${rawCode}`);
+        continue;
+      }
+      // Prefer the persisted scene snapshot. Only fall back to the live roster
+      // for older/manual scenes that do not yet have an identity binding.
+      const identityLocked = binding ? binding.identityLocked : character?.continuityLocked;
+      const referenceAssetId = binding ? binding.referenceAssetId : character?.referenceAssetId;
+      const referenceAssetHash = binding ? binding.referenceAssetHash : character?.referenceAssetHash;
+      const additionalIds = binding ? binding.additionalRefAssetIds : character?.additionalRefAssetIds || [];
+      const additionalHashes = binding ? binding.additionalRefAssetHashes : character?.additionalRefAssetHashes || {};
+      const displayName = binding?.characterName || character?.name || rawCode;
+      if (!identityLocked) warnings.add(`Character "${displayName}" (${rawCode}) is not continuity-locked.`);
+      if (!referenceAssetId) warnings.add(`Character "${displayName}" has no primary reference photo.`);
+      else if (!referenceAssetHash) warnings.add(`Character "${displayName}" primary reference photo has no saved SHA-256 integrity check.`);
+      for (const assetId of additionalIds || []) {
+        if (!additionalHashes?.[assetId]) warnings.add(`Additional reference photo "${assetId}" for "${displayName}" has no saved SHA-256 integrity check.`);
+      }
+    }
+    return warnings.size > 0 ? [...warnings].join(' ') : null;
   });
 
   // Episode Selector Strip shared across episode tabs
@@ -318,7 +467,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
         className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 whitespace-nowrap shrink-0"
       >
         <Plus className="w-3.5 h-3.5" />
-        New Episode
+        {lang === 'ur' ? 'نئی قسط' : 'New Episode'}
       </button>
     </div>
   );
@@ -335,10 +484,10 @@ export const EpisodeStudioTab: React.FC<Props> = ({
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
             <div>
               <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-                9. Episode Division & Duration Calculator
+                {lang === 'ur' ? '9۔ اقساط کی تقسیم اور دورانیے کا کیلکولیٹر' : '9. Episode Division & Duration Calculator'}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Formula: Number of clips = ceil(total duration seconds / supported clip duration seconds)
+                {lang === 'ur' ? 'فارمولا: کلپس کی تعداد = کل دورانیہ سیکنڈ ÷ فی کلپ دورانیہ، اوپر کی صحیح عددی حد تک' : 'Formula: Number of clips = ceil(total duration seconds / supported clip duration seconds)'}
               </p>
             </div>
             <button
@@ -350,18 +499,18 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                   supportedClipSeconds: supportedClipSec,
                 });
                 await onRefresh();
-                setStatusMessage('Saved episode division & clip calculation defaults.');
+                setStatusMessage(lang === 'ur' ? 'اقساط کی تقسیم اور کلپ کیلکولیشن کی ترتیبات محفوظ ہو گئیں۔' : 'Saved episode division & clip calculation defaults.');
               }}
               className="px-4 py-2 text-xs font-medium text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
             >
-              Save Planning Defaults
+              {lang === 'ur' ? 'منصوبہ بندی کی ترتیبات محفوظ کریں' : 'Save Planning Defaults'}
             </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
             <div>
               <label className="block font-medium text-slate-600 dark:text-slate-400 mb-1">
-                Number of Episodes
+                {lang === 'ur' ? 'اقساط کی تعداد' : 'Number of Episodes'}
               </label>
               <input
                 type="number"
@@ -374,7 +523,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
             </div>
             <div>
               <label className="block font-medium text-slate-600 dark:text-slate-400 mb-1">
-                Desired Episode Length (Minutes)
+                {lang === 'ur' ? 'ہر قسط کا مطلوبہ دورانیہ (منٹ)' : 'Desired Episode Length (Minutes)'}
               </label>
               <input
                 type="number"
@@ -387,21 +536,21 @@ export const EpisodeStudioTab: React.FC<Props> = ({
             </div>
             <div>
               <label className="block font-medium text-slate-600 dark:text-slate-400 mb-1">
-                Supported Clip Duration (Seconds)
+                {lang === 'ur' ? 'کلپ کا دورانیہ (سیکنڈ)' : 'Supported Clip Duration (Seconds)'}
               </label>
               <select
                 value={supportedClipSec}
                 onChange={(e) => setSupportedClipSec(Number(e.target.value))}
                 className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm tabular-nums text-slate-900 dark:text-slate-100"
               >
-                <option value={5}>5 seconds / clip</option>
-                <option value={8}>8 seconds / clip</option>
-                <option value={10}>10 seconds / clip</option>
+                <option value={5}>5 {lang === 'ur' ? 'سیکنڈ فی کلپ' : 'seconds / clip'}</option>
+                <option value={8}>8 {lang === 'ur' ? 'سیکنڈ فی کلپ' : 'seconds / clip'}</option>
+                <option value={10}>10 {lang === 'ur' ? 'سیکنڈ فی کلپ' : 'seconds / clip'}</option>
               </select>
             </div>
             <div>
               <label className="block font-medium text-slate-600 dark:text-slate-400 mb-1">
-                Free-Tier Text Model
+                {lang === 'ur' ? 'مفت درجے کا ٹیکسٹ ماڈل' : 'Free-Tier Text Model'}
               </label>
               <select
                 value={planModel}
@@ -409,7 +558,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                 className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono text-slate-900 dark:text-slate-100"
               >
                 <option value="gemini-4-hydrogen">gemini-4-hydrogen</option>
-                <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+                
                 <option value="local-llm">local-llm</option>
               </select>
             </div>
@@ -419,7 +568,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
             <div className="flex items-start gap-2.5">
               <Calculator className="w-4 h-4 text-slate-600 dark:text-slate-400 shrink-0 mt-0.5" />
               <div className="text-slate-700 dark:text-slate-300 leading-relaxed">
-                <strong>Calculated Plan:</strong> {desiredMinutes} min/ep ={' '}
+                <strong>{lang === 'ur' ? 'حساب شدہ منصوبہ:' : 'Calculated Plan:'}</strong> {desiredMinutes} min/ep ={' '}
                 <span className="font-mono tabular-nums font-semibold">{targetSecPerEp}s</span> ·{' '}
                 <span className="font-mono tabular-nums font-semibold">
                   ceil({targetSecPerEp} / {supportedClipSec}) = {estClipsPerEp} clips/episode
@@ -440,7 +589,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg hover:bg-slate-800 whitespace-nowrap shrink-0"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              Divide Story into Episodes (Free Tier)
+              {lang === 'ur' ? 'کہانی کو اقساط میں تقسیم کریں (مفت سہولت)' : 'Divide Story into Episodes (Free Tier)'}
             </button>
           </div>
 
@@ -454,7 +603,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
         {showNewEp && (
           <form onSubmit={handleCreateEpisode} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-              Create Episode #{episodes.length + 1} Manually
+              {lang === 'ur' ? `قسط نمبر ${episodes.length + 1} دستی طور پر بنائیں` : `Create Episode #${episodes.length + 1} Manually`}
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <input
@@ -462,14 +611,14 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                 required
                 value={newEpTitle}
                 onChange={(e) => setNewEpTitle(e.target.value)}
-                placeholder="Episode Title (e.g. Khamosh Gawah)"
+                placeholder={lang === 'ur' ? 'قسط کا عنوان (مثلاً خاموش گواہ)' : 'Episode Title (e.g. Khamosh Gawah)'}
                 className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
               />
               <input
                 type="text"
                 value={newEpSynopsis}
                 onChange={(e) => setNewEpSynopsis(e.target.value)}
-                placeholder="Episode summary..."
+                placeholder={lang === 'ur' ? 'قسط کا خلاصہ...' : 'Episode summary...'}
                 className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
               />
               <input
@@ -478,7 +627,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                 max={120}
                 value={newEpMinutes}
                 onChange={(e) => setNewEpMinutes(Number(e.target.value) || 5)}
-                placeholder="Minutes"
+                placeholder={lang === 'ur' ? 'منٹ' : 'Minutes'}
                 className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm tabular-nums text-slate-900 dark:text-slate-100"
               />
             </div>
@@ -488,14 +637,14 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                 onClick={() => setShowNewEp(false)}
                 className="px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg"
               >
-                Cancel
+                {lang === 'ur' ? 'منسوخ کریں' : 'Cancel'}
               </button>
               <button
                 type="submit"
                 disabled={creatingEp}
                 className="px-4 py-2 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg"
               >
-                {creatingEp ? 'Creating...' : 'Create Episode'}
+                {creatingEp ? (lang === 'ur' ? 'بنائی جا رہی ہے...' : 'Creating...') : (lang === 'ur' ? 'قسط بنائیں' : 'Create Episode')}
               </button>
             </div>
           </form>
@@ -506,10 +655,10 @@ export const EpisodeStudioTab: React.FC<Props> = ({
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
               <div>
                 <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                  Episode {activeEpisode.episodeNumber}: {activeEpisode.title}
+                  {lang === 'ur' ? `قسط ${activeEpisode.episodeNumber}: ${activeEpisode.title}` : `Episode ${activeEpisode.episodeNumber}: ${activeEpisode.title}`}
                 </h3>
                 <div className="text-xs text-slate-500 dark:text-slate-400">
-                  Target: {activeEpisode.targetDurationMinutes || desiredMinutes} min · {scenes.length} scenes · Source: {activeEpisode.aiModelUsed}
+                  {lang === 'ur' ? 'دورانیہ:' : 'Target:'} {activeEpisode.targetDurationMinutes || desiredMinutes} {lang === 'ur' ? 'منٹ' : 'min'} · {scenes.length} {lang === 'ur' ? 'مناظر' : 'scenes'} · {lang === 'ur' ? 'ماخذ:' : 'Source:'} {activeEpisode.aiModelUsed}
                 </div>
               </div>
               <button
@@ -518,14 +667,14 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                 disabled={savingEp}
                 className="px-4 py-2 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg"
               >
-                {savingEp ? 'Saving...' : 'Save Episode'}
+                {savingEp ? (lang === 'ur' ? 'محفوظ ہو رہی ہے...' : 'Saving...') : (lang === 'ur' ? 'قسط محفوظ کریں' : 'Save Episode')}
               </button>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                  Episode Synopsis
+                  {lang === 'ur' ? 'قسط کا خلاصہ' : 'Episode Synopsis'}
                 </label>
                 <textarea
                   rows={4}
@@ -537,13 +686,13 @@ export const EpisodeStudioTab: React.FC<Props> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                  Director Notes / AI Instructions
+                  {lang === 'ur' ? 'ہدایت کار کے نوٹس / AI ہدایات' : 'Director Notes / AI Instructions'}
                 </label>
                 <textarea
                   rows={4}
                   value={directionNotes}
                   onChange={(e) => setDirectionNotes(e.target.value)}
-                  placeholder="Optional instructions for free-tier story-to-episode breakdown..."
+                  placeholder={lang === 'ur' ? 'مفت سہولت میں کہانی کو اقساط میں تقسیم کرنے کے لیے اختیاری ہدایات...' : 'Optional instructions for free-tier story-to-episode breakdown...'}
                   className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
                 />
               </div>
@@ -561,14 +710,15 @@ export const EpisodeStudioTab: React.FC<Props> = ({
         {EpisodeSelectorStrip}
 
         <PaidFeatureNotice
-          featureName="Automated AI Video Generation"
-          unavailableMessage="Video generation is currently unavailable because no working video provider is connected."
-          freeAlternative="Copy each shot's Video Prompt below for free/external tools, or upload manually rendered MP4 clips per scene with exact Episode_XX_Scene_XX_Clip_XXX.mp4 naming."
+          lang={lang}
+          featureName={lang === 'ur' ? 'خودکار AI ویڈیو سازی' : 'Automated AI Video Generation'}
+          unavailableMessage={lang === 'ur' ? 'ویڈیو سازی فی الحال دستیاب نہیں کیونکہ کوئی فعال ویڈیو فراہم کنندہ منسلک نہیں۔' : 'Video generation is currently unavailable because no working video provider is connected.'}
+          freeAlternative={lang === 'ur' ? 'ہر شاٹ کا ویڈیو پرامپٹ نقل کر کے مفت یا بیرونی ٹولز میں استعمال کریں، یا ہر منظر کی تیار شدہ MP4 کلپ مقررہ نام کے ساتھ اپ لوڈ کریں۔' : "Copy each shot's Video Prompt below for free/external tools, or upload manually rendered MP4 clips per scene with exact Episode_XX_Scene_XX_Clip_XXX.mp4 naming."}
         />
 
         {!activeEpisode ? (
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-10 text-center text-sm text-slate-500">
-            Create or select an episode first to manage video clip production.
+            {lang === 'ur' ? 'ویڈیو کلپس کے انتظام کے لیے پہلے کوئی قسط بنائیں یا منتخب کریں۔' : 'Create or select an episode first to manage video clip production.'}
           </div>
         ) : (
           <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4">
@@ -576,10 +726,10 @@ export const EpisodeStudioTab: React.FC<Props> = ({
               <div>
                 <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                   <Film className="w-5 h-5" />
-                  11. Video Clip Prompts & Manual MP4 Assembly — Ep {activeEpisode.episodeNumber}
+                  {lang === 'ur' ? `11۔ ویڈیو کلپ پرامپٹس اور دستی MP4 تیاری — قسط ${activeEpisode.episodeNumber}` : `11. Video Clip Prompts & Manual MP4 Assembly — Ep ${activeEpisode.episodeNumber}`}
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Sequential naming convention preserved for clean MP4 downloads (zero fake rendering)
+                  {lang === 'ur' ? 'صاف MP4 ڈاؤن لوڈ کے لیے فائلوں کے ناموں کی ترتیب برقرار ہے؛ یہاں فرضی رینڈرنگ نہیں ہوتی۔' : 'Sequential naming convention preserved for clean MP4 downloads (zero fake rendering)'}
                 </p>
               </div>
               <button
@@ -588,7 +738,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                 disabled={savingEp}
                 className="px-4 py-2 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg"
               >
-                {savingEp ? 'Saving...' : 'Save Clip Assignments'}
+                {savingEp ? (lang === 'ur' ? 'محفوظ ہو رہا ہے...' : 'Saving...') : (lang === 'ur' ? 'کلپ کی تفصیلات محفوظ کریں' : 'Save Clip Assignments')}
               </button>
             </div>
 
@@ -598,7 +748,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
 
             {scenes.length === 0 ? (
               <p className="text-sm text-slate-500 py-6 text-center">
-                No scenes in this episode yet. Add scenes in Scene & Shot Planner first.
+                {lang === 'ur' ? 'اس قسط میں ابھی کوئی منظر موجود نہیں۔ پہلے منظر اور شاٹ پلانر میں مناظر شامل کریں۔' : 'No scenes in this episode yet. Add scenes in Scene & Shot Planner first.'}
               </p>
             ) : (
               <div className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -617,10 +767,10 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                           </span>
                         </div>
                         <div className="text-xs text-slate-600 dark:text-slate-400">
-                          <strong>Video Prompt:</strong> {sc.videoPrompt || sc.visualPrompt}
+                          <strong>{lang === 'ur' ? 'ویڈیو پرامپٹ:' : 'Video Prompt:'}</strong> {sc.videoPrompt || sc.visualPrompt}
                         </div>
                         <div className="text-[11px] font-mono text-slate-500">
-                          Characters: {sc.characterCodes.join(', ') || 'None'} · {sc.cameraDirection}
+                          {lang === 'ur' ? 'کردار:' : 'Characters:'} {sc.characterCodes.join(', ') || (lang === 'ur' ? 'کوئی نہیں' : 'None')} · {sc.cameraDirection}
                         </div>
                       </div>
 
@@ -631,11 +781,11 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-200"
                         >
                           <Copy className="w-3.5 h-3.5" />
-                          {copiedSceneIdx === idx ? 'Copied' : 'Copy Prompt'}
+                          {copiedSceneIdx === idx ? (lang === 'ur' ? 'نقل ہو گیا' : 'Copied') : (lang === 'ur' ? 'پرامپٹ نقل کریں' : 'Copy Prompt')}
                         </button>
                         <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg cursor-pointer">
                           <Upload className="w-3.5 h-3.5" />
-                          <span>{sc.manualMediaName ? 'Replace MP4' : 'Upload MP4 Clip'}</span>
+                          <span>{sc.manualMediaName ? (lang === 'ur' ? 'MP4 تبدیل کریں' : 'Replace MP4') : (lang === 'ur' ? 'MP4 کلپ اپ لوڈ کریں' : 'Upload MP4 Clip')}</span>
                           <input
                             type="file"
                             accept="video/mp4,video/webm"
@@ -665,13 +815,14 @@ export const EpisodeStudioTab: React.FC<Props> = ({
         {EpisodeSelectorStrip}
 
         <PaidFeatureNotice
-          featureName="Automated Urdu Text-to-Speech & Lip-Sync Provider"
-          freeAlternative="Generate structured Urdu dialogue scripts via Free-Tier text AI, edit Urdu script directly below, keep Background Music OFF by default, and attach human-recorded WAV/MP3 takes per scene."
+          lang={lang}
+          featureName={lang === 'ur' ? 'خودکار اردو ٹیکسٹ ٹو اسپیچ اور لپ سنک فراہم کنندہ' : 'Automated Urdu Text-to-Speech & Lip-Sync Provider'}
+          freeAlternative={lang === 'ur' ? 'مفت درجے کے ٹیکسٹ AI سے منظم اردو مکالمے تیار کریں، نیچے اسکرپٹ میں ترمیم کریں، پس منظر کی موسیقی بند رکھیں اور ہر منظر کی انسانی ریکارڈنگ WAV/MP3 منسلک کریں۔' : 'Generate structured Urdu dialogue scripts via Free-Tier text AI, edit Urdu script directly below, keep Background Music OFF by default, and attach human-recorded WAV/MP3 takes per scene.'}
         />
 
         {!activeEpisode ? (
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-10 text-center text-sm text-slate-500">
-            Create or select an episode first to prepare Urdu dialogue & voice cues.
+            {lang === 'ur' ? 'اردو مکالمے اور آواز کی ہدایات تیار کرنے کے لیے پہلے قسط بنائیں یا منتخب کریں۔' : 'Create or select an episode first to prepare Urdu dialogue & voice cues.'}
           </div>
         ) : (
           <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5">
@@ -679,11 +830,11 @@ export const EpisodeStudioTab: React.FC<Props> = ({
               <div>
                 <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                   <Mic className="w-5 h-5" />
-                  12. Urdu Voice-Over & Dialogue Script — Ep {activeEpisode.episodeNumber}
+                  {lang === 'ur' ? `12۔ اردو وائس اوور اور مکالمے کا اسکرپٹ — قسط ${activeEpisode.episodeNumber}` : `12. Urdu Voice-Over & Dialogue Script — Ep ${activeEpisode.episodeNumber}`}
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1.5">
                   <VolumeX className="w-3.5 h-3.5" />
-                  Background music is OFF by default in all scene plans · Dialogue lines mapped to Speaker IDs
+                  {lang === 'ur' ? 'تمام مناظر میں پس منظر کی موسیقی پہلے سے بند ہے · مکالمے اسپیکر آئی ڈیز کے ساتھ منسلک ہیں۔' : 'Background music is OFF by default in all scene plans · Dialogue lines mapped to Speaker IDs'}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -695,7 +846,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                   className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
                 >
                   <FileText className="w-3.5 h-3.5" />
-                  Generate Urdu Script (Free Tier)
+                  {lang === 'ur' ? 'اردو اسکرپٹ تیار کریں (مفت سہولت)' : 'Generate Urdu Script (Free Tier)'}
                 </button>
                 <button
                   type="button"
@@ -703,7 +854,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                   disabled={savingEp}
                   className="px-4 py-2 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg"
                 >
-                  {savingEp ? 'Saving...' : 'Save Urdu Script'}
+                  {savingEp ? (lang === 'ur' ? 'محفوظ ہو رہا ہے...' : 'Saving...') : (lang === 'ur' ? 'اردو اسکرپٹ محفوظ کریں' : 'Save Urdu Script')}
                 </button>
               </div>
             </div>
@@ -715,7 +866,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Urdu Dialogue Script (RTL Nastaliq-Ready Unicode)
+                  {lang === 'ur' ? 'اردو مکالموں کا اسکرپٹ (دائیں سے بائیں، نستعلیق کے لیے موزوں)' : 'Urdu Dialogue Script (RTL Nastaliq-Ready Unicode)'}
                 </label>
                 <textarea
                   rows={10}
@@ -729,34 +880,34 @@ export const EpisodeStudioTab: React.FC<Props> = ({
               <div className="space-y-4">
                 <div>
                   <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    Voice Acting, Emotion, Pause & Pronunciation Notes
+                    {lang === 'ur' ? 'اداکاریِ آواز، جذبات، وقفے اور تلفظ کے نوٹس' : 'Voice Acting, Emotion, Pause & Pronunciation Notes'}
                   </label>
                   <textarea
                     rows={5}
                     value={voiceNotes}
                     onChange={(e) => setVoiceNotes(e.target.value)}
-                    placeholder="Speaker IDs, emotional pauses, pronunciation cues, ambient SFX notes..."
+                    placeholder={lang === 'ur' ? 'اسپیکر آئی ڈیز، جذباتی وقفے، تلفظ کی ہدایات اور ماحول کی صوتی تفصیلات...' : 'Speaker IDs, emotional pauses, pronunciation cues, ambient SFX notes...'}
                     className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
                   />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                      Review Status
+                      {lang === 'ur' ? 'جائزے کی حالت' : 'Review Status'}
                     </label>
                     <select
                       value={reviewStatus}
                       onChange={(e) => setReviewStatus(e.target.value as 'draft' | 'reviewed' | 'approved')}
                       className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
                     >
-                      <option value="draft">Draft</option>
-                      <option value="reviewed">Reviewed</option>
-                      <option value="approved">Approved</option>
+                      <option value="draft">{lang === 'ur' ? 'مسودہ' : 'Draft'}</option>
+                      <option value="reviewed">{lang === 'ur' ? 'جائزہ مکمل' : 'Reviewed'}</option>
+                      <option value="approved">{lang === 'ur' ? 'منظور شدہ' : 'Approved'}</option>
                     </select>
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                      Disclosure Label
+                      {lang === 'ur' ? 'مصنوعی میڈیا کا انکشاف' : 'Disclosure Label'}
                     </label>
                     <input
                       type="text"
@@ -772,27 +923,27 @@ export const EpisodeStudioTab: React.FC<Props> = ({
             {scenes.length > 0 && (
               <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  Per-Scene Dialogue & Manual WAV/MP3 Voice Attachments
+                  {lang === 'ur' ? 'ہر منظر کے مکالمے اور دستی WAV/MP3 آڈیو منسلک کریں' : 'Per-Scene Dialogue & Manual WAV/MP3 Voice Attachments'}
                 </h3>
                 <div className="divide-y divide-slate-200 dark:divide-slate-800">
                   {scenes.map((sc, idx) => (
                     <div key={idx} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                       <div className="space-y-1">
                         <div className="font-mono font-semibold text-slate-900 dark:text-slate-100">
-                          Scene {sc.sceneNumber} · Speaker: {sc.speakerId || sc.characterCodes[0] || 'Unassigned'} · Music: {sc.backgroundMusicEnabled ? 'ON' : 'OFF (Default)'}
+                          {lang === 'ur' ? `منظر ${sc.sceneNumber} · اسپیکر: ${sc.speakerId || sc.characterCodes[0] || 'مقرر نہیں'} · موسیقی: ${sc.backgroundMusicEnabled ? 'چالو' : 'بند (طے شدہ)'}` : `Scene ${sc.sceneNumber} · Speaker: ${sc.speakerId || sc.characterCodes[0] || 'Unassigned'} · Music: ${sc.backgroundMusicEnabled ? 'ON' : 'OFF (Default)'}`}
                         </div>
                         <div className="font-urdu text-slate-700 dark:text-slate-300" dir="auto">
-                          {sc.urduDialogue || 'No dialogue recorded for this scene yet.'}
+                          {sc.urduDialogue || (lang === 'ur' ? 'اس منظر کے لیے ابھی کوئی مکالمہ درج نہیں۔' : 'No dialogue recorded for this scene yet.')}
                         </div>
                         {sc.manualAudioName && (
                           <div className="font-mono text-emerald-700 dark:text-emerald-400">
-                            Audio attached: {sc.manualAudioName}
+                            {lang === 'ur' ? 'آڈیو منسلک ہے:' : 'Audio attached:'} {sc.manualAudioName}
                           </div>
                         )}
                       </div>
                       <label className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg cursor-pointer shrink-0">
                         <Upload className="w-3.5 h-3.5" />
-                        <span>{sc.manualAudioName ? 'Replace WAV/MP3' : 'Upload Voice Audio'}</span>
+                        <span>{sc.manualAudioName ? (lang === 'ur' ? 'WAV/MP3 تبدیل کریں' : 'Replace WAV/MP3') : (lang === 'ur' ? 'آواز کی فائل اپ لوڈ کریں' : 'Upload Voice Audio')}</span>
                         <input
                           type="file"
                           accept="audio/*"
@@ -828,7 +979,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
       {!activeEpisode ? (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-10 text-center space-y-3">
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            No episodes created yet. Create Episode 1 in Episodes tab first.
+            {lang === 'ur' ? 'ابھی کوئی قسط نہیں بنی۔ پہلے اقساط والے ٹیب میں پہلی قسط بنائیں۔' : 'No episodes created yet. Create Episode 1 in Episodes tab first.'}
           </p>
         </div>
       ) : (
@@ -836,14 +987,14 @@ export const EpisodeStudioTab: React.FC<Props> = ({
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
             <div>
               <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-                10. Scene & Shot Continuity Planner — Ep {activeEpisode.episodeNumber}: {activeEpisode.title}
+                {lang === 'ur' ? `10۔ منظر اور شاٹ کے تسلسل کا منصوبہ — قسط ${activeEpisode.episodeNumber}: ${activeEpisode.title}` : `10. Scene & Shot Continuity Planner — Ep ${activeEpisode.episodeNumber}: ${activeEpisode.title}`}
               </h2>
               <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
-                <span>{scenes.length} scenes</span>
+                <span>{scenes.length} {lang === 'ur' ? 'مناظر' : 'scenes'}</span>
                 <span>·</span>
                 <span>{totalEpSeconds}s ({(totalEpSeconds / 60).toFixed(1)} min)</span>
                 <span>·</span>
-                <span>{totalEpClips} planned clips (@ {supportedClipSec}s/clip)</span>
+                <span>{totalEpClips} {lang === 'ur' ? 'منصوبہ بند کلپس' : 'planned clips'} (@ {supportedClipSec}s/clip)</span>
               </div>
             </div>
 
@@ -858,17 +1009,17 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
               >
                 <Wand2 className="w-3.5 h-3.5" />
-                Scene Breakdown (Free Tier)
+                {lang === 'ur' ? 'مناظر کی تقسیم (مفت سہولت)' : 'Scene Breakdown (Free Tier)'}
               </button>
               <button
                 type="button"
                 onClick={() =>
-                  onRequestAiJob('continuity_audit', 'gemini-3.5-flash-lite', directionNotes, activeEpisode)
+                  onRequestAiJob('continuity_audit', 'gemini-4-hydrogen', directionNotes, activeEpisode)
                 }
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
               >
                 <ShieldAlert className="w-3.5 h-3.5" />
-                Continuity Audit
+                {lang === 'ur' ? 'تسلسل کی جانچ' : 'Continuity Audit'}
               </button>
               <button
                 type="button"
@@ -876,7 +1027,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg"
               >
                 <Plus className="w-3.5 h-3.5" />
-                Add Scene
+                {lang === 'ur' ? 'منظر شامل کریں' : 'Add Scene'}
               </button>
               <button
                 type="button"
@@ -884,7 +1035,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                 disabled={savingEp}
                 className="px-4 py-2 text-xs font-medium text-white dark:text-slate-950 bg-slate-900 dark:bg-amber-400 rounded-lg"
               >
-                {savingEp ? 'Saving...' : 'Save Episode Scenes'}
+                {savingEp ? (lang === 'ur' ? 'محفوظ ہو رہا ہے...' : 'Saving...') : (lang === 'ur' ? 'قسط کے مناظر محفوظ کریں' : 'Save Episode Scenes')}
               </button>
             </div>
           </div>
@@ -895,7 +1046,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
 
           {scenes.length === 0 ? (
             <p className="text-sm text-slate-500 py-8 text-center">
-              No scenes yet. Add scenes manually or run the Free-Tier Scene Breakdown assistant.
+              {lang === 'ur' ? 'ابھی کوئی منظر موجود نہیں۔ مناظر خود شامل کریں یا مفت سہولت والے منظر تقسیم معاون کو چلائیں۔' : 'No scenes yet. Add scenes manually or run the Free-Tier Scene Breakdown assistant.'}
             </p>
           ) : (
             <div className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -918,7 +1069,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                       </div>
                       <div className="flex flex-wrap items-center gap-2 text-xs">
                         <label className="inline-flex items-center gap-1 text-slate-500">
-                          <span>Sec:</span>
+                          <span>{lang === 'ur' ? 'سیکنڈ:' : 'Sec:'}</span>
                           <input
                             type="number"
                             min={2}
@@ -954,14 +1105,90 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                     {warn && (
                       <div className="p-2 rounded bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
                         <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                        <span>Continuity Warning: {warn}</span>
+                        <span>{lang === 'ur' ? 'تسلسل کی تنبیہ:' : 'Continuity Warning:'} {warn}</span>
+                      </div>
+                    )}
+
+                    {(scene.characterCodes || []).length > 0 && (
+                      <div className="rounded-lg border border-slate-200 dark:border-slate-700 p-3 space-y-2">
+                        <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                          {lang === 'ur' ? 'کردار کی شناخت کے حوالہ جات' : 'Character identity references'}
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {scene.characterCodes.map((code) => {
+                            const character = characterByCode.get(code.trim().toUpperCase());
+                            const binding = scene.characterReferenceBindings?.find(
+                              (item) => item.permanentCharacterCode.trim().toUpperCase() === code.trim().toUpperCase()
+                            );
+                            const referenceAssetId = binding ? binding.referenceAssetId : character?.referenceAssetId;
+                            const additionalReferenceIds = binding ? binding.additionalRefAssetIds : character?.additionalRefAssetIds || [];
+                            const referenceError = referenceAssetId ? characterReferenceErrors[referenceAssetId] : undefined;
+                            const referencePreview = referenceAssetId ? characterReferencePreviews[referenceAssetId] : undefined;
+                            return (
+                              <div key={code} className="min-w-[180px] rounded-md bg-slate-50 dark:bg-slate-950/60 px-3 py-2 text-[11px]">
+                                <div className="font-semibold text-slate-800 dark:text-slate-200">
+                                  {binding?.characterName || character?.name || (lang === 'ur' ? 'نامعلوم کردار' : 'Unknown character')}
+                                </div>
+                                <div className="font-mono text-slate-500 dark:text-slate-400">
+                                  {code} · {(binding ? binding.identityLocked : character?.continuityLocked) ? (lang === 'ur' ? 'شناخت مقفل' : 'Identity locked') : (lang === 'ur' ? 'مقفل نہیں' : 'Not locked')}
+                                </div>
+                                {referenceAssetId && referencePreview && (
+                                  <img
+                                    src={referencePreview}
+                                    alt={`Approved reference for ${binding?.characterName || code}`}
+                                    className="mt-2 h-24 w-24 rounded-md border border-slate-200 dark:border-slate-700 object-cover"
+                                  />
+                                )}
+                                {referenceAssetId && referenceError && (
+                                  <div className="mt-1 text-amber-700 dark:text-amber-400">
+                                    {lang === 'ur' ? 'تصویر کی تصدیق ناکام ہوئی:' : 'Image verification failed:'} {referenceError}
+                                  </div>
+                                )}
+                                {additionalReferenceIds.length > 0 && (
+                                  <div className="mt-2 flex flex-wrap gap-2">
+                                    {additionalReferenceIds.map((assetId, angleIndex) => (
+                                      <div key={assetId} className="flex flex-col gap-1">
+                                        {characterReferencePreviews[assetId] ? (
+                                          <img
+                                            src={characterReferencePreviews[assetId]}
+                                            alt={`Approved angle ${angleIndex + 1} for ${binding?.characterName || code}`}
+                                            className="h-16 w-16 rounded-md border border-slate-200 dark:border-slate-700 object-cover"
+                                          />
+                                        ) : (
+                                          <div className="h-16 w-16 rounded-md border border-dashed border-slate-300 dark:border-slate-600 flex items-center justify-center text-[9px] text-slate-500">
+                                            {characterReferenceErrors[assetId] ? (lang === 'ur' ? 'تصدیق ناکام' : 'Check failed') : (lang === 'ur' ? 'لوڈ ہو رہا ہے' : 'Loading')}
+                                          </div>
+                                        )}
+                                        <span className="text-[9px] text-slate-500">{lang === 'ur' ? `زاویہ ${angleIndex + 1}` : `Angle ${angleIndex + 1}`}</span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                                {referenceAssetId ? (
+                                  <div className="mt-1 text-emerald-700 dark:text-emerald-400">
+                                    {lang === 'ur' ? 'حوالہ:' : 'Reference:'} {referenceAssetId}
+                                  </div>
+                                ) : (
+                                  <div className="mt-1 text-amber-700 dark:text-amber-400">
+                                    {lang === 'ur' ? 'حوالہ جاتی تصویر موجود نہیں — کریکٹر بائبل میں شامل کریں۔' : 'Reference photo missing — add one in Character Bible'}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                        {(scene.continuityWarnings || []).map((warning, warningIndex) => (
+                          <div key={warningIndex} className="text-[11px] text-amber-700 dark:text-amber-400">
+                            <AlertTriangle className="w-3 h-3 inline mr-1" />{warning}
+                          </div>
+                        ))}
                       </div>
                     )}
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                       <div>
                         <label className="block text-[11px] font-medium text-slate-500 mb-1">
-                          Visual Prompt · {scene.cameraDirection}
+                          {lang === 'ur' ? 'منظر کی تصویری ہدایت' : 'Visual Prompt'} · {scene.cameraDirection}
                         </label>
                         <textarea
                           rows={2}
@@ -972,7 +1199,7 @@ export const EpisodeStudioTab: React.FC<Props> = ({
                       </div>
                       <div>
                         <label className="block text-[11px] font-medium text-slate-500 mb-1">
-                          Urdu Dialogue & Emotion ({scene.voiceDirection})
+                          {lang === 'ur' ? 'اردو مکالمہ اور جذبات' : 'Urdu Dialogue & Emotion'} ({scene.voiceDirection})
                         </label>
                         <textarea
                           rows={2}

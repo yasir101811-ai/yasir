@@ -28,3 +28,10 @@
 
 - Direct per-file downloads (`GET /api/assets/:projectId/:assetId/download?download=1`), batch sequential downloads, `showDirectoryPicker` local folder save (when permitted by the host browser), and optional `POST /api/exports/zip`.
 - `POST /api/exports/zip` strictly blocks `.zip` entries inside bundles (zero nested ZIPs) and verifies every archive via `JSZip.loadAsync(zipBuffer)`.
+
+## 6. Dialogue-only audio policy
+
+- Finished drama exports must contain character dialogue and only scene-relevant natural environmental sound when explicitly needed.
+- Do not generate, attach, bundle, or mix songs, background music, soundtrack beds, instrumental cues, or other music into any episode or export.
+- Do not fetch or embed third-party music. The user will add any music independently after export.
+- Audio assembly must preserve dialogue intelligibility and scene synchronization without adding a music track. Music is outside the product scope.

@@ -2,6 +2,8 @@ import { processOffline } from '@soundtouchjs/audio-worklet';
 import processorUrl from '@soundtouchjs/audio-worklet/processor?url';
 import { normalizeVoiceAudioSettings, type VoiceAudioProcessingSettings } from './voiceAudioSettings';
 
+const MAX_INPUT_BYTES = 25 * 1024 * 1024;
+
 /**
  * Applies a character's saved pitch and pace to an uploaded/generated audio sample.
  * Processing is local in the browser; no audio is uploaded to a third-party service.

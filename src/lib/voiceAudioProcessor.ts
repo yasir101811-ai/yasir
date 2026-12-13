@@ -13,6 +13,18 @@ const MIN_SPEED = 0.88;
 const MAX_SPEED = 1.08;
 const MAX_PITCH_SEMITONES = 4;
 
+export function normalizeVoiceAudioSettings(settings: VoiceAudioProcessingSettings) {
+  if (!Number.isFinite(settings.pitchShift) || !Number.isFinite(settings.speed)) {
+    throw new Error('Voice pitch and speed must be valid numbers.');
+  }
+  return {
+    speed: Math.min(MAX_SPEED, Math.max(MIN_SPEED, settings.speed)),
+    pitchSemitones: Math.round(
+      Math.min(MAX_PITCH_SEMITONES, Math.max(-MAX_PITCH_SEMITONES, settings.pitchShift / 0.058)),
+    ),
+  };
+}
+
 /**
  * Applies a character's saved pitch and pace to an uploaded/generated audio sample.
  * Processing is local in the browser; no audio is uploaded to a third-party service.
@@ -24,15 +36,8 @@ export async function processCharacterVoiceSample(
   if (!(file instanceof Blob) || file.size <= 0 || file.size > MAX_INPUT_BYTES) {
     throw new Error('Choose a non-empty audio file smaller than 25 MB.');
   }
-  if (!Number.isFinite(settings.pitchShift) || !Number.isFinite(settings.speed)) {
-    throw new Error('Voice pitch and speed must be valid numbers.');
-  }
-
-  const speed = Math.min(MAX_SPEED, Math.max(MIN_SPEED, settings.speed));
   // Existing profiles store log-F0 units; ~0.058 corresponds to one semitone.
-  const pitchSemitones = Math.round(
-    Math.min(MAX_PITCH_SEMITONES, Math.max(-MAX_PITCH_SEMITONES, settings.pitchShift / 0.058)),
-  );
+  const { speed, pitchSemitones } = normalizeVoiceAudioSettings(settings);
 
   const AudioContextConstructor = window.AudioContext;
   if (!AudioContextConstructor) throw new Error('This browser does not support Web Audio processing.');

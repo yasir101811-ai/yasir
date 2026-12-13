@@ -65,7 +65,8 @@
     "test:character-voice-directions": "tsx src/lib/characterVoiceDirections.test.ts",
     "test:speech-firestore-registration": "tsx server/providers/speechFirestoreRegistration.test.ts",
     "test:speech-request-authorization": "tsx server/providers/speechRequestAuthorization.test.ts",
-    "test:local-urdu-voice-variants": "tsx src/lib/localUrduVoiceVariants.test.ts"
+    "test:local-urdu-voice-variants": "tsx src/lib/localUrduVoiceVariants.test.ts",
+    "test:speech-provider-contract": "tsx server/providers/speechProviderContract.test.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

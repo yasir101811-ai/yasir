@@ -61,8 +61,7 @@ export function createNawaCharacterSpeechAssetPersister(options: NawaCharacterSp
     if (isOwner !== true) throw new Error('Project ownership could not be verified; Nawa speech persistence denied.');
     const assetId = createAssetId();
     if (typeof assetId !== 'string' || !SAFE_ID.test(assetId)) throw new Error('Nawa speech asset ID is invalid.');
-    const root = path.join(options.baseDir, 'assets');
-    const dir = ensureRealDirectoryTree(root, options.ownerId, context.projectId);
+    const dir = ensureRealDirectoryTree(options.baseDir, 'assets', options.ownerId, context.projectId);
     const filePath = path.join(dir, assetId + '.bin');
     const metaPath = path.join(dir, assetId + '.meta.json');
     const sha256 = crypto.createHash('sha256').update(bytes).digest('hex');

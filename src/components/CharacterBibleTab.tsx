@@ -1542,6 +1542,7 @@ const VoiceRowEditor: React.FC<{
           lang={lang}
           initialPitchSemitones={character.voicePitchSemitones ?? Math.round(audioVariant.pitchShift / 0.058)}
           initialSpeed={character.voicePlaybackRate ?? audioVariant.speed}
+          settingsLocked={character.continuityLocked}
           onSaveSettings={async (pitchSemitones, playbackRate) => {
             await onSave({ voicePitchSemitones: pitchSemitones, voicePlaybackRate: playbackRate });
           }}

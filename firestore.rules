@@ -127,7 +127,7 @@ service cloud.firestore {
         && (!('voiceProfileId' in data) || (data.voiceProfileId is string && data.voiceProfileId.matches('^voice_[A-Za-z0-9_-]{1,120}$')))
         && (!('voiceProfileRevision' in data) || (data.voiceProfileRevision is int && data.voiceProfileRevision >= 1 && data.voiceProfileRevision <= 1000000))
         && (!('voiceAgeCategory' in data) || data.voiceAgeCategory in ['child', 'teen', 'adult', 'elder'])
-        && (!('voiceTone' in data) || (data.voiceTone is string && data.voiceTone.size() <= 400))
+        && (!('voiceTone' in data) || (data.voiceTone is string && data.voiceTone.size() <= 1000))
         && (!('voiceDeliveryStyle' in data) || (data.voiceDeliveryStyle is string && data.voiceDeliveryStyle.size() <= 120))
         && (!('additionalRefAssetHashes' in data) || (data.additionalRefAssetHashes is map && data.additionalRefAssetHashes.size() <= 6))
         && (!('voiceProviderRef' in data) || (data.voiceProviderRef is string && data.voiceProviderRef.size() <= 200))

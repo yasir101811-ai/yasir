@@ -31,7 +31,8 @@ import {
 } from '../lib/firestoreService';
 import { PaidFeatureNotice } from './PaidFeatureNotice';
 import { CHARACTER_VOICE_DIRECTIONS, buildCharacterVoiceStyle, getCharacterProviderVoice } from '../lib/characterVoiceDirections';
-import { buildAgeVoiceInstruction } from '../lib/localUrduVoiceVariants';
+import { buildAgeVoiceInstruction, inferVoiceAgeCategory } from '../lib/localUrduVoiceVariants';
+type VoiceAgeChoice = 'auto' | VoiceAgeCategory;
 
 interface Props {
   activeSection: 'story-bible' | 'characters' | 'identity-studio' | 'voice-studio';
@@ -94,7 +95,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
   const [charWardrobe, setCharWardrobe] = useState('');
   const [charRelations, setCharRelations] = useState('');
   const [voiceProfileName, setVoiceProfileName] = useState('');
-  const [voiceAgeCategory, setVoiceAgeCategory] = useState<VoiceAgeCategory>('adult');
+  const [voiceAgeCategory, setVoiceAgeCategory] = useState<VoiceAgeChoice>('auto');
   const [voiceDirectionId, setVoiceDirectionId] = useState('warm-lead');
   const [voiceTone, setVoiceTone] = useState('Warm, measured dramatic Urdu cadence');
   const [voiceDeliveryStyle, setVoiceDeliveryStyle] = useState<VoiceDeliveryStyle>('calm');
@@ -317,8 +318,8 @@ export const CharacterBibleTab: React.FC<Props> = ({
           wardrobeContinuity: charWardrobe.trim(),
           relationships: charRelations.trim(),
           voiceProfileName: voiceProfileName.trim(),
-          voiceAgeCategory,
-          voiceTone: [buildCharacterVoiceStyle(voiceDirectionId), buildAgeVoiceInstruction(voiceAgeCategory), voiceTone.trim()].filter(Boolean).join(' ').slice(0, 400),
+          voiceAgeCategory: voiceAgeCategory === 'auto' ? inferVoiceAgeCategory(charAge) : voiceAgeCategory,
+          voiceTone: [buildCharacterVoiceStyle(voiceDirectionId), buildAgeVoiceInstruction(voiceAgeCategory === 'auto' ? inferVoiceAgeCategory(charAge) : voiceAgeCategory), voiceTone.trim()].filter(Boolean).join(' ').slice(0, 400),
           voiceDeliveryStyle,
           voiceProviderRef: voiceProviderRef.trim() || 'human-actor-direct',
           voiceConsentVerified,
@@ -928,9 +929,10 @@ export const CharacterBibleTab: React.FC<Props> = ({
                 </label>
                 <select
                   value={voiceAgeCategory}
-                  onChange={(e) => setVoiceAgeCategory(e.target.value as VoiceAgeCategory)}
+                  onChange={(e) => setVoiceAgeCategory(e.target.value as VoiceAgeChoice)}
                   className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
                 >
+                  <option value="auto">{isUrdu ? `خودکار — کردار کی عمر (${inferVoiceAgeCategory(charAge)})` : `Auto — infer from character age (${inferVoiceAgeCategory(charAge)})`}</option>
                   <option value="child">{isUrdu ? 'بچے کی آواز — باریک اور اونچی پچ' : 'Child — lighter, higher pitch'}</option>
                   <option value="teen">{isUrdu ? 'نوعمر — نسبتاً اونچی پچ' : 'Teen — slightly higher pitch'}</option>
                   <option value="adult">{isUrdu ? 'بالغ — درمیانی پچ' : 'Adult — mid-range pitch'}</option>
@@ -1440,7 +1442,8 @@ const VoiceRowEditor: React.FC<{
   const [tone, setTone] = useState((character.voiceTone || '').replace(matchedDirection?.instruction || '', '').replace(/(?:Child voice profile|Teen voice profile|Adult voice profile|Elder voice profile):[^.]*\\./g, '').trim());
   const [style, setStyle] = useState(String(character.voiceDeliveryStyle || 'calm'));
   const [directionId, setDirectionId] = useState(matchedDirection?.id || 'warm-lead');
-  const [ageCategory, setAgeCategory] = useState<VoiceAgeCategory>(character.voiceAgeCategory || 'adult');
+  const [ageChoice, setAgeChoice] = useState<VoiceAgeChoice>('auto');
+  const resolvedAgeCategory = ageChoice === 'auto' ? inferVoiceAgeCategory(character.ageRange) : ageChoice;
   const [consent, setConsent] = useState(Boolean(character.voiceConsentVerified));
   const [saving, setSaving] = useState(false);
 
@@ -1477,12 +1480,13 @@ const VoiceRowEditor: React.FC<{
       </div>
       <div className="lg:col-span-2">
         <select
-          value={ageCategory}
+          value={ageChoice}
           disabled={character.continuityLocked}
-          onChange={(e) => setAgeCategory(e.target.value as VoiceAgeCategory)}
+          onChange={(e) => setAgeChoice(e.target.value as VoiceAgeChoice)}
           aria-label={isUrdu ? 'آواز کی عمر کا پروفائل' : 'Voice age profile'}
           className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-slate-900 dark:text-slate-100 disabled:opacity-60"
         >
+          <option value="auto">{isUrdu ? `خودکار — عمر ${character.ageRange || 'نامعلوم'} (${resolvedAgeCategory})` : `Auto — age ${character.ageRange || 'unknown'} (${resolvedAgeCategory})`}</option>
           <option value="child">{isUrdu ? 'بچہ — اونچی پچ' : 'Child — higher pitch'}</option>
           <option value="teen">{isUrdu ? 'نوعمر' : 'Teen'}</option>
           <option value="adult">{isUrdu ? 'بالغ' : 'Adult'}</option>
@@ -1515,8 +1519,8 @@ const VoiceRowEditor: React.FC<{
             try {
               await onSave({
                 ...(character.continuityLocked ? {} : { voiceProfileName: voiceName, voiceProviderRef: getCharacterProviderVoice(directionId) }),
-                voiceAgeCategory: ageCategory,
-                voiceTone: [buildCharacterVoiceStyle(directionId), buildAgeVoiceInstruction(ageCategory), tone.trim()].filter(Boolean).join(' ').slice(0, 400),
+                voiceAgeCategory: resolvedAgeCategory,
+                voiceTone: [buildCharacterVoiceStyle(directionId), buildAgeVoiceInstruction(resolvedAgeCategory), tone.trim()].filter(Boolean).join(' ').slice(0, 400),
                 voiceDeliveryStyle: style,
                 voiceConsentVerified: consent,
               });

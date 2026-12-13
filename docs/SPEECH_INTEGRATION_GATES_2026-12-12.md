@@ -79,3 +79,5 @@ The product requirement is a genuinely no-cost workflow that can produce at leas
 5. Confirm the daily allowance resets and is sufficient for the target workload without payment or card details.
 6. Confirm a long generation resumes safely after interruption and does not duplicate dialogue or lose completed scene audio.
 
+
+- Episode scene persistence now assigns stable `sceneId` values when saving character-reference snapshots, preserving existing valid IDs for durable speech asset binding.

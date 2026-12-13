@@ -50,6 +50,8 @@ jobs:
         run: npm run test:speech-job-execution
       - name: Test owner-scoped speech audio persistence
         run: npm run test:speech-asset-storage
+      - name: Test Firestore speech asset mapping and identity guards
+        run: npm run test:speech-project-asset
       - name: Test persistent character voice profile revisioning
         run: npm run test:voice-profile-revision
       - name: Test API response parsing

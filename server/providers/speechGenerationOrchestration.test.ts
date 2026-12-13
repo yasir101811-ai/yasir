@@ -19,10 +19,11 @@ function wav(): Buffer {
 const audio: GeneratedSpeech = {
   bytes: wav(), mimeType: 'audio/wav', model: 'gemini-3.8-flash-tts',
 };
-function dependencies(overrides: Partial<Pick<SpeechGenerationOrchestrationDependencies, 'ownerId' | 'registerAsset' | 'cleanupUnregisteredAsset'>> = {}) {
+function dependencies(overrides: Partial<Pick<SpeechGenerationOrchestrationDependencies, 'ownerId' | 'authorizeRequest' | 'registerAsset' | 'cleanupUnregisteredAsset'>> = {}) {
   const events: string[] = [];
   const deps = {
     ownerId: 'user_123',
+    authorizeRequest: async () => { events.push('authorize'); },
     reserveQuota: () => { events.push('reserve'); },
     commitQuota: () => { events.push('commit'); },
     releaseQuota: () => { events.push('release'); },
@@ -56,7 +57,7 @@ function dependencies(overrides: Partial<Pick<SpeechGenerationOrchestrationDepen
   const { deps, events } = dependencies();
   const result = await generateAndRegisterSpeech(input, 'speech:job_123:attempt:1', 'character_1', deps);
   assert.equal(result.assetId, 'speech_asset_1');
-  assert.deepEqual(events, ['reserve', 'commit', 'generate', 'persist', 'register']);
+  assert.deepEqual(events, ['authorize', 'reserve', 'commit', 'generate', 'persist', 'register']);
 }
 {
   const { deps, events } = dependencies({
@@ -66,7 +67,7 @@ function dependencies(overrides: Partial<Pick<SpeechGenerationOrchestrationDepen
     generateAndRegisterSpeech(input, 'speech:job_123:attempt:2', 'character_1', deps),
     /Firestore rejected registration/,
   );
-  assert.deepEqual(events, ['reserve', 'commit', 'generate', 'persist', 'register', 'cleanup']);
+  assert.deepEqual(events, ['authorize', 'reserve', 'commit', 'generate', 'persist', 'register', 'cleanup']);
 }
 {
   const { deps, events } = dependencies({
@@ -85,6 +86,17 @@ function dependencies(overrides: Partial<Pick<SpeechGenerationOrchestrationDepen
     generateAndRegisterSpeech(input, 'speech:job_123:attempt:4', 'character_1', deps),
     /authenticated owner or project/,
   );
-  assert.deepEqual(events, ['reserve', 'commit', 'generate', 'persist']);
+  assert.deepEqual(events, ['authorize', 'reserve', 'commit', 'generate', 'persist']);
 }
 console.log('Speech orchestration tests passed: registration order, compensation and fail-safe retention.');
+
+{
+  const { deps, events } = dependencies({
+    authorizeRequest: async () => { events.push('authorize'); throw new Error('character voice consent is not verified'); },
+  });
+  await assert.rejects(
+    generateAndRegisterSpeech(input, 'speech:job_123:attempt:5', 'character_1', deps),
+    /voice consent is not verified/,
+  );
+  assert.deepEqual(events, ['authorize']);
+}

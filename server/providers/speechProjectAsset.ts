@@ -51,9 +51,9 @@ export function buildSpeechProjectAsset(
 
   let sceneOrder: number | undefined;
   if (metadata.sceneId) {
-    const index = context.episode.scenes.findIndex((scene) => scene.sceneId === metadata.sceneId);
-    if (index < 0) throw new Error('Speech scene does not belong to the selected episode.');
-    const scene = context.episode.scenes[index];
+    const index = context.episode.scenes.findIndex((candidate) => candidate.sceneId === metadata.sceneId);
+    const scene = context.episode.scenes.find((candidate) => candidate.sceneId === metadata.sceneId);
+    if (index < 0 || !scene) throw new Error('Speech scene does not belong to the selected episode.');
     if (!Array.isArray(scene.characterCodes) || !scene.characterCodes.includes(character.permanentCharacterCode)) {
       throw new Error('Speech character is not bound to the selected scene.');
     }

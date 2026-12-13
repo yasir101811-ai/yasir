@@ -28,8 +28,8 @@ const adapter: SpeechProviderAdapter = {
 const result = await generateNawaCharacterDialogue(profile, '  یہ ایک آزمائشی مکالمہ ہے۔  ', adapter);
 assert.deepEqual(received, { text: 'یہ ایک آزمائشی مکالمہ ہے۔', voiceId: 'ur_female', language: 'ur-PK', pace: 0.96 });
 assert.equal(result, output);
-const wrongAdapter = { ...adapter, providerId: 'gemini' };
+const wrongAdapter: SpeechProviderAdapter = { ...adapter, providerId: 'gemini' };
 await assert.rejects(() => generateNawaCharacterDialogue(profile, 'سلام', wrongAdapter), /approved Nawa adapter/);
-const badOutputAdapter = { ...adapter, async generate() { return { ...output, providerId: 'gemini' }; } };
+const badOutputAdapter: SpeechProviderAdapter = { ...adapter, async generate() { return { ...output, providerId: 'gemini' }; } };
 await assert.rejects(() => generateNawaCharacterDialogue(profile, 'سلام', badOutputAdapter), /approved audio contract/);
 console.log('Nawa character dialogue execution integration tests passed.');

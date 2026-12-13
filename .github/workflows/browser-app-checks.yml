@@ -191,10 +191,11 @@ jobs:
           console.log('Container health response and strict Free Mode flags verified.');
           NODE
               for speaker in female male; do
-                printf '{"text":"پاکستان ایک خوبصورت ملک ہے۔","speaker":"%s"}' "$speaker" \
-                  | docker exec --interactive "$container_id" /opt/nawa-venv/bin/python /app/server/providers/nawa_tts_worker.py \
-                  > "$RUNNER_TEMP/nawa-$speaker.wav"
-                python3 - "$RUNNER_TEMP/nawa-$speaker.wav" <<'PY'
+                for pace in 0.92 1.08; do
+                  printf '{"text":"پاکستان ایک خوبصورت ملک ہے۔","speaker":"%s","pace":%s}' "$speaker" "$pace" \
+                    | docker exec --interactive "$container_id" /opt/nawa-venv/bin/python /app/server/providers/nawa_tts_worker.py \
+                    > "$RUNNER_TEMP/nawa-$speaker-$pace.wav"
+                  python3 - "$RUNNER_TEMP/nawa-$speaker-$pace.wav" <<'PY'
           import sys
           import wave
           with wave.open(sys.argv[1], "rb") as wav:
@@ -202,9 +203,17 @@ jobs:
               assert wav.getframerate() == 22050, "Nawa output must be 22.05 kHz"
               assert wav.getsampwidth() == 2, "Nawa output must be PCM-16"
               assert wav.getnframes() > 0, "Nawa output must contain audio frames"
-          print(f"Real Urdu {sys.argv[1].rsplit('-', 1)[-1].removesuffix('.wav')} WAV sample verified.")
+          print(f"Real Urdu WAV sample verified: {sys.argv[1]}")
           PY
+                done
               done
+              if printf '{"text":"پاکستان","speaker":"female","pace":1.09}' \
+                | docker exec --interactive "$container_id" /opt/nawa-venv/bin/python /app/server/providers/nawa_tts_worker.py \
+                > /dev/null 2>&1; then
+                echo 'Nawa worker accepted an out-of-range pace value.'
+                exit 1
+              fi
+              echo 'Nawa worker rejected an out-of-range pace value.'
               exit 0
             fi
             sleep 2

@@ -29,6 +29,7 @@ function wav(): Buffer {
 assert.deepEqual(validateSpeechRequest({ text: '  سلام دنیا  ', voice: 'Kore' }), {
   text: 'سلام دنیا',
   voice: 'Kore',
+  languageCode: 'ur-PK',
 });
 assert.throws(() => validateSpeechRequest({ text: '', voice: 'Kore' }), /1 to 4000/);
 assert.throws(() => validateSpeechRequest({ text: 'x'.repeat(MAX_TTS_TEXT_CHARACTERS + 1), voice: 'Kore' }), /1 to 4000/);

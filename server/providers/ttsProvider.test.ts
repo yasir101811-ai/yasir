@@ -80,4 +80,4 @@ await assert.rejects(
   /invalid base64 or oversized audio/,
 );
 
-console.log('TTS provider adapter tests passed (request bounds, base64/WAV verification, SDK request, and MIME rejection).');
+console.log('TTS provider adapter tests passed (request bounds, documented Interactions API shape, and base64/WAV verification).');

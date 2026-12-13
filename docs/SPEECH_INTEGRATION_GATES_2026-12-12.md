@@ -20,7 +20,7 @@ Status: partial server-side scaffolding exists; there is still no authenticated 
 3. The Firestore mapping and atomic registration modules exist, and the authenticated registration route checks stored-file size/hash. However, there is no generation-to-registration orchestration, no compensation cleanup if registration fails, and no end-to-end HTTP/Firestore emulator test of this route.
 4. Speech generation is not a current text `JobType`; do not force TTS into the text-model allowlist or reuse text job billing semantics. A modality-specific job contract and durable queue/quota semantics are required before background execution.
 5. No browser UI currently creates a speech request, binds generated audio to a scene, or exposes generation/playback as a complete workflow. Existing audio preview applies only to already-registered audio assets.
-6. No live provider request has verified Pakistani Urdu pronunciation, voice quality, consent handling, speaker stability, free-tier access or actual account entitlement. Provider registry correctly keeps TTS unavailable in Free Mode pending verification.
+6. No live provider request has verified Pakistani Urdu pronunciation, voice quality, consent handling, speaker stability, free-tier access or actual account entitlement. The current official Gemini 3.8 TTS supported-language table does not list Urdu; do not claim official Urdu support from the general 130+ language statement. A provider clarification and real Urdu audio acceptance test are required. Provider registry correctly keeps TTS unavailable in Free Mode pending verification.
 7. Gemini's documented multi-speaker request supports at most two speakers per request; the 8–10 character requirement therefore needs separate stable per-character voice generation or a tested multi-pass assembly strategy. Urdu quality/support remains an unverified live acceptance gate.
 8. Scene identity is now required in the speech job contract, persisted metadata, and Firestore scene/character mapping. Tests and the latest CI run must still verify this change.
 
@@ -81,3 +81,12 @@ The product requirement is a genuinely no-cost workflow that can produce at leas
 
 
 - Episode scene persistence now assigns stable `sceneId` values when saving character-reference snapshots, preserving existing valid IDs for durable speech asset binding.
+
+
+## Adapter protocol correction — 2026-12-13
+
+- The current official Gemini 3.8 TTS guide documents the JavaScript SDK through `client.interactions.create()`, with transcript text, `speech_metadata` annotations, `response_format: { type: "audio" }`, and `generation_config.speech_config: [{ voice: "Kore" }]`.
+- Updated `server/providers/ttsProvider.ts` to use that documented Interactions API request/response shape and read `interaction.output_audio.data`. The previous adapter used a `generateContent` request shape that did not match the current 3.8 TTS guide.
+- Added a strict allowlist for the 30 documented prebuilt voice names so unsupported labels fail locally rather than making a provider request.
+- Tests now assert the documented request shape and reject unsupported voice names. This is mocked adapter validation only; no real API call or audio sample was generated.
+- Official reference: https://ai.google.dev/gemini-api/docs/speech-generation (single-speaker JavaScript example, voice options and supported-language table).

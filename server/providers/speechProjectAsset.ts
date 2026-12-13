@@ -28,7 +28,12 @@ export function buildSpeechProjectAsset(
 ): Omit<ProjectAsset, 'createdAt'> {
   if (!metadata || !context || !context.character || typeof context.character !== 'object'
     || !context.episode || typeof context.episode !== 'object' || !Array.isArray(context.episode.scenes)
-    || context.episode.scenes.some((scene) => !scene || typeof scene !== 'object')
+    || context.episode.scenes.some((scene) => !scene || typeof scene !== 'object'
+      || (scene.sceneId !== undefined && (typeof scene.sceneId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(scene.sceneId)))
+      || (scene.sceneOrder !== undefined && (!Number.isSafeInteger(scene.sceneOrder) || scene.sceneOrder! < 0))
+      || (scene.sceneNumber !== undefined && (!Number.isSafeInteger(scene.sceneNumber) || scene.sceneNumber! < 1))
+      || (scene.characterCodes !== undefined && (!Array.isArray(scene.characterCodes)
+        || scene.characterCodes.some((code) => typeof code !== 'string' || !/^[A-Z0-9-]{3,32}$/.test(code)))))
     || typeof context.character.id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(context.character.id)
     || typeof context.character.projectId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(context.character.projectId)
     || typeof context.character.ownerId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(context.character.ownerId)

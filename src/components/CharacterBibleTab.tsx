@@ -1442,7 +1442,7 @@ const VoiceRowEditor: React.FC<{
   const [tone, setTone] = useState((character.voiceTone || '').replace(matchedDirection?.instruction || '', '').replace(/(?:Child voice profile|Teen voice profile|Adult voice profile|Elder voice profile):[^.]*\\./g, '').trim());
   const [style, setStyle] = useState(String(character.voiceDeliveryStyle || 'calm'));
   const [directionId, setDirectionId] = useState(matchedDirection?.id || 'warm-lead');
-  const [ageChoice, setAgeChoice] = useState<VoiceAgeChoice>('auto');
+  const [ageChoice, setAgeChoice] = useState<VoiceAgeChoice>(character.voiceAgeCategory && character.voiceAgeCategory !== inferVoiceAgeCategory(character.ageRange) ? character.voiceAgeCategory : 'auto');
   const resolvedAgeCategory = ageChoice === 'auto' ? inferVoiceAgeCategory(character.ageRange) : ageChoice;
   const [consent, setConsent] = useState(Boolean(character.voiceConsentVerified));
   const [saving, setSaving] = useState(false);

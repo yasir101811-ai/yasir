@@ -49,9 +49,11 @@ export async function registerSpeechAssetInFirestore(input: {
     const project = projectSnapshot.data() ?? {};
     const character = characterSnapshot.data() ?? {};
     const episode = episodeSnapshot.data() ?? {};
-    if (project.ownerId !== ownerId || character.ownerId !== ownerId || episode.ownerId !== ownerId
+    if (project.id !== projectId || project.ownerId !== ownerId
+      || character.id !== characterId || character.ownerId !== ownerId
+      || episode.id !== metadata.episodeId || episode.ownerId !== ownerId
       || character.projectId !== projectId || episode.projectId !== projectId) {
-      throw new Error('Speech registration ownership verification failed.');
+      throw new Error('Speech registration ownership or record identity verification failed.');
     }
     const asset = buildSpeechProjectAsset(metadata, {
       ownerId, projectId,

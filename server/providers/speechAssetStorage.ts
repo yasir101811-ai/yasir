@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ensureRealDirectoryTree } from '../assetFilesystem.ts';
 import { writeNewFileAtomic } from '../atomicAssetFile.ts';
-import { decodeVerifiedWav, GEMINI_TTS_MODEL, MAX_TTS_AUDIO_BYTES } from './ttsProvider.ts';
+import { decodeVerifiedWav, MAX_SPEECH_AUDIO_BYTES } from './speechWav.ts';
+import { GEMINI_TTS_MODEL } from './ttsProvider.ts';
 import { buildSpeakerIdentityKey, type ValidatedSpeechJobRequest } from './speechJobContract.ts';
 import type { GeneratedSpeech } from './ttsProvider.ts';
 
@@ -48,7 +49,7 @@ export function createOwnerScopedSpeechAssetPersister(options: SpeechAssetPersis
       || !Buffer.isBuffer(audio.bytes)) {
       throw new Error('Only verified Gemini WAV speech assets can be persisted.');
     }
-    if (audio.bytes.length < 44 || audio.bytes.length > MAX_TTS_AUDIO_BYTES) {
+    if (audio.bytes.length < 44 || audio.bytes.length > MAX_SPEECH_AUDIO_BYTES) {
       throw new Error('Speech audio size is outside the permitted WAV bounds.');
     }
     const bytes = decodeVerifiedWav(audio.bytes.toString('base64'));

@@ -26,3 +26,14 @@ assert.ok(male.every((voice, index) => voice.pitchShift === female[index].pitchS
 assert.throws(() => getLocalUrduVoiceSettings('unknown', 'ur_male'), /Unknown/);
 assert.throws(() => getLocalUrduVoiceSettings('warm-lead', 'other' as never), /base voice/);
 console.log('Ten deterministic, conservative Urdu pitch/speed variants passed.');
+
+for (const category of ['child', 'teen', 'adult', 'elder'] as const) {
+  const settings = getLocalUrduVoiceSettings('warm-lead', 'ur_male', category);
+  assert.equal(settings.ageCategory, category);
+}
+const child = getLocalUrduVoiceSettings('warm-lead', 'ur_female', 'child');
+const elder = getLocalUrduVoiceSettings('warm-lead', 'ur_female', 'elder');
+const adult = getLocalUrduVoiceSettings('warm-lead', 'ur_female', 'adult');
+assert.ok(child.pitchShift > adult.pitchShift, 'child profile must raise pitch relative to adult');
+assert.ok(elder.pitchShift < adult.pitchShift, 'elder profile must lower pitch relative to adult');
+assert.ok(child.speed > elder.speed, 'child profile should have a livelier pace than elder profile');

@@ -39,7 +39,12 @@ export async function processCharacterVoiceSample(
   }
 }
 
-function encodePcmWav(audio: AudioBuffer): Blob {
+export function encodePcmWav(audio: AudioBuffer): Blob {
+  if (!Number.isSafeInteger(audio.sampleRate) || audio.sampleRate < 8_000 || audio.sampleRate > 192_000
+    || !Number.isSafeInteger(audio.length) || audio.length <= 0
+    || !Number.isSafeInteger(audio.numberOfChannels) || audio.numberOfChannels < 1) {
+    throw new Error('Processed audio has invalid WAV dimensions or sample rate.');
+  }
   const channels = Math.min(2, Math.max(1, audio.numberOfChannels));
   const bytesPerSample = 2;
   const dataLength = audio.length * channels * bytesPerSample;

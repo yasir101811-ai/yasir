@@ -13,9 +13,9 @@ export type VoiceAgeCategory = 'child' | 'teen' | 'adult' | 'elder';
 /** Infer an age-appropriate voice direction from the character bible's age text. */
 export function inferVoiceAgeCategory(ageText: string | undefined): VoiceAgeCategory {
   const raw = (ageText || '').toLowerCase().trim();
-  if (/\b(?:baby|infant|toddler|child|kid|بچہ|بچی|کمسن|ننھا|ننھی)\b/.test(raw)) return 'child';
-  if (/\b(?:elder|elderly|old|senior|بزرگ|بوڑھا|بوڑھی|عمر رسیدہ)\b/.test(raw)) return 'elder';
-  if (/\b(?:teen|teenager|adolescent|نوجوان|لڑکا|لڑکی)\b/.test(raw)) return 'teen';
+  if (/\b(?:baby|infant|toddler|child|kid)\b/.test(raw) || ['بچہ', 'بچی', 'کمسن', 'ننھا', 'ننھی'].some((word) => raw.includes(word))) return 'child';
+  if (/\b(?:elder|elderly|old|senior)\b/.test(raw) || ['بزرگ', 'بوڑھا', 'بوڑھی', 'عمر رسیدہ'].some((word) => raw.includes(word))) return 'elder';
+  if (/\b(?:teen|teenager|adolescent)\b/.test(raw) || ['نوجوان', 'لڑکا', 'لڑکی'].some((word) => raw.includes(word))) return 'teen';
   const normalized = raw.replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)));
   const numbers = normalized.match(/\d{1,3}/g)?.map(Number).filter((n) => n >= 0 && n <= 120) || [];
   if (!numbers.length) return 'adult';

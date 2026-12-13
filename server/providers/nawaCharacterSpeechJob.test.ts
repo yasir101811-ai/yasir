@@ -34,5 +34,17 @@ try {
  await assert.rejects(()=>executeNawaCharacterSpeechJob({...input,adapter:badAdapter,storage:{...input.storage,createAssetId:()=>'never_saved'}}),/synthetic failure/);
  assert.equal(fs.existsSync(path.join(root,'assets','user_1','project_1','never_saved.bin')),false);
  await assert.rejects(()=>executeNawaCharacterSpeechJob({...input,context:{...input.context,voiceConsentVerified:false}}),/consent/);
+ const failingDb = {
+  collection(){return {doc(){return {collection(){return {doc(){return {};}};}};}};},
+  async runTransaction(){throw new Error('synthetic Firestore outage');},
+ };
+ await assert.rejects(()=>executeNawaCharacterSpeechJob({
+  ...input,
+  storage:{...input.storage,createAssetId:()=>'rollback_asset_1'},
+  registration:{db:failingDb as never,timestamp:new Date()},
+ }),/synthetic Firestore outage/);
+ assert.equal(fs.existsSync(path.join(root,'assets','user_1','project_1','rollback_asset_1.bin')),false);
+ assert.equal(fs.existsSync(path.join(root,'assets','user_1','project_1','rollback_asset_1.meta.json')),false);
+
  console.log('Nawa character speech job orchestration tests passed.');
 } finally {fs.rmSync(root,{recursive:true,force:true});}

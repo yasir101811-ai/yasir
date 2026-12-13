@@ -43,6 +43,7 @@ function fixture() {
     sha256: 'a'.repeat(64), speakerIdentityKey: buildSpeakerIdentityKey('CHAR-001', 'voice_001', 2, 'Kore', 'ur-PK'),
     permanentCharacterCode: 'CHAR-001', voiceProfileId: 'voice_001', voiceProfileRevision: 2,
     voice: 'Kore', episodeId: 'episode_1', sceneId: 'scene_1', language: 'ur-PK',
+    providerId: 'gemini', modelId: 'gemini-3.8-flash-tts',
     model: 'gemini-3.8-flash-tts', createdAt: new Date(0).toISOString(),
   };
   return { db, records, metadata };

@@ -38,7 +38,10 @@ export function buildSpeechProjectAsset(
     || !/^[A-Za-z0-9_-]{1,80}$/.test(metadata.voice)
     || metadata.model !== GEMINI_TTS_MODEL
     || !/^[A-Za-z0-9_-]{1,128}$/.test(context.ownerId)
-    || !/^[A-Za-z0-9_-]{1,128}$/.test(context.projectId)) {
+    || !/^[A-Za-z0-9_-]{1,128}$/.test(context.projectId)
+    || !Number.isSafeInteger(context.episode.episodeNumber) || context.episode.episodeNumber < 1
+    || (context.episode.episodeOrder !== undefined
+      && (!Number.isSafeInteger(context.episode.episodeOrder) || context.episode.episodeOrder < 0))) {
     throw new Error('Speech asset registration identity is invalid.');
   }
   if (metadata.ownerId !== context.ownerId || metadata.projectId !== context.projectId
@@ -54,7 +57,7 @@ export function buildSpeechProjectAsset(
     || character.voiceConsentVerified !== true) {
     throw new Error('Speech character voice identity or verified voice consent does not match.');
   }
-  if (metadata.mimeType !== 'audio/wav' || !metadata.fileName.endsWith('.wav')
+  if (metadata.mimeType !== 'audio/wav' || metadata.fileName !== `${metadata.assetId}.wav`
     || !Number.isSafeInteger(metadata.byteSize) || metadata.byteSize < 44 || metadata.byteSize > MAX_TTS_AUDIO_BYTES
     || !/^[a-f0-9]{64}$/.test(metadata.sha256)
     || typeof metadata.voice !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(metadata.voice)

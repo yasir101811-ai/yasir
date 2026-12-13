@@ -57,5 +57,9 @@ assert.throws(() => validateSpeechJobRequest({ ...base, text: '   ' }), /Speech 
 assert.throws(() => validateSpeechJobRequest({ ...base, text: 'x'.repeat(4001) }), /4000/);
 assert.throws(() => validateSpeechJobRequest({ ...base, voice: '../voice' }), /voice name/);
 assert.throws(() => validateSpeechJobRequest({ ...base, sceneId: undefined }), /sceneId/);
+assert.throws(() => validateSpeechJobRequest({ ...base, providerId: 'nawa', modelId: 'nawa-tts-onnx' }), /not approved/);
+assert.throws(() => validateSpeechJobRequest({ ...base, providerId: 'gemini', modelId: 'different-model' }), /not approved/);
+assert.equal(first.providerId, 'gemini');
+assert.equal(first.modelId, 'gemini-3.8-flash-tts');
 assert.throws(() => validateSpeechJobRequest(null), /object/);
 console.log('Speech job contract and cross-episode speaker identity tests passed.');

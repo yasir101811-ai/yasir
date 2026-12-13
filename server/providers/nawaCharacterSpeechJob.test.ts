@@ -45,6 +45,25 @@ try {
  }),/synthetic Firestore outage/);
  assert.equal(fs.existsSync(path.join(root,'assets','user_1','project_1','rollback_asset_1.bin')),false);
  assert.equal(fs.existsSync(path.join(root,'assets','user_1','project_1','rollback_asset_1.meta.json')),false);
+ const committedDb = {
+  collection(){return {doc(){return {get:async()=>({exists:false}),collection(){return {doc(){return {get:async()=>({exists:true})};}};}};}};},
+  async runTransaction(){throw new Error('late Firestore response failure');},
+ };
+ await assert.rejects(()=>executeNawaCharacterSpeechJob({
+  ...input,storage:{...input.storage,createAssetId:()=>'preserve_registered_asset'},
+  registration:{db:committedDb as never,timestamp:new Date()},
+ }),/late Firestore response failure/);
+ assert.equal(fs.existsSync(path.join(root,'assets','user_1','project_1','preserve_registered_asset.bin')),true);
+ const unknownDb = {
+  collection(){return {doc(){return {get:async()=>({exists:false}),collection(){return {doc(){return {get:async()=>{throw new Error('lookup unavailable');}};}};}};}};},
+  async runTransaction(){throw new Error('transaction outcome unknown');},
+ };
+ await assert.rejects(()=>executeNawaCharacterSpeechJob({
+  ...input,storage:{...input.storage,createAssetId:()=>'preserve_uncertain_asset'},
+  registration:{db:unknownDb as never,timestamp:new Date()},
+ }),/outcome is uncertain/);
+ assert.equal(fs.existsSync(path.join(root,'assets','user_1','project_1','preserve_uncertain_asset.bin')),true);
+
 
  console.log('Nawa character speech job orchestration tests passed.');
 } finally {fs.rmSync(root,{recursive:true,force:true});}

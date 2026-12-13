@@ -40,5 +40,6 @@ assert.throws(() => validateSpeechJobRequest({ ...base, language: 'Urdu' }), /BC
 assert.throws(() => validateSpeechJobRequest({ ...base, text: '   ' }), /Speech text/);
 assert.throws(() => validateSpeechJobRequest({ ...base, text: 'x'.repeat(4001) }), /4000/);
 assert.throws(() => validateSpeechJobRequest({ ...base, voice: '../voice' }), /voice name/);
+assert.throws(() => validateSpeechJobRequest({ ...base, sceneId: undefined }), /sceneId/);
 assert.throws(() => validateSpeechJobRequest(null), /object/);
 console.log('Speech job contract and cross-episode speaker identity tests passed.');

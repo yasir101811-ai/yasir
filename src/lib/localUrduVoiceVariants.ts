@@ -16,7 +16,7 @@ export function inferVoiceAgeCategory(ageText: string | undefined): VoiceAgeCate
   if (/\b(?:baby|infant|toddler|child|kid)\b/.test(raw) || ['بچہ', 'بچی', 'کمسن', 'ننھا', 'ننھی'].some((word) => raw.includes(word))) return 'child';
   if (/\b(?:elder|elderly|old|senior)\b/.test(raw) || ['بزرگ', 'بوڑھا', 'بوڑھی', 'عمر رسیدہ'].some((word) => raw.includes(word))) return 'elder';
   if (/\b(?:teen|teenager|adolescent)\b/.test(raw) || ['نوجوان', 'لڑکا', 'لڑکی'].some((word) => raw.includes(word))) return 'teen';
-  const normalized = raw.replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)));
+  // Accept Western, Urdu/Persian, and Devanagari numerals in character biographies.\n  const normalized = raw\n    .replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))\n    .replace(/[०-९]/g, (digit) => String('०१२३४५६७८९'.indexOf(digit)));
   const numbers = normalized.match(/\d{1,3}/g)?.map(Number).filter((n) => n >= 0 && n <= 120) || [];
   if (!numbers.length) return 'adult';
   const representativeAge = numbers.length > 1

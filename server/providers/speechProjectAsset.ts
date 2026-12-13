@@ -1,5 +1,6 @@
 import type { ProjectAsset } from '../../src/types/studio.ts';
 import type { SpeechAssetMetadata } from './speechAssetStorage.ts';
+import { buildSpeakerIdentityKey } from './speechJobContract.ts';
 
 interface SpeechCharacterRecord {
   id: string; projectId: string; ownerId: string; permanentCharacterCode: string;
@@ -45,7 +46,9 @@ export function buildSpeechProjectAsset(
   if (metadata.mimeType !== 'audio/wav' || !metadata.fileName.endsWith('.wav')
     || !Number.isSafeInteger(metadata.byteSize) || metadata.byteSize < 44
     || !/^[a-f0-9]{64}$/.test(metadata.sha256)
-    || !/^[a-f0-9]{64}$/.test(metadata.speakerIdentityKey)) {
+    || typeof metadata.voice !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(metadata.voice)
+    || !/^[a-f0-9]{64}$/.test(metadata.speakerIdentityKey)
+    || metadata.speakerIdentityKey !== buildSpeakerIdentityKey(metadata.permanentCharacterCode, metadata.voiceProfileId, metadata.voiceProfileRevision, metadata.voice, metadata.language)) {
     throw new Error('Speech WAV metadata failed integrity validation.');
   }
 

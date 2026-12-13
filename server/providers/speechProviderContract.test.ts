@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {
   createSpeechProviderRegistry,
   SPEECH_PROVIDER_POLICY,
+  MAX_SPEECH_STYLE_CHARACTERS,
   validateSpeechProviderOutput,
   validateSpeechProviderRequest,
   type SpeechProviderAdapter,
@@ -26,7 +27,10 @@ assert.throws(() => validateSpeechProviderRequest({ text: '', voiceId: 'ur_femal
 assert.throws(() => validateSpeechProviderRequest({ text: 'سلام', voiceId: '../voice', language: 'ur-PK' }), /voice ID/);
 assert.throws(() => validateSpeechProviderRequest({ text: 'سلام', voiceId: 'ur_female', language: 'Urdu' }), /BCP-47/);
 assert.throws(() => validateSpeechProviderRequest({ text: 'سلام', voiceId: 'ur_female', language: 'ur-PK', style: 12 as unknown as string }), /must be text/);
-assert.throws(() => validateSpeechProviderRequest({ text: 'سلام', voiceId: 'ur_female', language: 'ur-PK', style: 'x'.repeat(201) }), /200 characters/);
+assert.equal(MAX_SPEECH_STYLE_CHARACTERS, 1_000);
+const longStyle = 'x'.repeat(MAX_SPEECH_STYLE_CHARACTERS);
+assert.equal(validateSpeechProviderRequest({ text: 'سلام', voiceId: 'ur_female', language: 'ur-PK', style: longStyle }).style, longStyle);
+assert.throws(() => validateSpeechProviderRequest({ text: 'سلام', voiceId: 'ur_female', language: 'ur-PK', style: 'x'.repeat(MAX_SPEECH_STYLE_CHARACTERS + 1) }), /1,000 characters/);
 
 const adapter: SpeechProviderAdapter = {
   providerId: 'test-local', modelId: 'test-urdu-1', outputMimeType: 'audio/wav',

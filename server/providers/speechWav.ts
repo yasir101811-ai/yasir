@@ -55,3 +55,33 @@ export function decodeVerifiedWav(base64: unknown): Buffer {
   }
   return bytes;
 }
+
+
+export interface VerifiedWavInfo {
+  sampleRateHz: number;
+  channels: number;
+  audioFormat: number;
+  bitsPerSample: number;
+}
+
+/** Reads the actual PCM/float format chunk after full RIFF validation; never trusts adapter metadata. */
+export function readVerifiedWavInfo(input: Buffer): VerifiedWavInfo {
+  if (!Buffer.isBuffer(input)) throw new Error('A WAV Buffer is required.');
+  const bytes = decodeVerifiedWav(input.toString('base64'));
+  let offset = 12;
+  while (offset + 8 <= bytes.length) {
+    const chunkId = bytes.toString('ascii', offset, offset + 4);
+    const chunkSize = bytes.readUInt32LE(offset + 4);
+    const chunkStart = offset + 8;
+    if (chunkId === 'fmt ') {
+      return {
+        audioFormat: bytes.readUInt16LE(chunkStart),
+        channels: bytes.readUInt16LE(chunkStart + 2),
+        sampleRateHz: bytes.readUInt32LE(chunkStart + 4),
+        bitsPerSample: bytes.readUInt16LE(chunkStart + 14),
+      };
+    }
+    offset = chunkStart + chunkSize + (chunkSize % 2);
+  }
+  throw new Error('A valid WAV format chunk is required.');
+}

@@ -31,6 +31,7 @@ import {
 } from '../lib/firestoreService';
 import { PaidFeatureNotice } from './PaidFeatureNotice';
 import { CHARACTER_VOICE_DIRECTIONS, buildCharacterVoiceStyle, getCharacterProviderVoice } from '../lib/characterVoiceDirections';
+import { buildAgeVoiceInstruction } from '../lib/localUrduVoiceVariants';
 
 interface Props {
   activeSection: 'story-bible' | 'characters' | 'identity-studio' | 'voice-studio';
@@ -317,7 +318,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
           relationships: charRelations.trim(),
           voiceProfileName: voiceProfileName.trim(),
           voiceAgeCategory,
-          voiceTone: [buildCharacterVoiceStyle(voiceDirectionId), voiceTone.trim()].filter(Boolean).join(' ').slice(0, 400),
+          voiceTone: [buildCharacterVoiceStyle(voiceDirectionId), buildAgeVoiceInstruction(voiceAgeCategory), voiceTone.trim()].filter(Boolean).join(' ').slice(0, 400),
           voiceDeliveryStyle,
           voiceProviderRef: voiceProviderRef.trim() || 'human-actor-direct',
           voiceConsentVerified,
@@ -1515,7 +1516,7 @@ const VoiceRowEditor: React.FC<{
               await onSave({
                 ...(character.continuityLocked ? {} : { voiceProfileName: voiceName, voiceProviderRef: getCharacterProviderVoice(directionId) }),
                 voiceAgeCategory: ageCategory,
-                voiceTone: [buildCharacterVoiceStyle(directionId), ageCategory === 'child' ? 'Use a youthful childlike vocal register with gentle higher pitch; keep articulation clear and never caricature.' : ageCategory === 'elder' ? 'Use a mature elderly register with a lower, weightier pitch and measured pace; keep it natural and intelligible.' : ageCategory === 'teen' ? 'Use a youthful adolescent register with a moderately higher pitch and natural pace.' : 'Use an adult mid-range vocal register with natural pace.', tone.trim()].filter(Boolean).join(' ').slice(0, 400),
+                voiceTone: [buildCharacterVoiceStyle(directionId), buildAgeVoiceInstruction(ageCategory), tone.trim()]
                 voiceDeliveryStyle: style,
                 voiceConsentVerified: consent,
               });

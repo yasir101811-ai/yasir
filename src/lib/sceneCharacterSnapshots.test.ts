@@ -29,6 +29,7 @@ const legacyScene = {
 } as unknown as SceneShot;
 const firstPass = attachMissingSceneCharacterReferences([legacyScene], roster);
 assert.equal(firstPass[0].characterReferenceBindings?.length, 2);
+assert.match(firstPass[0].sceneId || '', /^scene_[a-f0-9]{32}$/);
 assert.equal(firstPass[0].characterReferenceBindings?.[0].referenceAssetId, 'ref_yasir_new');
 assert.equal(firstPass[0].characterReferenceBindings?.[0].referenceAssetHash, 'd'.repeat(64));
 assert.equal(firstPass[0].characterReferenceBindings?.[0].additionalRefAssetIds[0], 'ref_yasir_side_new');
@@ -36,6 +37,7 @@ assert.ok(firstPass[0].continuityWarnings?.some((warning) => /not continuity-loc
 
 // Existing snapshots must survive later edits to the character library.
 const historicalScene = {
+  sceneId: 'scene_historical_002',
   sceneNumber: 2,
   characterCodes: ['CHAR-001', 'CHAR-002'],
   characterReferenceBindings: [{
@@ -50,6 +52,7 @@ const historicalScene = {
 } as unknown as SceneShot;
 const preserved = attachMissingSceneCharacterReferences([historicalScene], roster)[0];
 assert.equal(preserved.characterReferenceBindings?.length, 2);
+assert.equal(preserved.sceneId, historicalScene.sceneId);
 assert.equal(preserved.characterReferenceBindings?.[0].referenceAssetId, 'ref_yasir_old');
 assert.equal(preserved.characterReferenceBindings?.[0].referenceAssetHash, 'a'.repeat(64));
 assert.equal(preserved.characterReferenceBindings?.[0].additionalRefAssetIds[0], 'ref_yasir_side_old');

@@ -205,3 +205,11 @@ A source-level trace was completed from the current provider adapter through job
 - Speech job execution and owner-scoped audio persistence now depend on the shared WAV validator rather than importing it from the Gemini adapter.
 - Added focused tests for valid PCM WAV, invalid base64, invalid RIFF/WAVE headers, mismatched RIFF length, and missing audio data; registered the test in package scripts and CI.
 - This is a validation-layer decoupling only. Audio storage metadata and Firestore registration still enforce Gemini model identity; no new provider has been enabled and no Nawa runtime or audio generation has been integrated.
+
+## Provider-bound speaker identity and persisted asset metadata (2026-12-13)
+
+- Speech job requests now resolve an explicit trusted provider/model pair. The currently executable contract allowlists only the existing Gemini model; Nawa and unknown model IDs are rejected.
+- The permanent speaker identity hash includes provider ID and model ID in addition to character code, voice-profile ID/revision, voice ID, and language. Episode and scene IDs remain excluded so a locked character voice remains stable across the series.
+- Owner-scoped WAV sidecars now record provider ID and model ID. Persistence and Firestore ProjectAsset mapping revalidate those values and recompute the identity hash before registration.
+- Regression fixtures cover provider/model metadata persistence and rejection of unapproved provider/model requests.
+- This is metadata/validation integration only. It does not enable Free Mode speech generation, add a Nawa runtime, or establish real Urdu speech output. Existing Gemini-only execution remains the sole approved backend, and it remains disabled for Free Mode pending verified zero-cost access and end-to-end Urdu acceptance.

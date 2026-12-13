@@ -29,6 +29,7 @@ import {
   updateDramaProject,
 } from '../lib/firestoreService';
 import { PaidFeatureNotice } from './PaidFeatureNotice';
+import { CHARACTER_VOICE_DIRECTIONS, buildCharacterVoiceStyle } from '../lib/characterVoiceDirections';
 
 interface Props {
   activeSection: 'story-bible' | 'characters' | 'identity-studio' | 'voice-studio';
@@ -91,6 +92,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
   const [charWardrobe, setCharWardrobe] = useState('');
   const [charRelations, setCharRelations] = useState('');
   const [voiceProfileName, setVoiceProfileName] = useState('');
+  const [voiceDirectionId, setVoiceDirectionId] = useState('warm-lead');
   const [voiceTone, setVoiceTone] = useState('Warm, measured dramatic Urdu cadence');
   const [voiceDeliveryStyle, setVoiceDeliveryStyle] = useState<VoiceDeliveryStyle>('calm');
   const [voiceProviderRef, setVoiceProviderRef] = useState('human-actor-direct');
@@ -312,7 +314,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
           wardrobeContinuity: charWardrobe.trim(),
           relationships: charRelations.trim(),
           voiceProfileName: voiceProfileName.trim(),
-          voiceTone: voiceTone.trim(),
+          voiceTone: [buildCharacterVoiceStyle(voiceDirectionId), voiceTone.trim()].filter(Boolean).join(' ').slice(0, 400),
           voiceDeliveryStyle,
           voiceProviderRef: voiceProviderRef.trim() || 'human-actor-direct',
           voiceConsentVerified,
@@ -789,6 +791,13 @@ export const CharacterBibleTab: React.FC<Props> = ({
         {showAddChar && (
           <form onSubmit={handleCreateCharacter} className="p-5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{isUrdu ? 'کردار کی مستقل آواز کا خاکہ' : 'Persistent Character Voice Direction'}</label>
+                <select value={voiceDirectionId} onChange={(e) => { const id = e.target.value; setVoiceDirectionId(id); const preset = CHARACTER_VOICE_DIRECTIONS.find((item) => item.id === id); if (preset) setVoiceDeliveryStyle(preset.delivery); }} className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-900 dark:text-slate-100">
+                  {CHARACTER_VOICE_DIRECTIONS.map((direction) => <option key={direction.id} value={direction.id}>{direction.label}</option>)}
+                </select>
+                <p className="mt-1 text-[10px] text-slate-500">{isUrdu ? 'یہ خاکہ کردار کے ساتھ محفوظ ہوگا؛ اصل آواز کا فرق آڈیو ٹیسٹ کے بعد ہی ثابت ہوگا۔' : 'Saved with the character; actual acoustic distinction still requires audio testing.'}</p>
+              </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   {isUrdu ? 'مستقل کوڈ' : 'Permanent Code'}
@@ -1407,6 +1416,7 @@ const VoiceRowEditor: React.FC<{
   const [voiceName, setVoiceName] = useState(character.voiceProfileName);
   const [tone, setTone] = useState(character.voiceTone || '');
   const [style, setStyle] = useState(String(character.voiceDeliveryStyle || 'calm'));
+  const [directionId, setDirectionId] = useState(() => CHARACTER_VOICE_DIRECTIONS.find((item) => (character.voiceTone || '').includes(item.instruction))?.id || 'warm-lead');
   const [consent, setConsent] = useState(Boolean(character.voiceConsentVerified));
   const [saving, setSaving] = useState(false);
 
@@ -1442,6 +1452,9 @@ const VoiceRowEditor: React.FC<{
         </select>
       </div>
       <div className="lg:col-span-3">
+        <select value={directionId} disabled={character.continuityLocked} onChange={(e) => setDirectionId(e.target.value)} className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-slate-900 dark:text-slate-100 disabled:opacity-60">
+          {CHARACTER_VOICE_DIRECTIONS.map((direction) => <option key={direction.id} value={direction.id}>{direction.label}</option>)}
+        </select>
         <input
           type="text"
           value={tone}
@@ -1464,7 +1477,7 @@ const VoiceRowEditor: React.FC<{
             try {
               await onSave({
                 ...(character.continuityLocked ? {} : { voiceProfileName: voiceName }),
-                voiceTone: tone,
+                voiceTone: [buildCharacterVoiceStyle(directionId), tone.trim()].filter(Boolean).join(' ').slice(0, 400),
                 voiceDeliveryStyle: style,
                 voiceConsentVerified: consent,
               });

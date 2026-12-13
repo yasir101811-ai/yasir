@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { generateAndRegisterSpeech } from './speechGenerationOrchestration.ts';
+import { generateAndRegisterSpeech, type SpeechGenerationOrchestrationDependencies } from './speechGenerationOrchestration.ts';
 import type { GeneratedSpeech } from './ttsProvider.ts';
 
 const input = {
@@ -19,7 +19,7 @@ function wav(): Buffer {
 const audio: GeneratedSpeech = {
   bytes: wav(), mimeType: 'audio/wav', model: 'gemini-3.8-flash-tts',
 };
-function dependencies(overrides: Record<string, unknown> = {}) {
+function dependencies(overrides: Partial<Pick<SpeechGenerationOrchestrationDependencies, 'ownerId' | 'registerAsset' | 'cleanupUnregisteredAsset'>> = {}) {
   const events: string[] = [];
   const deps = {
     ownerId: 'user_123',

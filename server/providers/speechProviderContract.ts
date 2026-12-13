@@ -74,7 +74,13 @@ export function createSpeechProviderRegistry(
   policy: readonly SpeechProviderPolicyEntry[],
   adapters: readonly SpeechProviderAdapter[],
 ) {
-  const entries = new Map<string, { policy: SpeechProviderPolicyEntry; adapter: SpeechProviderAdapter }>();
+  const entries = new Map<string, { policy: SpeechProviderPolicyEntry; adapter?: SpeechProviderAdapter }>();
+  const adapterKeys = new Set<string>();
+  for (const adapter of adapters) {
+    const key = `${adapter.providerId}:${adapter.modelId}`;
+    if (adapterKeys.has(key)) throw new Error('Duplicate speech provider adapter registration.');
+    adapterKeys.add(key);
+  }
   for (const entry of policy) {
     const key = `${entry.providerId}:${entry.modelId}`;
     if (!/^[a-z][a-z0-9-]{0,39}$/.test(entry.providerId)
@@ -91,7 +97,7 @@ export function createSpeechProviderRegistry(
       || entry.voiceIds.some((voice) => !adapter.allowedVoiceIds.includes(voice)))) {
       throw new Error('Speech adapter capabilities do not match the approved provider policy.');
     }
-    entries.set(key, { policy: entry, adapter: adapter! });
+    entries.set(key, { policy: entry, ...(adapter ? { adapter } : {}) });
   }
   if (adapters.some((adapter) => !entries.has(`${adapter.providerId}:${adapter.modelId}`))) {
     throw new Error('An unregistered speech adapter was supplied.');

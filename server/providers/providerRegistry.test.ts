@@ -26,7 +26,7 @@ try {
   assert.equal(unavailableTts.freeTierEligible, false, 'account access and Urdu output remain unverified, so eligibility must not be claimed');
   assert.equal(unavailableTts.connected, false);
   assert.match(unavailableTts.modelOrEndpoint, /gemini-3\.8-flash-tts/);
-  assert.match(unavailableTts.statusMessage, /verify account access and Urdu output before enabling voice generation/i);
+  assert.match(unavailableTts.statusMessage, /pricing, account access, and Urdu language quality\/support are not verified/i);
   assert.match(unavailable.find((provider) => provider.id === 'lipsync-provider')!.statusMessage, /unavailable/i);
 
   const blocked = await probeGeminiTextAccess();
@@ -51,6 +51,7 @@ try {
   assert.match(video.statusMessage, /no compatible generation test/i);
   assert.equal(tts.configured, true);
   assert.equal(tts.connected, false);
+  assert.equal(tts.freeTierEligible, false, 'a configured local TTS URL must not be treated as zero-cost eligibility');
   assert.match(tts.statusMessage, /no compatible Urdu generation test/i);
   assert.equal(tts.modelOrEndpoint, 'http://127.0.0.1:9002', 'a configured local endpoint takes precedence over the Gemini candidate');
 

@@ -951,8 +951,9 @@ export const CharacterBibleTab: React.FC<Props> = ({
                 <input
                   type="text"
                   value={voiceProviderRef}
-                  onChange={(e) => setVoiceProviderRef(e.target.value)}
-                  className="w-full font-mono text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-slate-900 dark:text-slate-100"
+                  readOnly
+                  aria-readonly="true"
+                  className="w-full font-mono text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-3 py-2 text-slate-700 dark:text-slate-300"
                 />
               </div>
             </div>

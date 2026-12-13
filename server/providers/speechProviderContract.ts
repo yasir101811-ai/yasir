@@ -136,5 +136,11 @@ export function validateSpeechProviderOutput(
   if (wav.sampleRateHz !== expected.sampleRateHz) {
     throw new Error('Speech WAV sample rate does not match the approved adapter capability.');
   }
+  if (wav.channels !== 1) {
+    throw new Error('Speech WAV output must be mono so dialogue assets have a consistent channel layout.');
+  }
+  if (wav.audioFormat === 3 && wav.bitsPerSample !== 32) {
+    throw new Error('IEEE-float WAV speech output must use 32-bit samples.');
+  }
   return output;
 }

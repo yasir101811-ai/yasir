@@ -1540,8 +1540,11 @@ const VoiceRowEditor: React.FC<{
       <div className="lg:col-span-12">
         <VoiceAudioSampleTester
           lang={lang}
-          initialPitchSemitones={Math.round(audioVariant.pitchShift / 0.058)}
-          initialSpeed={audioVariant.speed}
+          initialPitchSemitones={character.voicePitchSemitones ?? Math.round(audioVariant.pitchShift / 0.058)}
+          initialSpeed={character.voicePlaybackRate ?? audioVariant.speed}
+          onSaveSettings={async (pitchSemitones, playbackRate) => {
+            await onSave({ voicePitchSemitones: pitchSemitones, voicePlaybackRate: playbackRate });
+          }}
         />
       </div>
     </div>

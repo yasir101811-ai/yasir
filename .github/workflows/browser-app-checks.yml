@@ -72,6 +72,8 @@ jobs:
         run: npm run test:nawa-character-execution
       - name: Test owner-scoped Nawa character speech asset persistence
         run: npm run test:nawa-character-asset-storage
+      - name: Test complete Nawa character speech job orchestration
+        run: npm run test:nawa-character-speech-job
       - name: Test ten original Urdu character voice directions
         run: npm run test:character-voice-directions
       - name: Test stable conservative local Urdu voice variants

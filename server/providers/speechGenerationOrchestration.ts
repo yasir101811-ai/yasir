@@ -3,12 +3,14 @@ import {
   type SpeechJobExecutionDependencies,
   type SpeechJobExecutionResult,
 } from './speechJobExecution.ts';
-import { validateSpeechJobRequest } from './speechJobContract.ts';
+import { validateSpeechJobRequest, type ValidatedSpeechJobRequest } from './speechJobContract.ts';
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 export interface SpeechGenerationOrchestrationDependencies extends SpeechJobExecutionDependencies {
   ownerId: string;
+  /** Must load owner-scoped Firestore records and verify project, episode, scene binding, voice profile revision and consent before any quota is committed or provider is called. */
+  authorizeRequest(input: { request: ValidatedSpeechJobRequest; characterId: string }): Promise<void>;
   registerAsset(input: {
     ownerId: string;
     projectId: string;
@@ -32,10 +34,10 @@ export interface SpeechGenerationOrchestrationResult extends SpeechJobExecutionR
 }
 
 /**
- * Runs one already-authorized speech request through generation, persistence,
- * and Firestore registration. Authentication, project/character/episode/scene
- * authorization and current voice-profile revision must be resolved by the
- * caller from trusted server-side records before invoking this function.
+ * Runs one speech request through trusted-record authorization, generation,
+ * persistence and Firestore registration. The required authorization callback
+ * must resolve owner-scoped project/character/episode/scene records and current
+ * voice-profile revision/consent before quota reservation or provider invocation.
  */
 export async function generateAndRegisterSpeech(
   input: unknown,
@@ -50,6 +52,8 @@ export async function generateAndRegisterSpeech(
   }
 
   const validatedRequest = validateSpeechJobRequest(input);
+  // Fail closed before consuming quota or invoking an external speech provider.
+  await dependencies.authorizeRequest({ request: validatedRequest, characterId });
   const result = await executeSpeechJob(validatedRequest, reservationId, dependencies);
   if (result.asset.ownerId !== ownerId
     || result.asset.projectId !== validatedRequest.projectId

@@ -397,3 +397,11 @@ The earlier sections above contain historical snapshots. The following is the cu
 - Scene save snapshots now assign stable generated scene IDs when a valid ID is absent and preserve existing valid IDs. Tests cover generated IDs and historical ID preservation. This closes a data-model gap: manually added scenes previously did not assign `sceneId`, despite speech requests requiring one.
 - Actual Firestore schema inspection confirms character and episode documents persist the fields required by speech registration (`id`, `projectId`, `ownerId`, permanent character code, voice profile revision, consent flag, episode number and scene list). This is a schema inspection, not a live Firestore emulator/end-to-end route test.
 - CI run [49109418526](https://github.com/yasir101811-ai/yasir/actions/runs/49109418526) failed at the owner-scoped speech storage test; the failure exposed the missing-ID coercion above. The type-check and earlier speech provider/contract/execution tests passed, but subsequent steps were skipped. The fix and scene-ID tests are on newer commits and still require a fresh completed CI run.
+
+
+### Gemini TTS adapter protocol and Urdu support checkpoint — 2026-12-13
+- Corrected the TTS adapter to use the currently documented JavaScript `interactions.create()` API, `speech_metadata` annotation, `response_format`, and `generation_config.speech_config` voice array. The previous `generateContent` request shape did not match the current Gemini 3.8 TTS guide.
+- Added a local allowlist for the 30 documented Gemini prebuilt voice names and tests rejecting unsupported names.
+- Important language caveat: the current official Gemini 3.8 TTS supported-language table does not list Urdu. Although the model is described as supporting 130+ languages, Urdu must not be represented as officially supported until Google clarifies the omission and a real Pakistani Urdu sample passes listening review.
+- CI tests use a mocked SDK response only. No live provider request, actual audio generation, Urdu pronunciation review, or free/no-card account entitlement check has been performed.
+- Latest adapter commits: `ad39d2e` (Interactions API), `bce9037` (voice allowlist), and `0c6da88` (test coverage). Fresh CI is required for the final branch head.

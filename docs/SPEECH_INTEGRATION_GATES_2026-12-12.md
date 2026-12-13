@@ -13,6 +13,13 @@ Status: partial server-side scaffolding exists; there is still no authenticated 
 - `server/providers/speechProjectAsset.ts` maps validated speech metadata to `ProjectAsset` with `kind: generated_audio`, `sourceType: ai_generated`, `rightsAuthorized: false`, and scene/character binding.
 - `server/providers/speechFirestoreRegistration.ts` atomically checks project, character, episode ownership and duplicate asset ID before creating the Firestore asset record. `POST /api/speech/assets/:projectId/:assetId/register` authenticates the caller and verifies stored file size/hash before invoking that registration. This is registration-only; it does not generate audio.
 
+## Tiny Voca Urdu candidate review (2026-12-13)
+
+- The candidate model card describes an Apache-2.0, 4.54M-parameter Urdu model with two base voices (ur_male, ur_female), 24 kHz CPU inference, and deterministic speed, pitch_shift, and seed controls. The weights are small, but PyTorch and its runtime dependencies are not; do not infer that a small checkpoint makes the full deployment lightweight.
+- The Urdu frontend depends on eSpeak NG through espeakng-loader==0.2.4; eSpeak NG is GPL-3.0. The model's Apache-2.0 licence does not remove the separate phonemizer's licence obligations. Keep integration blocked until distribution/packaging compatibility is reviewed; do not silently add this dependency to the production Docker image.
+- Published model-card evaluation reports held-out word error rates around 11.6–15.2% for the two voices on its test set. These are model-author evaluations, not an independent Pakistani Urdu acceptance test. Native listeners must assess Pakistani pronunciation, names, emotional delivery, and dialogue intelligibility.
+- The model has only two trained speaker identities. Pitch/speed/seed variants are derived timbre adjustments, not eight to ten independently trained voices. Do not advertise ten genuinely distinct speakers.
+- The model card states that Roman Urdu/Latin-script words are skipped and unknown short vowels can be mispronounced. Input normalization and Urdu-script validation are required before any generation endpoint is enabled.
 ## Exact integration gaps
 
 1. There is no authenticated speech-generation API route. The existing registration route only attaches an already-persisted WAV; it cannot create one.

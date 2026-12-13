@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { validateSpeechJobRequest } from './speechJobContract.ts';
+import { buildSpeakerIdentityKey, validateSpeechJobRequest } from './speechJobContract.ts';
 
 const base = {
   projectId: 'project_1',
@@ -17,6 +17,18 @@ const first = validateSpeechJobRequest(base);
 assert.equal(first.language, 'ur-PK');
 assert.equal(first.text, base.text);
 assert.match(first.speakerIdentityKey, /^[a-f0-9]{64}$/);
+assert.equal(
+  first.speakerIdentityKey,
+  buildSpeakerIdentityKey('CHAR_001', 'voice_001', 1, 'Kore', 'ur-PK'),
+);
+assert.equal(
+  validateSpeechJobRequest({ ...base, language: 'UR-pk' }).speakerIdentityKey,
+  first.speakerIdentityKey,
+);
+assert.notEqual(
+  validateSpeechJobRequest({ ...base, voice: 'Puck' }).speakerIdentityKey,
+  first.speakerIdentityKey,
+);
 const nextEpisode = validateSpeechJobRequest({ ...base, episodeId: 'episode_20', sceneId: 'scene_8' });
 assert.equal(nextEpisode.speakerIdentityKey, first.speakerIdentityKey);
 const changedRevision = validateSpeechJobRequest({ ...base, voiceProfileRevision: 2 });

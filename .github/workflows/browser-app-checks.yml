@@ -44,6 +44,8 @@ jobs:
         run: npm run test:provider-registry
       - name: Test validated Gemini TTS adapter
         run: npm run test:tts-provider
+      - name: Test provider-neutral WAV validation
+        run: npm run test:speech-wav
       - name: Test speech job contract and cross-episode speaker identity
         run: npm run test:speech-job-contract
       - name: Test speech job quota and verified WAV execution

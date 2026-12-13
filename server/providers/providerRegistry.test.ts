@@ -14,7 +14,7 @@ try {
   for (const key of envKeys) delete process.env[key];
 
   const unavailable = getProviderMatrix();
-  assert.equal(unavailable.length, 6);
+  assert.equal(unavailable.length, 7);
   for (const provider of unavailable) {
     assert.equal(provider.connected, false, `${provider.id} must not claim an unverified connection`);
   }
@@ -28,6 +28,13 @@ try {
   assert.match(unavailableTts.modelOrEndpoint, /gemini-3\.8-flash-tts/);
   assert.match(unavailableTts.statusMessage, /pricing, account access, and Urdu language quality\/support are not verified/i);
   assert.match(unavailable.find((provider) => provider.id === 'lipsync-provider')!.statusMessage, /unavailable/i);
+  const nawa = unavailable.find((provider) => provider.id === 'nawa-local-tts')!;
+  assert.equal(nawa.modality, 'tts');
+  assert.equal(nawa.configured, true, 'the pinned local Nawa worker is included in the deployment image');
+  assert.equal(nawa.connected, false, 'a container smoke test is not character-to-scene generation integration');
+  assert.equal(nawa.freeTierEligible, false, 'target-host zero-cost eligibility is not yet verified');
+  assert.match(nawa.statusMessage, /deployment-container smoke test/i);
+  assert.match(nawa.statusMessage, /character-to-scene job integration.*pending/i);
 
   const blocked = await probeGeminiTextAccess();
   assert.deepEqual(blocked, {

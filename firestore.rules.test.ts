@@ -276,7 +276,16 @@ async function run() {
       voiceProfileId: 'voice_char_2', voiceProfileRevision: 1, updatedAt: serverTimestamp(),
     }));
     await assertSucceeds(updateDoc(doc(owner, 'projects/project_1/characters/char_2'), {
-      voiceProfileRevision: 2, voiceTone: 'Gentle', updatedAt: serverTimestamp(),
+      voiceProfileRevision: 2, voiceTone: 'Gentle', voiceAgeCategory: 'child', updatedAt: serverTimestamp(),
+    }));
+    await assertSucceeds(updateDoc(doc(owner, 'projects/project_1/characters/char_2'), {
+      voiceAgeCategory: 'elder', updatedAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(doc(owner, 'projects/project_1/characters/char_2'), {
+      voiceAgeCategory: 'infant-robot', updatedAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(doc(owner, 'projects/project_1/characters/char_1'), {
+      voiceAgeCategory: 'child', updatedAt: serverTimestamp(),
     }));
     await assertFails(updateDoc(doc(owner, 'projects/project_1/characters/char_2'), {
       voiceProfileId: 'invalid id', updatedAt: serverTimestamp(),

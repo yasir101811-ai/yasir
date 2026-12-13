@@ -54,6 +54,8 @@ jobs:
         run: npm run test:speech-project-asset
       - name: Test atomic owner-scoped Firestore speech asset registration
         run: npm run test:speech-firestore-registration
+      - name: Test trusted Firestore speech authorization before generation
+        run: npm run test:speech-request-authorization
       - name: Test persistent character voice profile revisioning
         run: npm run test:voice-profile-revision
       - name: Test ten original Urdu character voice directions

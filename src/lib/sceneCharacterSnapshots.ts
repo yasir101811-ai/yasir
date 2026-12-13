@@ -1,6 +1,13 @@
 import { bindSceneCharacterReferences } from '../../server/characterReferenceBindings';
 import type { CharacterProfile, SceneShot } from '../types/studio';
 
+const SAFE_SCENE_ID = /^[A-Za-z0-9_-]{1,128}$/;
+function ensureSceneId(scene: SceneShot): string {
+  return typeof scene.sceneId === 'string' && SAFE_SCENE_ID.test(scene.sceneId)
+    ? scene.sceneId
+    : `scene_${crypto.randomUUID().replace(/-/g, '')}`;
+}
+
 /**
  * Add registry snapshots for characters not yet captured by a scene.
  * Existing episode bindings are immutable history and are never replaced by
@@ -42,6 +49,7 @@ export function attachMissingSceneCharacterReferences(
 
     return {
       ...scene,
+      sceneId: ensureSceneId(scene),
       characterReferenceBindings: [...existingBindings, ...missingBindings],
       continuityWarnings,
     };

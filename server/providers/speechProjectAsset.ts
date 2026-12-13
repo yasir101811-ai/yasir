@@ -1,0 +1,83 @@
+import type { ProjectAsset } from '../../src/types/studio.ts';
+import type { SpeechAssetMetadata } from './speechAssetStorage.ts';
+
+interface SpeechCharacterRecord {
+  id: string; projectId: string; ownerId: string; permanentCharacterCode: string;
+  voiceProfileId?: string; voiceProfileRevision?: number; voiceConsentVerified?: boolean;
+}
+interface SpeechSceneRecord { sceneId?: string; sceneOrder?: number; sceneNumber?: number; characterCodes?: string[]; }
+interface SpeechEpisodeRecord {
+  id: string; projectId: string; ownerId: string; episodeNumber: number; episodeOrder?: number;
+  scenes: SpeechSceneRecord[];
+}
+export interface SpeechAssetRegistrationContext {
+  ownerId: string; projectId: string;
+  character: SpeechCharacterRecord;
+  episode: SpeechEpisodeRecord;
+}
+
+/** Maps verified sidecar metadata to the strict Firestore ProjectAsset schema.
+ * Character and scene identifiers are resolved from owner-scoped Firestore records,
+ * never accepted from an untrusted client payload.
+ */
+export function buildSpeechProjectAsset(
+  metadata: SpeechAssetMetadata,
+  context: SpeechAssetRegistrationContext,
+): Omit<ProjectAsset, 'createdAt'> {
+  if (!metadata || !context || !/^[A-Za-z0-9_-]{1,128}$/.test(metadata.assetId)
+    || !/^[A-Za-z0-9_-]{1,128}$/.test(context.ownerId)
+    || !/^[A-Za-z0-9_-]{1,128}$/.test(context.projectId)) {
+    throw new Error('Speech asset registration identity is invalid.');
+  }
+  if (metadata.ownerId !== context.ownerId || metadata.projectId !== context.projectId
+    || context.character.ownerId !== context.ownerId || context.character.projectId !== context.projectId
+    || context.episode.ownerId !== context.ownerId || context.episode.projectId !== context.projectId
+    || metadata.episodeId !== context.episode.id) {
+    throw new Error('Speech asset owner, project, or episode identity does not match.');
+  }
+  const character = context.character;
+  if (metadata.permanentCharacterCode !== character.permanentCharacterCode
+    || metadata.voiceProfileId !== character.voiceProfileId
+    || metadata.voiceProfileRevision !== character.voiceProfileRevision
+    || character.voiceConsentVerified !== true) {
+    throw new Error('Speech character voice identity or verified voice consent does not match.');
+  }
+  if (metadata.mimeType !== 'audio/wav' || !metadata.fileName.endsWith('.wav')
+    || !Number.isSafeInteger(metadata.byteSize) || metadata.byteSize < 44
+    || !/^[a-f0-9]{64}$/.test(metadata.sha256)
+    || !/^[a-f0-9]{64}$/.test(metadata.speakerIdentityKey)) {
+    throw new Error('Speech WAV metadata failed integrity validation.');
+  }
+
+  let sceneOrder: number | undefined;
+  if (metadata.sceneId) {
+    const index = context.episode.scenes.findIndex((scene) => scene.sceneId === metadata.sceneId);
+    if (index < 0) throw new Error('Speech scene does not belong to the selected episode.');
+    const scene = context.episode.scenes[index];
+    if (!Array.isArray(scene.characterCodes) || !scene.characterCodes.includes(character.permanentCharacterCode)) {
+      throw new Error('Speech character is not bound to the selected scene.');
+    }
+    sceneOrder = Number.isSafeInteger(scene.sceneOrder) && scene.sceneOrder! >= 0
+      ? scene.sceneOrder : index;
+  }
+
+  return {
+    id: metadata.assetId,
+    projectId: context.projectId,
+    ownerId: context.ownerId,
+    kind: 'generated_audio',
+    fileName: metadata.fileName,
+    mimeType: 'audio/wav',
+    byteSize: metadata.byteSize,
+    sha256: metadata.sha256,
+    characterId: character.id,
+    episodeId: context.episode.id,
+    episodeOrder: Number.isSafeInteger(context.episode.episodeOrder)
+      ? context.episode.episodeOrder! : context.episode.episodeNumber,
+    ...(sceneOrder === undefined ? {} : { sceneOrder }),
+    sourceType: 'ai_generated',
+    // Generated output is not a user-upload rights attestation.
+    rightsAuthorized: false,
+    archived: false,
+  };
+}

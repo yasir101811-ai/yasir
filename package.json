@@ -69,7 +69,8 @@
     "test:local-urdu-voice-variants": "tsx src/lib/localUrduVoiceVariants.test.ts",
     "test:speech-provider-contract": "tsx server/providers/speechProviderContract.test.ts",
     "test:speech-wav": "tsx server/providers/speechWav.test.ts",
-    "test:nawa-speech-provider": "tsx server/providers/nawaSpeechProvider.test.ts"
+    "test:nawa-speech-provider": "tsx server/providers/nawaSpeechProvider.test.ts",
+    "test:character-voice-profile": "tsx server/providers/characterVoiceProfile.test.ts"
   },
   "dependencies": {
     "@soundtouchjs/audio-worklet": "2.1.1",

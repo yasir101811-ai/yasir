@@ -33,7 +33,7 @@ export function buildNawaSpeechProjectAsset(
   ||metadata.mimeType!=='audio/wav'||metadata.fileName!==metadata.assetId+'.wav'
   ||!Number.isSafeInteger(metadata.byteSize)||metadata.byteSize<44||metadata.byteSize>10*1024*1024
   ||!/^[a-f0-9]{64}$/.test(metadata.sha256)||!/^[a-f0-9]{64}$/.test(metadata.speakerIdentityKey)
-  ||metadata.speakerIdentityKey!==crypto.createHash('sha256').update([metadata.permanentCharacterCode,metadata.voiceProfileId,String(metadata.voiceProfileRevision),'nawa','nawa-tts-onnx',metadata.voice,'ur-pk'].join('\u001f')).digest('hex')
+  ||metadata.speakerIdentityKey!==crypto.createHash('sha256').update([metadata.permanentCharacterCode,metadata.voiceProfileId,String(metadata.voiceProfileRevision),'nawa','nawa-tts-onnx',metadata.voice,'ur-pk'].join(String.fromCharCode(31))).digest('hex')
   ||!Number.isSafeInteger(e.episodeNumber)||e.episodeNumber<1
   ||(e.episodeOrder!==undefined&&(!Number.isSafeInteger(e.episodeOrder)||e.episodeOrder<0))) {
   throw new Error('Nawa ProjectAsset registration identity or integrity metadata is invalid.');

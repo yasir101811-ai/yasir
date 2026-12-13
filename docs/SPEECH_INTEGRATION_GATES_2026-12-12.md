@@ -132,3 +132,29 @@ The product requirement is a genuinely no-cost workflow that can produce at leas
 - Pitch values use log-F0 units; the tiny-voca model documentation describes approximately 0.058 per semitone. Current age offsets are approximately +2.8 semitones for child and −2.6 semitones for elder before small character variation. These are initial engineering presets, not validated age-perception claims; native Urdu listening tests must tune them.
 - Age category is saved to Firestore, included in duplicate-project copying, checked against an allowlist in Firestore rules, and changes increment the permanent voice profile revision. Locked character profiles remain protected by existing rules.
 - The model itself is still not integrated or generating audio. The settings helper and tests do not establish actual sound quality or end-to-end synthesis. TTS remains disabled in Free Mode until model/runtime/legal and audio tests pass.
+
+
+
+## Additional Urdu TTS candidate review — 2026-12-13
+
+### Nawa TTS — strongest lightweight CPU candidate for a first audio proof
+
+- The current Hugging Face model card identifies the model as MIT-licensed and documents offline ONNX CPU inference, 22.05 kHz mono output, male/female speaker selection, and adjustable speaking pace: https://huggingface.co/mahwizzzz/Nawa-TTS
+- The model card reports 8.6 MB for ONNX INT8 and author-reported real-time factor 0.0093 on four threads. These are author measurements, not benchmarks on the app's target host.
+- The model card reports Nawa-8M WER 12.0% / CER 3.1% on its held-out test and 4.4% CER on 100 FLEURS Urdu sentences. Its small blinded listening evaluation involved only one listener and 32 clips, with mean naturalness 3.25/5; the author notes the male voice is weaker.
+- Limitations explicitly include predominantly formal/religious training data, inherited teacher pronunciation errors, short-vowel mistakes, and dropped Latin-script English words. It exposes two base speakers and pace control; the documented Python call does not expose a pitch-shift parameter.
+- The model is not hosted by an Inference Provider. A local download/runtime is required. Before adoption, verify the full dependency and training-data/model lineage licensing, then test conversational Pakistani Urdu dialogue with native listeners.
+- Assessment: promising low-resource CPU candidate for the first real WAV integration test, but by itself it cannot provide ten independent character identities or the requested age-based pitch controls. Any derived variants need measured listening tests and must not be represented as ten separately trained speakers.
+
+### Ahmed Hanzala Urdu TTS / Tortoise fine-tune — not selected for initial integration
+
+- The public repository describes Urdu Arabic-script synthesis and South-Asian accent voice cloning; its repository code is MIT-licensed: https://github.com/ahmedHanzala/urdu-tts
+- The repository separately points to model weights at https://huggingface.co/zohann/urdu-tts. The repository's MIT LICENSE does not, by itself, prove that the separately hosted weights, training data, or every upstream Tortoise/DL-Art-School dependency carry compatible licenses. Those artifacts must be reviewed individually before bundling or distribution.
+- The project is based on Tortoise-TTS and is a voice-cloning approach requiring reference recordings. This adds runtime/resource and consent/rights complexity; no verified CPU performance, ten-speaker output, or production deployment test has been established for this app.
+- Assessment: retain as a research option only. Do not download or bundle weights until their exact license and dependency obligations are confirmed, and do not use any real person's voice without documented permission.
+
+### Candidate decision
+
+- For the next engineering proof, evaluate Nawa first for a small local Urdu WAV generation test because its model card explicitly documents ONNX CPU deployment and an MIT model-card license. Keep Tiny Voca as the pitch-control comparison candidate, subject to its eSpeak NG GPL-3.0 dependency review.
+- Neither candidate is approved for production yet. The required proof remains: clean offline install, actual Urdu WAV generation, native Pakistani listener review of pronunciation/naturalness and child/elder variants, measurable runtime/memory on the intended free host, dependency/model/data license review, and full authenticated end-to-end integration tests.
+- Keep the public Free Mode speech-generation feature disabled until every gate passes. No paid service, billing activation, API credit, music, or subtitles are to be introduced.

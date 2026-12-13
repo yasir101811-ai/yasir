@@ -18,7 +18,7 @@ export interface ResolvedCharacterVoiceProfile {
 }
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
-const CHARACTER_CODE = /^[A-Z0-9-]{3,32}$/;
+const CHARACTER_CODE = /^[A-Z0-9_-]{3,32}$/;
 const VOICE_PROFILE_ID = /^voice_[A-Za-z0-9_-]{1,120}$/;
 const AGE_CATEGORIES = new Set<CharacterVoiceAge>(['child', 'teen', 'adult', 'elder']);
 

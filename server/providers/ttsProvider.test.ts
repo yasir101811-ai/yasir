@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {
   decodeVerifiedWav,
   generateGeminiSpeech,
+  GEMINI_PREBUILT_VOICES,
   MAX_TTS_AUDIO_BYTES,
   MAX_TTS_TEXT_CHARACTERS,
   validateSpeechRequest,
@@ -26,6 +27,7 @@ function wav(): Buffer {
   return bytes;
 }
 
+assert.equal(GEMINI_PREBUILT_VOICES.size, 30);
 assert.deepEqual(validateSpeechRequest({ text: '  سلام دنیا  ', voice: 'Kore' }), {
   text: 'سلام دنیا',
   voice: 'Kore',

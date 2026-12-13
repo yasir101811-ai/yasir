@@ -250,3 +250,11 @@ A source-level trace was completed from the current provider adapter through job
 - Increased the provider-neutral voice `style` / delivery-direction limit from 200 to 1,000 characters so a character can carry fuller guidance for tone, emotion, pacing, pauses, and pronunciation.
 - Added boundary tests confirming a 1,000-character direction is accepted and 1,001 characters are rejected. Non-text style values remain rejected.
 - This is an input-capacity change only; it does not enable a speech engine or prove that a provider follows every direction. Free Mode TTS remains disabled.
+
+## Character pitch editor integration boundary — 2026-12-13
+
+- The character editor persists a base voice ID (`ur_male` or `ur_female`), pitch offset in semitones, playback rate, and voice-profile revision. The editor's sample tester applies pitch/rate locally to an audio file explicitly selected by the user.
+- The sample tester does not synthesize speech from dialogue text and does not automatically intercept or post-process speech-job output. Saving character settings alone therefore does not yet apply those settings to every generated scene/episode audio asset.
+- The current speech job contract remains Gemini-only and does not carry the character pitch/rate fields into provider execution or a post-processing stage. The Nawa adapter exists as isolated runtime code but is not approved/enabled in Free Mode.
+- Required integration before describing character voice settings as automatic: resolve the locked character profile on the trusted server; include the selected base voice and bounded pitch/rate in the authorized job; apply deterministic audio processing to the generated WAV before persistence; bind the processed WAV hash and profile revision to the asset; and test two characters across multiple scenes/episodes for stable identity and settings.
+- Until that integration and end-to-end audio checks pass, describe the current editor accurately as per-character settings storage plus a manual local audio-sample processor. Free Mode TTS remains disabled.

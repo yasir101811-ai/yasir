@@ -17,7 +17,7 @@ export interface SpeechAssetMetadata {
   mimeType: 'audio/wav'; byteSize: number; sha256: string;
   speakerIdentityKey: string; permanentCharacterCode: string;
   voiceProfileId: string; voiceProfileRevision: number; voice: string; episodeId: string;
-  sceneId: string; language: string; model: string; createdAt: string;
+  sceneId: string; language: string; providerId: string; modelId: string; model: string; createdAt: string;
 }
 export interface SpeechAssetPersistenceResult { assetId: string; metadata: SpeechAssetMetadata; }
 export interface SpeechAssetPersistenceOptions {
@@ -40,12 +40,13 @@ export function createOwnerScopedSpeechAssetPersister(options: SpeechAssetPersis
       || !isSafeId(request.sceneId)
       || !isSafeId(request.permanentCharacterCode) || !isSafeId(request.voiceProfileId)
       || !/^[a-f0-9]{64}$/.test(request.speakerIdentityKey)
-      || request.speakerIdentityKey !== buildSpeakerIdentityKey(request.permanentCharacterCode, request.voiceProfileId, request.voiceProfileRevision, request.voice, request.language)
+      || request.speakerIdentityKey !== buildSpeakerIdentityKey(request.permanentCharacterCode, request.voiceProfileId, request.voiceProfileRevision, request.voice, request.language, request.providerId, request.modelId)
       || !Number.isSafeInteger(request.voiceProfileRevision) || request.voiceProfileRevision < 1
       || typeof request.language !== 'string' || !LANGUAGE_TAG.test(request.language)) {
       throw new Error('Speech asset identity metadata is invalid.');
     }
-    if (!audio || audio.mimeType !== 'audio/wav' || audio.model !== GEMINI_TTS_MODEL
+    if (!audio || request.providerId !== 'gemini' || request.modelId !== GEMINI_TTS_MODEL
+      || audio.mimeType !== 'audio/wav' || audio.model !== request.modelId
       || !Buffer.isBuffer(audio.bytes)) {
       throw new Error('Only verified Gemini WAV speech assets can be persisted.');
     }
@@ -73,7 +74,8 @@ export function createOwnerScopedSpeechAssetPersister(options: SpeechAssetPersis
       voiceProfileId: request.voiceProfileId, voiceProfileRevision: request.voiceProfileRevision,
       voice: request.voice,
       episodeId: request.episodeId, sceneId: request.sceneId,
-      language: request.language, model: audio.model, createdAt: new Date().toISOString(),
+      language: request.language, providerId: request.providerId, modelId: request.modelId,
+      model: audio.model, createdAt: new Date().toISOString(),
     };
     writeNewFileAtomic(filePath, bytes);
     try {

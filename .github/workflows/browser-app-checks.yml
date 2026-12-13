@@ -68,6 +68,8 @@ jobs:
         run: npm run test:character-voice-profile
       - name: Test character voice profile to Nawa request mapping
         run: npm run test:nawa-character-request
+      - name: Test end-to-end character profile to Nawa adapter execution seam
+        run: npm run test:nawa-character-execution
       - name: Test ten original Urdu character voice directions
         run: npm run test:character-voice-directions
       - name: Test stable conservative local Urdu voice variants

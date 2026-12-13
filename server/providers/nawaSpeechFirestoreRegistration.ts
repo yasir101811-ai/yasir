@@ -12,6 +12,16 @@ export interface NawaSpeechFirestoreLike {
  runTransaction<T>(work:(transaction:Transaction)=>Promise<T>):Promise<T>;
 }
 const SAFE_ID=/^[A-Za-z0-9_-]{1,128}$/;
+/** Strongly re-read the asset document before compensating for an ambiguous transaction error. */
+export async function isNawaSpeechAssetRegistered(
+ db:NawaSpeechFirestoreLike,projectId:string,assetId:string,
+):Promise<boolean>{
+ if(!SAFE_ID.test(projectId)||!SAFE_ID.test(assetId))
+  throw new Error('Nawa asset lookup IDs are invalid.');
+ const snapshot=await db.collection('projects').doc(projectId).collection('assets').doc(assetId).get();
+ return snapshot.exists;
+}
+
 /** Re-reads trusted owner, character consent and scene binding in one Firestore transaction. */
 export async function registerNawaSpeechAssetInFirestore(input:{
  db:NawaSpeechFirestoreLike; ownerId:string; projectId:string; characterId:string;

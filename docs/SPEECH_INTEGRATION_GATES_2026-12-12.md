@@ -213,3 +213,11 @@ A source-level trace was completed from the current provider adapter through job
 - Owner-scoped WAV sidecars now record provider ID and model ID. Persistence and Firestore ProjectAsset mapping revalidate those values and recompute the identity hash before registration.
 - Regression fixtures cover provider/model metadata persistence and rejection of unapproved provider/model requests.
 - This is metadata/validation integration only. It does not enable Free Mode speech generation, add a Nawa runtime, or establish real Urdu speech output. Existing Gemini-only execution remains the sole approved backend, and it remains disabled for Free Mode pending verified zero-cost access and end-to-end Urdu acceptance.
+
+
+## Execution-time provider/model metadata binding — 2026-12-13
+
+- The speech job execution boundary now verifies the persisted provider ID and model ID against the validated request, in addition to character, scene, profile revision, voice, WAV size, and file integrity metadata.
+- It also verifies the stored model string equals the validated request model, preventing a persistence implementation from returning a different generated model while copying the requested provider/model IDs into sidecar metadata.
+- Added regression cases for a mismatched provider ID, mismatched model ID, and generated audio reporting a different model.
+- These checks harden the isolated execution helper; they do not create a user-facing generation route or activate any provider. Free Mode voice generation remains disabled, and real Urdu audio remains unverified.

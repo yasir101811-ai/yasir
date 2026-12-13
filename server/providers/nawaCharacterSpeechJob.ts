@@ -2,7 +2,7 @@ import type { ResolvedCharacterVoiceProfile } from './characterVoiceProfile.ts';
 import { generateNawaCharacterDialogue } from './nawaCharacterSpeechExecution.ts';
 import type { SpeechProviderAdapter } from './speechProviderContract.ts';
 import { createNawaCharacterSpeechAssetPersister, removeNawaCharacterSpeechAsset, type NawaCharacterAssetContext, type NawaCharacterSpeechAssetOptions, type NawaCharacterSpeechAssetResult } from './nawaCharacterSpeechAssetStorage.ts';
-import { registerNawaSpeechAssetInFirestore, type NawaSpeechFirestoreLike } from './nawaSpeechFirestoreRegistration.ts';
+import { isNawaSpeechAssetRegistered, registerNawaSpeechAssetInFirestore, type NawaSpeechFirestoreLike } from './nawaSpeechFirestoreRegistration.ts';
 
 /** Generates and stores Nawa audio; optional Firestore registration is compensated by deleting only this new asset on failure. */
 export async function executeNawaCharacterSpeechJob(input: {
@@ -36,6 +36,18 @@ export async function executeNawaCharacterSpeechJob(input: {
     });
     return saved;
   } catch (registrationError) {
+    let registrationExists: boolean;
+    try {
+      registrationExists = await isNawaSpeechAssetRegistered(
+        input.registration.db, input.context.projectId, saved.assetId,
+      );
+    } catch (lookupError) {
+      throw new AggregateError(
+        [registrationError, lookupError],
+        'Nawa registration outcome is uncertain; the audio file was preserved for reconciliation.',
+      );
+    }
+    if (registrationExists) throw registrationError;
     try {
       await removeNawaCharacterSpeechAsset(input.storage, input.context, saved.assetId);
     } catch (cleanupError) {

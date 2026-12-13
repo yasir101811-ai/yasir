@@ -8,6 +8,7 @@ import { buildSpeakerIdentityKey, type ValidatedSpeechJobRequest } from './speec
 import type { GeneratedSpeech } from './ttsProvider.ts';
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
+const isSafeId = (value: unknown): value is string => typeof value === 'string' && SAFE_ID.test(value);
 const LANGUAGE_TAG = /^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8}){0,2}$/;
 
 export interface SpeechAssetMetadata {
@@ -34,9 +35,9 @@ export function createOwnerScopedSpeechAssetPersister(options: SpeechAssetPersis
   const createAssetId = options.createAssetId ?? (() => 'speech_' + crypto.randomBytes(12).toString('hex'));
   return async (input: { request: ValidatedSpeechJobRequest; audio: GeneratedSpeech }): Promise<SpeechAssetPersistenceResult> => {
     const { request, audio } = input;
-    if (!request || !SAFE_ID.test(request.projectId) || !SAFE_ID.test(request.episodeId)
-      || !SAFE_ID.test(request.sceneId)
-      || !SAFE_ID.test(request.permanentCharacterCode) || !SAFE_ID.test(request.voiceProfileId)
+    if (!request || !isSafeId(request.projectId) || !isSafeId(request.episodeId)
+      || !isSafeId(request.sceneId)
+      || !isSafeId(request.permanentCharacterCode) || !isSafeId(request.voiceProfileId)
       || !/^[a-f0-9]{64}$/.test(request.speakerIdentityKey)
       || request.speakerIdentityKey !== buildSpeakerIdentityKey(request.permanentCharacterCode, request.voiceProfileId, request.voiceProfileRevision, request.voice, request.language)
       || !Number.isSafeInteger(request.voiceProfileRevision) || request.voiceProfileRevision < 1
@@ -52,7 +53,7 @@ export function createOwnerScopedSpeechAssetPersister(options: SpeechAssetPersis
     }
     const bytes = decodeVerifiedWav(audio.bytes.toString('base64'));
     const assetId = createAssetId();
-    if (typeof assetId !== 'string' || !SAFE_ID.test(assetId)) {
+    if (!isSafeId(assetId)) {
       throw new Error('Speech asset ID generator returned an invalid ID.');
     }
     let isOwner = false;

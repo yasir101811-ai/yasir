@@ -22,7 +22,7 @@ export async function executeSpeechJob(input:unknown,reservationId:string,deps:S
   if(asset.assetId!==saved.assetId||asset.projectId!==request.projectId||asset.episodeId!==request.episodeId
     ||asset.sceneId!==request.sceneId||asset.permanentCharacterCode!==request.permanentCharacterCode
     ||asset.voiceProfileId!==request.voiceProfileId||asset.voiceProfileRevision!==request.voiceProfileRevision
-    ||asset.speakerIdentityKey!==request.speakerIdentityKey||asset.language!==request.language
+    ||asset.speakerIdentityKey!==request.speakerIdentityKey||asset.voice!==request.voice||asset.language!==request.language
     ||asset.mimeType!=='audio/wav'||asset.byteSize!==bytes.length||asset.model!==audio.model
     ||!(/^[a-f0-9]{64}$/.test(asset.sha256))||typeof asset.fileName!=='string'||!asset.fileName.endsWith('.wav')) {
     throw new Error('Speech audio storage returned metadata that does not match the validated request and WAV bytes.');

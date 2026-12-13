@@ -43,6 +43,7 @@ function dependencies(overrides: Partial<Pick<SpeechGenerationOrchestrationDepen
           voiceProfileRevision: request.voiceProfileRevision,
           voice: request.voice, episodeId: request.episodeId,
           sceneId: request.sceneId, language: request.language,
+          providerId: request.providerId, modelId: request.modelId,
           model: 'gemini-3.8-flash-tts', createdAt: new Date(0).toISOString(),
         },
       };

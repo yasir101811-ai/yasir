@@ -1,0 +1,1 @@
+nawa @ git+https://github.com/mwzkhalil/nawa-tts.git@b4e6f07d163bcbec60b4fc4a329924215458aa05

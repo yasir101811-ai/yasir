@@ -64,6 +64,8 @@ jobs:
         run: npm run test:speech-request-authorization
       - name: Test persistent character voice profile revisioning
         run: npm run test:voice-profile-revision
+      - name: Test trusted character voice profile resolution
+        run: npm run test:character-voice-profile
       - name: Test ten original Urdu character voice directions
         run: npm run test:character-voice-directions
       - name: Test stable conservative local Urdu voice variants

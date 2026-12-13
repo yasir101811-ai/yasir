@@ -2,6 +2,8 @@ FROM node:24-slim
 
 WORKDIR /app
 
+COPY requirements-nawa.txt ./
+
 # Install the pinned, CPU-only Urdu TTS runtime in an isolated Python environment.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends python3 python3-venv git libgomp1 ca-certificates \

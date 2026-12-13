@@ -9,12 +9,15 @@ import {
 } from './speechProviderContract.ts';
 
 function wav(sampleRate: number, channels = 1, audioFormat = 1, bitsPerSample = 8) {
-  const bytes = Buffer.alloc(46);
-  bytes.write('RIFF', 0, 'ascii'); bytes.writeUInt32LE(38, 4); bytes.write('WAVE', 8, 'ascii');
-  bytes.write('fmt ', 12, 'ascii'); bytes.writeUInt32LE(16, 16); bytes.writeUInt16LE(1, 20);
-  bytes.writeUInt16LE(1, 22); bytes.writeUInt32LE(sampleRate, 24); bytes.writeUInt32LE(sampleRate, 28);
-  bytes.writeUInt16LE(1, 32); bytes.writeUInt16LE(8, 34); bytes.write('data', 36, 'ascii');
-  bytes.writeUInt32LE(2, 40); bytes[44] = 128; bytes[45] = 129;
+  const blockAlign = channels * bitsPerSample / 8;
+  const dataSize = blockAlign * 2;
+  const bytes = Buffer.alloc(44 + dataSize);
+  bytes.write('RIFF', 0, 'ascii'); bytes.writeUInt32LE(bytes.length - 8, 4); bytes.write('WAVE', 8, 'ascii');
+  bytes.write('fmt ', 12, 'ascii'); bytes.writeUInt32LE(16, 16); bytes.writeUInt16LE(audioFormat, 20);
+  bytes.writeUInt16LE(channels, 22); bytes.writeUInt32LE(sampleRate, 24);
+  bytes.writeUInt32LE(sampleRate * blockAlign, 28); bytes.writeUInt16LE(blockAlign, 32);
+  bytes.writeUInt16LE(bitsPerSample, 34); bytes.write('data', 36, 'ascii');
+  bytes.writeUInt32LE(dataSize, 40);
   return bytes;
 }
 assert.equal(SPEECH_PROVIDER_POLICY.every((entry) => !entry.enabled), true);

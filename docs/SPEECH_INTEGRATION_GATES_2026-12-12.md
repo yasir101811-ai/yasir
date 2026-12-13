@@ -39,3 +39,35 @@ Status: integration plan only; no live speech endpoint or Firestore registration
 - No live TTS capability is claimed.
 - No image/video generation, lip-sync or persistent hosted storage is implied by this speech work.
 - No merge, deployment or change to `main` is authorized by this document.
+
+## User-required voice and daily video capacity acceptance gates
+
+The product requirement is a genuinely no-cost workflow that can produce at least 15–20 minutes of finished drama video per day, not merely a short TTS preview. This is a release requirement, not a promise that any currently researched free provider already meets it.
+
+### Character voice design
+
+- Support 8–10 persistent character voice profiles.
+- Where only one suitable free base Urdu voice is available, allow carefully controlled derived variants (pitch, speaking rate, delivery/style and pauses) as a fallback, as the user accepts voices that may be somewhat similar.
+- Do not represent simple pitch/rate changes as fully distinct human speakers. Evaluate each profile with side-by-side listening; if profiles are too similar or sound artificial, keep the quality gate failed.
+- Store the resolved voice settings/profile revision per permanent character code and reuse the same profile in every scene and episode. Episode and scene IDs must not alter speaker identity.
+- Preserve intelligibility and natural Urdu pronunciation while varying voices; avoid extreme pitch shifts or speed changes that create robotic artifacts.
+- Emotional delivery (anger, sadness, happiness, crying, whispering, surprise) must be separately tested. Do not claim support for an emotion unless the provider actually renders it convincingly.
+
+### Daily throughput and zero-cost gate
+
+- Acceptance target: at least 15 minutes, with a stretch target of 20 minutes, of exported/finished video in a rolling day, including dialogue for the 8–10 character profiles.
+- Measure the full pipeline, not TTS alone: speech generation, retries, audio persistence, scene assembly, rendering/export, and any provider daily character/request limits.
+- Estimate dialogue demand using measured Urdu words-per-minute from real sample scripts; validate the provider's daily character quota against a full 15–20 minute episode-day workload plus reasonable retry headroom.
+- A free preview, a small per-request character cap, or a free tier whose daily quota is below this workload does not pass.
+- No credit card, paid plan, subscription, API billing, paid hosting, Firebase Blaze upgrade, or usage-based charge may be required. If a provider's terms, quota, or no-card status cannot be verified, do not enable it as the production default.
+- If no verified provider and rendering route meet the entire daily target at $0, disclose the limitation and leave the production capability gated rather than silently truncating output or incurring charges.
+
+### Required acceptance tests before calling this complete
+
+1. Generate a representative Urdu dialogue sample for each of 8–10 character profiles and compare them by listening.
+2. Reuse each profile across multiple episodes and assert the same character voice identity key and settings remain stable.
+3. Check naturalness, Urdu pronunciation, intelligibility, emotional delivery and audible artifacts with human review; automated WAV validity alone is insufficient.
+4. Run a measured 15-minute end-to-end export, then a 20-minute target run; record generation time, output duration, failures, retries and resource limits.
+5. Confirm the daily allowance resets and is sufficient for the target workload without payment or card details.
+6. Confirm a long generation resumes safely after interruption and does not duplicate dialogue or lose completed scene audio.
+

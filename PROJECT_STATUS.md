@@ -379,3 +379,14 @@ The earlier sections above contain historical snapshots. The following is the cu
 - Commit `1bdbdc3c45113bd5d18da413d2ba2ab732413c56` passed Pull Request workflow run [48991406606](https://github.com/yasir101811-ai/yasir/actions/runs/48991406606): **52/52 workflow steps completed successfully, 0 failures**. This includes the Firestore Rules Emulator assertions for project character/episode counter upper bounds, TypeScript checks, browser build, Docker image build, and running-container `/api/health` smoke test.
 - The counter assertions prove that direct client writes above the configured 500 project counter limit are denied by Firestore rules. They do not prove server-side count reconciliation against every subcollection record.
 - This is repository CI verification only. It does not verify live Firebase credentials/rules, real authenticated Chrome acceptance, AI media providers, or persistent storage across host redeploys. The PR remains Draft; `main` is unchanged; no deployment or billing action was taken.
+
+
+## Speech and production scope checkpoint — 2026-12-13
+
+- Subtitles/captions are explicitly not required and are excluded from the drama production acceptance criteria. No subtitle-generation dependency or paid service should be introduced.
+- In-scope media work remains: persistent character visual identity across episodes, 8–10 stable Urdu character voice profiles, scene-bound speech generation and storage, audio/video timing, lip-sync only if a compatible zero-cost provider is verified, and finished video export.
+- Speech scaffolding currently includes the Gemini TTS adapter, scene-required speech request contract and persisted metadata, WAV validation/storage, character/episode/scene identity mapping, atomic Firestore asset registration, and audio preview for assets that are already registered.
+- Still incomplete: an authenticated speech-generation endpoint and orchestration from verified Firebase identity through provider invocation, quota handling, local persistence, Firestore registration and cleanup on partial failure; browser UI for requesting scene dialogue and showing generation status; live Urdu voice listening tests for 8–10 profiles and emotional delivery; verified no-card/no-billing provider entitlement; audio/video assembly and lip-sync; and a measured 15–20 minute export run.
+- The scene-required speech metadata change includes assertions in `server/providers/speechAssetStorage.test.ts`. A prior workflow run was cancelled while the Docker image build was still in progress after 62 successful steps and no reported failed steps. That cancelled run is not a passing CI result. The latest branch-head commits still require a fresh completed CI run.
+- The speech integration gate document was reconciled with the actual registration-only endpoint and now explicitly excludes subtitles.
+- Draft PR #1 remains open and unmerged. Do not merge, deploy, enable billing, use paid APIs, or require a card.

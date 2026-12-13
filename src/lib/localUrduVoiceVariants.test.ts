@@ -41,7 +41,10 @@ assert.ok(child.speed > elder.speed, 'child profile should have a livelier pace 
 assert.equal(inferVoiceAgeCategory('8-10 years'), 'child');
 assert.equal(inferVoiceAgeCategory('16 years'), 'teen');
 assert.equal(inferVoiceAgeCategory('28-34'), 'adult');
-assert.equal(inferVoiceAgeCategory('65-72 سال'), 'elder');\nassert.equal(inferVoiceAgeCategory('९-११ साल'), 'child');\nassert.equal(inferVoiceAgeCategory('१६ वर्ष'), 'teen');\nassert.equal(inferVoiceAgeCategory('६८ سال'), 'elder');
+assert.equal(inferVoiceAgeCategory('65-72 سال'), 'elder');
+assert.equal(inferVoiceAgeCategory('९-११ साल'), 'child');
+assert.equal(inferVoiceAgeCategory('१६ वर्ष'), 'teen');
+assert.equal(inferVoiceAgeCategory('६८ سال'), 'elder');
 assert.equal(inferVoiceAgeCategory('بچہ، 9 سال'), 'child');
 assert.equal(inferVoiceAgeCategory('بزرگ، 70 سال'), 'elder');
 assert.equal(inferVoiceAgeCategory('نامعلوم'), 'adult');

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { getLocalUrduVoiceSettings, getLocalUrduVoiceVariantIds } from './localUrduVoiceVariants.ts';
+import { getLocalUrduVoiceSettings, getLocalUrduVoiceVariantIds, inferVoiceAgeCategory } from './localUrduVoiceVariants.ts';
 
 const ids = getLocalUrduVoiceVariantIds();
 assert.equal(ids.length, 10);
@@ -37,3 +37,11 @@ const adult = getLocalUrduVoiceSettings('warm-lead', 'ur_female', 'adult');
 assert.ok(child.pitchShift > adult.pitchShift, 'child profile must raise pitch relative to adult');
 assert.ok(elder.pitchShift < adult.pitchShift, 'elder profile must lower pitch relative to adult');
 assert.ok(child.speed > elder.speed, 'child profile should have a livelier pace than elder profile');
+
+assert.equal(inferVoiceAgeCategory('8-10 years'), 'child');
+assert.equal(inferVoiceAgeCategory('16 years'), 'teen');
+assert.equal(inferVoiceAgeCategory('28-34'), 'adult');
+assert.equal(inferVoiceAgeCategory('65-72 سال'), 'elder');
+assert.equal(inferVoiceAgeCategory('بچہ، 9 سال'), 'child');
+assert.equal(inferVoiceAgeCategory('بزرگ، 70 سال'), 'elder');
+assert.equal(inferVoiceAgeCategory('نامعلوم'), 'adult');

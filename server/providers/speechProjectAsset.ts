@@ -47,7 +47,7 @@ export function buildSpeechProjectAsset(
     || !/^[A-Za-z0-9_-]{1,128}$/.test(metadata.projectId)
     || !/^[A-Za-z0-9_-]{1,128}$/.test(metadata.ownerId)
     || !/^[A-Za-z0-9_-]{1,128}$/.test(metadata.episodeId)
-    || (metadata.sceneId !== undefined && !/^[A-Za-z0-9_-]{1,128}$/.test(metadata.sceneId))
+    || typeof metadata.sceneId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(metadata.sceneId)
     || !/^[A-Z0-9-]{3,32}$/.test(metadata.permanentCharacterCode)
     || !/^voice_[A-Za-z0-9_-]{1,120}$/.test(metadata.voiceProfileId)
     || !Number.isSafeInteger(metadata.voiceProfileRevision) || metadata.voiceProfileRevision < 1
@@ -84,7 +84,7 @@ export function buildSpeechProjectAsset(
   }
 
   let sceneOrder: number | undefined;
-  if (metadata.sceneId) {
+  {
     const index = context.episode.scenes.findIndex((candidate) => candidate.sceneId === metadata.sceneId);
     const scene = context.episode.scenes.find((candidate) => candidate.sceneId === metadata.sceneId);
     if (index < 0 || !scene) throw new Error('Speech scene does not belong to the selected episode.');

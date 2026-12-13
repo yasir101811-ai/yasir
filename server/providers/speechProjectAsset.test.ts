@@ -89,6 +89,27 @@ test('rejects malformed trusted character and episode identity fields', () => {
   }), /registration identity is invalid/);
 });
 
+test('rejects malformed trusted scene identities across the selected episode', () => {
+  assert.throws(() => buildSpeechProjectAsset(metadata, {
+    ...context, episode: { ...context.episode, scenes: [
+      ...context.episode.scenes,
+      { sceneId: '../unsafe', characterCodes: ['CHAR-001'] },
+    ] },
+  }), /registration identity is invalid/);
+  assert.throws(() => buildSpeechProjectAsset(metadata, {
+    ...context, episode: { ...context.episode, scenes: [
+      ...context.episode.scenes,
+      { sceneId: 'scene_3', sceneOrder: -1, characterCodes: ['CHAR-001'] },
+    ] },
+  }), /registration identity is invalid/);
+  assert.throws(() => buildSpeechProjectAsset(metadata, {
+    ...context, episode: { ...context.episode, scenes: [
+      ...context.episode.scenes,
+      { sceneId: 'scene_3', characterCodes: ['../CHAR'] },
+    ] },
+  }), /registration identity is invalid/);
+});
+
 test('fails closed for malformed Firestore registration context', () => {
   assert.throws(() => buildSpeechProjectAsset(metadata, { ...context, character: null } as never), /registration identity is invalid/);
   assert.throws(() => buildSpeechProjectAsset(metadata, { ...context, episode: null } as never), /registration identity is invalid/);

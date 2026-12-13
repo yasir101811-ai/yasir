@@ -196,3 +196,12 @@ A source-level trace was completed from the current provider adapter through job
 - Added focused tests using a test-only adapter to verify disabled-by-default behavior, strict provider/model/voice allowlisting, adapter capability matching, and output metadata binding.
 - This is an isolated contract foundation. The existing Gemini-bound generation, storage, Firestore mapping and job contract have not yet been migrated to it; no Nawa adapter, model weights, real WAV, endpoint, or playback UI is included.
 - Free Mode TTS remains disabled. No billing, paid API, music, subtitles, merge, or deployment changes were made.
+
+
+## Provider-neutral WAV validation extraction — 2026-12-13
+
+- Extracted bounded RIFF/WAVE parsing and audio-size limits into `server/providers/speechWav.ts`, independent of any TTS provider.
+- Gemini's existing `decodeVerifiedWav` export remains as a compatibility re-export, so existing callers and tests retain the same validation behavior.
+- Speech job execution and owner-scoped audio persistence now depend on the shared WAV validator rather than importing it from the Gemini adapter.
+- Added focused tests for valid PCM WAV, invalid base64, invalid RIFF/WAVE headers, mismatched RIFF length, and missing audio data; registered the test in package scripts and CI.
+- This is a validation-layer decoupling only. Audio storage metadata and Firestore registration still enforce Gemini model identity; no new provider has been enabled and no Nawa runtime or audio generation has been integrated.

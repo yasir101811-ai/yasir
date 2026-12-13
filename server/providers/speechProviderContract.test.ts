@@ -8,7 +8,8 @@ import {
 } from './speechProviderContract.ts';
 
 assert.equal(SPEECH_PROVIDER_POLICY.every((entry) => !entry.enabled), true);
-assert.throws(() => createSpeechProviderRegistry(SPEECH_PROVIDER_POLICY, []), /not approved|not enabled/);
+const disabledRegistry = createSpeechProviderRegistry(SPEECH_PROVIDER_POLICY, []);
+assert.throws(() => disabledRegistry.resolve('nawa', 'nawa-tts-onnx', 'ur_female'), /pending|not verified/);
 assert.deepEqual(validateSpeechProviderRequest({
   text: '  السلام علیکم  ', voiceId: 'ur_female', language: 'ur-PK',
 }), { text: 'السلام علیکم', voiceId: 'ur_female', language: 'ur-PK' });
@@ -38,7 +39,7 @@ assert.throws(() => createSpeechProviderRegistry(policy, []), /no matching adapt
 assert.throws(() => createSpeechProviderRegistry(policy, [{
   ...adapter, allowedVoiceIds: ['ur_male'],
 }]), /capabilities/);
-assert.throws(() => createSpeechProviderRegistry(policy, [adapter, adapter]), /unregistered|duplicate/);
+assert.throws(() => createSpeechProviderRegistry(policy, [adapter, adapter]), /Duplicate speech provider adapter/);
 const valid = {
   bytes: Buffer.alloc(44), mimeType: 'audio/wav' as const, sampleRateHz: 22_050,
   providerId: 'test-local', modelId: 'test-urdu-1',

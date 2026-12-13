@@ -43,7 +43,7 @@ export function createNawaCharacterSpeechAssetPersister(options: NawaCharacterSp
     if (!profile || !context || !SAFE_ID.test(context.projectId) || !SAFE_ID.test(context.episodeId)
       || !SAFE_ID.test(context.sceneId) || context.ownerId !== options.ownerId
       || context.voiceConsentVerified !== true
-      || !SAFE_ID.test(profile.characterId) || !/^[A-Z0-9-]{3,32}$/.test(profile.permanentCharacterCode)
+      || !SAFE_ID.test(profile.characterId) || !/^[A-Z0-9_-]{3,32}$/.test(profile.permanentCharacterCode)
       || !/^voice_[A-Za-z0-9_-]{1,120}$/.test(profile.voiceProfileId)
       || !Number.isSafeInteger(profile.voiceProfileRevision) || profile.voiceProfileRevision < 1
       || (profile.baseVoiceId !== 'ur_male' && profile.baseVoiceId !== 'ur_female')

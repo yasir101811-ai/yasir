@@ -22,6 +22,23 @@ export interface ValidatedSpeechJobRequest extends SpeechJobRequest {
 }
 
 /** Episode/scene IDs are deliberately excluded so locked character voices remain stable across episodes. */
+export function buildSpeakerIdentityKey(
+  permanentCharacterCode: string,
+  voiceProfileId: string,
+  voiceProfileRevision: number,
+  voice: string,
+  language: string,
+): string {
+  const identityMaterial = [
+    permanentCharacterCode,
+    voiceProfileId,
+    String(voiceProfileRevision),
+    voice,
+    language.toLowerCase(),
+  ].join('\\u001f');
+  return crypto.createHash('sha256').update(identityMaterial).digest('hex');
+}
+
 export function validateSpeechJobRequest(input: unknown): ValidatedSpeechJobRequest {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new Error('Speech job request must be an object.');

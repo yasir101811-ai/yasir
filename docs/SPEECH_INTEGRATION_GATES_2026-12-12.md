@@ -221,3 +221,11 @@ A source-level trace was completed from the current provider adapter through job
 - It also verifies the stored model string equals the validated request model, preventing a persistence implementation from returning a different generated model while copying the requested provider/model IDs into sidecar metadata.
 - Added regression cases for a mismatched provider ID, mismatched model ID, and generated audio reporting a different model.
 - These checks harden the isolated execution helper; they do not create a user-facing generation route or activate any provider. Free Mode voice generation remains disabled, and real Urdu audio remains unverified.
+
+
+## Verify actual WAV sample rate, not adapter claims — 2026-12-13
+
+- Added a WAV metadata reader that first runs the complete RIFF/WAVE structural validator, then extracts the sample rate and audio format from the actual fmt chunk.
+- Provider-neutral output validation now compares the actual WAV sample rate with the approved adapter capability. A provider cannot pass by merely reporting the expected sample rate in JSON while returning audio encoded at a different rate.
+- Added a regression test using a valid WAV encoded at 8 kHz while the test adapter claims 22.05 kHz; the output is rejected. The provider-neutral contract test is now included in the CI workflow.
+- This is an integrity safeguard only. No local speech model is installed or enabled, and Free Mode voice generation remains unavailable until licensing, target-host runtime, real Pakistani Urdu samples and end-to-end authorization/playback all pass.

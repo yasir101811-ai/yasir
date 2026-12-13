@@ -68,14 +68,13 @@ export function validateSpeechJobRequest(input: unknown): ValidatedSpeechJobRequ
     voice: value.voice as string,
     ...(value.style === undefined ? {} : { style: value.style }),
   });
-  const identityMaterial = [
-    value.permanentCharacterCode,
-    value.voiceProfileId,
-    String(value.voiceProfileRevision),
+  const speakerIdentityKey = buildSpeakerIdentityKey(
+    value.permanentCharacterCode!,
+    value.voiceProfileId!,
+    value.voiceProfileRevision!,
     speech.voice,
-    value.language.toLowerCase(),
-  ].join('\u001f');
-  const speakerIdentityKey = crypto.createHash('sha256').update(identityMaterial).digest('hex');
+    value.language,
+  );
   return {
     projectId: value.projectId!,
     episodeId: value.episodeId!,

@@ -13,7 +13,7 @@ export async function executeSpeechJob(input:unknown,reservationId:string,deps:S
  const request=validateSpeechJobRequest(input);let reserved=false;let committed=false;
  try{
   await deps.reserveQuota(reservationId);reserved=true;await deps.commitQuota(reservationId);committed=true;
-  const audio=await deps.generateSpeech({text:request.text,voice:request.voice,...(request.style?{style:request.style}:{})});
+  const audio=await deps.generateSpeech({text:request.text,voice:request.voice,languageCode:request.language,...(request.style?{style:request.style}:{})});
   if(!audio||audio.mimeType!=='audio/wav'||!Buffer.isBuffer(audio.bytes))throw new Error('Speech provider returned an invalid WAV asset.');
   const bytes=decodeVerifiedWav(audio.bytes.toString('base64'));if(!bytes.equals(audio.bytes))throw new Error('Speech provider WAV verification did not preserve audio bytes.');
   const saved=await deps.persistAudio({request,audio:{...audio,bytes}});

@@ -50,7 +50,7 @@ assert.throws(() => createSpeechProviderRegistry(policy, [{
 }]), /capabilities/);
 assert.throws(() => createSpeechProviderRegistry(policy, [adapter, adapter]), /Duplicate speech provider adapter/);
 const valid = {
-  bytes: Buffer.alloc(44), mimeType: 'audio/wav' as const, sampleRateHz: 22_050,
+  bytes: wav(22_050), mimeType: 'audio/wav' as const, sampleRateHz: 22_050,
   providerId: 'test-local', modelId: 'test-urdu-1',
 };
 assert.equal(validateSpeechProviderOutput(valid, {

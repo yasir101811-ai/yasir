@@ -33,7 +33,7 @@ assert.throws(() => validateSpeechProviderRequest({ text: 'سلام', voiceId: '
 assert.equal(MAX_SPEECH_STYLE_CHARACTERS, 1_000);
 const longStyle = 'x'.repeat(MAX_SPEECH_STYLE_CHARACTERS);
 assert.equal(validateSpeechProviderRequest({ text: 'سلام', voiceId: 'ur_female', language: 'ur-PK', style: longStyle }).style, longStyle);
-assert.throws(() => validateSpeechProviderRequest({ text: 'سلام', voiceId: 'ur_female', language: 'ur-PK', style: 'x'.repeat(MAX_SPEECH_STYLE_CHARACTERS + 1) }), /1,000 characters/);
+assert.throws(() => validateSpeechProviderRequest({ text: 'سلام', voiceId: 'ur_female', language: 'ur-PK', style: 'x'.repeat(MAX_SPEECH_STYLE_CHARACTERS + 1) }), /1000 characters/);
 
 const adapter: SpeechProviderAdapter = {
   providerId: 'test-local', modelId: 'test-urdu-1', outputMimeType: 'audio/wav',

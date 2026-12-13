@@ -16,6 +16,9 @@ try {
   assert.equal(policy.isFreeTierModel('gemini-3.5-flash-lite'), false);
   assert.throws(() => policy.assertFreeTierModel('gemini-3.5-flash-lite'), /not on the app's Free Mode allowlist/);
   assert.throws(() => policy.assertFreeTierModel('gemini-4-carbon'), /not on the app's Free Mode allowlist/);
+  assert.equal(policy.STUDIO_FEATURES.ai_voice_generation.availableInFreeMode, false);
+  assert.match(policy.STUDIO_FEATURES.ai_voice_generation.message, /free, no-card access/i);
+  assert.match(policy.STUDIO_FEATURES.ai_voice_generation.freeAlternative, /permanent character voice profiles/i);
 
   const uid = 'quota-batch-test-user';
   const reserved = policy.reserveUserQuotaBatch(uid, ['call-1', 'call-2', 'call-3']);

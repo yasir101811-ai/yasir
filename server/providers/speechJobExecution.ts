@@ -1,6 +1,7 @@
 import { validateSpeechJobRequest, type ValidatedSpeechJobRequest } from './speechJobContract.ts';
 import type { SpeechAssetPersistenceResult } from './speechAssetStorage.ts';
-import { decodeVerifiedWav, generateGeminiSpeech, type GeneratedSpeech, type SpeechRequest } from './ttsProvider.ts';
+import { decodeVerifiedWav } from './speechWav.ts';
+import { generateGeminiSpeech, type GeneratedSpeech, type SpeechRequest } from './ttsProvider.ts';
 export interface SpeechJobExecutionDependencies {
  reserveQuota(id:string):Promise<void>|void; commitQuota(id:string):Promise<void>|void; releaseQuota(id:string):Promise<void>|void;
  generateSpeech(request:SpeechRequest):Promise<GeneratedSpeech>;

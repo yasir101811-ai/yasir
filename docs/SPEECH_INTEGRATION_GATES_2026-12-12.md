@@ -234,7 +234,7 @@ A source-level trace was completed from the current provider adapter through job
 ## Reject malformed voice-style input before provider work — 2026-12-13
 
 - Request validation now rejects a non-string style value with a controlled validation error instead of allowing an untrusted runtime value to cause a TypeError.
-- Added regression coverage for non-text style values and styles longer than the documented 200-character limit.
+- Added regression coverage for non-text style values and styles longer than the then-configured 200-character limit.
 - This validation change does not enable a speech provider or change Free Mode availability.
 
 
@@ -243,3 +243,10 @@ A source-level trace was completed from the current provider adapter through job
 - Provider-neutral speech output now requires mono audio so dialogue assets have a consistent channel layout across scenes and episodes.
 - IEEE-float WAV output is accepted only with 32-bit samples; PCM remains subject to the structural WAV validator.
 - Added regression cases for stereo dialogue output and malformed 16-bit IEEE-float output. These checks do not represent an actual provider run or a generated Urdu sample.
+
+
+## Expand voice direction detail — 2026-12-13
+
+- Increased the provider-neutral voice `style` / delivery-direction limit from 200 to 1,000 characters so a character can carry fuller guidance for tone, emotion, pacing, pauses, and pronunciation.
+- Added boundary tests confirming a 1,000-character direction is accepted and 1,001 characters are rejected. Non-text style values remain rejected.
+- This is an input-capacity change only; it does not enable a speech engine or prove that a provider follows every direction. Free Mode TTS remains disabled.

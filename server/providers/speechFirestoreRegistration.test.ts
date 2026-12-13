@@ -90,3 +90,31 @@ test('rejects missing or mismatched Firestore document identity fields', async (
     );
   }
 });
+
+test('revalidates voice profile consent and scene binding at registration time', async () => {
+  const mutations: Array<(records: Map<string, Record<string, unknown>>) => void> = [
+    (records) => {
+      const path = 'projects/project_1/characters/character_1';
+      records.set(path, { ...records.get(path), voiceProfileRevision: 3 });
+    },
+    (records) => {
+      const path = 'projects/project_1/characters/character_1';
+      records.set(path, { ...records.get(path), voiceConsentVerified: false });
+    },
+    (records) => {
+      const path = 'projects/project_1/episodes/episode_1';
+      records.set(path, { ...records.get(path), scenes: [{ sceneId: 'scene_1', characterCodes: ['CHAR-002'] }] });
+    },
+  ];
+  for (const mutate of mutations) {
+    const { db, records, metadata } = fixture();
+    mutate(records);
+    await assert.rejects(
+      registerSpeechAssetInFirestore({
+        db: db as never, ownerId: 'user_1', projectId: 'project_1',
+        characterId: 'character_1', metadata, timestamp: new Date(1),
+      }),
+      /voice profile or verified consent mismatch|scene does not contain/,
+    );
+  }
+});

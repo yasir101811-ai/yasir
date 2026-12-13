@@ -1413,10 +1413,11 @@ const VoiceRowEditor: React.FC<{
   onSave: (patch: Partial<CharacterProfile>) => Promise<void>;
 }> = ({ lang, character, onSave }) => {
   const isUrdu = lang === 'ur';
+  const matchedDirection = CHARACTER_VOICE_DIRECTIONS.find((item) => (character.voiceTone || '').includes(item.instruction));
   const [voiceName, setVoiceName] = useState(character.voiceProfileName);
-  const [tone, setTone] = useState(character.voiceTone || '');
+  const [tone, setTone] = useState((character.voiceTone || '').replace(matchedDirection?.instruction || '', '').trim());
   const [style, setStyle] = useState(String(character.voiceDeliveryStyle || 'calm'));
-  const [directionId, setDirectionId] = useState(() => CHARACTER_VOICE_DIRECTIONS.find((item) => (character.voiceTone || '').includes(item.instruction))?.id || 'warm-lead');
+  const [directionId, setDirectionId] = useState(matchedDirection?.id || 'warm-lead');
   const [consent, setConsent] = useState(Boolean(character.voiceConsentVerified));
   const [saving, setSaving] = useState(false);
 

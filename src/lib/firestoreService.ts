@@ -295,6 +295,8 @@ export async function duplicateDramaProject(sourceProject: DramaProject): Promis
         characterDevelopment: c.characterDevelopment,
         voiceProfileName: c.voiceProfileName,
         voiceAgeCategory: c.voiceAgeCategory,
+        voicePitchSemitones: c.voicePitchSemitones,
+        voicePlaybackRate: c.voicePlaybackRate,
         voiceTone: c.voiceTone,
         voiceDeliveryStyle: c.voiceDeliveryStyle,
         voiceProviderRef: c.voiceProviderRef,

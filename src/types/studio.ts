@@ -159,6 +159,10 @@ export interface CharacterProfile {
   voiceProfileName: string;
   /** Age-based acoustic direction saved with the permanent character voice. */
   voiceAgeCategory?: VoiceAgeCategory;
+  /** Persistent per-character pitch offset in semitones for processed dialogue audio. */
+  voicePitchSemitones?: number;
+  /** Persistent per-character playback rate for processed dialogue audio. */
+  voicePlaybackRate?: number;
   /** Stable project character voice identity reused across every episode. */
   voiceProfileId?: string;
   /** Incremented whenever the voice configuration changes. */

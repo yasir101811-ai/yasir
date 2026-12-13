@@ -1,38 +1,38 @@
 # Dastaan Studio speech integration gates
 
 Date: 2026-12-12
-Status: integration plan only; no live speech endpoint or Firestore registration has been enabled.
+Status: partial server-side scaffolding exists; there is still no authenticated speech-generation endpoint or user-facing generation workflow. Firestore registration code exists but is not exercised by a real generation path.
 
 ## Verified building blocks
 
 - `server/providers/ttsProvider.ts` validates request text/voice, bounds audio size, and structurally verifies returned WAV bytes. Its adapter now uses the documented Gemini `models.generateContent` TTS request/response shape (`responseModalities: AUDIO`, `speechConfig.voiceConfig.voice`, and WAV `inlineData`). It still requires a server-side `GEMINI_API_KEY`; no key or live Urdu generation has been tested.
 - `server/providers/speechJobContract.ts` validates project/episode/scene IDs, permanent character code, voice profile ID and revision, language, voice and derives a stable speaker identity key.
 - `server/providers/speechJobExecution.ts` reserves and commits quota before provider invocation, does not refund an uncertain committed provider attempt, verifies WAV bytes again and delegates persistence.
-- `server/providers/speechAssetStorage.ts` writes WAV bytes and metadata under the authenticated owner/project directory after a fail-closed project-owner callback. It protects against asset-ID collisions and rolls back a newly written binary if metadata creation fails.
+- `server/providers/speechAssetStorage.ts` writes WAV bytes and metadata under the owner/project directory after a fail-closed project-owner callback. It returns the asset ID and metadata, requires a scene ID, protects against asset-ID collisions and rolls back a newly written binary if metadata creation fails. The callback is not yet wired into a live speech-generation route.
 - `GET /api/assets/:projectId/:assetId/download` already serves verified WAV files through owner-checked, SHA-256-checked asset downloads.
-- Firestore `ProjectAsset` already permits `kind: generated_audio` and `sourceType: ai_generated`; generated output does not need the manual-upload rights attestation.
+- `server/providers/speechProjectAsset.ts` maps validated speech metadata to `ProjectAsset` with `kind: generated_audio`, `sourceType: ai_generated`, `rightsAuthorized: false`, and scene/character binding.
+- `server/providers/speechFirestoreRegistration.ts` atomically checks project, character, episode ownership and duplicate asset ID before creating the Firestore asset record. `POST /api/speech/assets/:projectId/:assetId/register` authenticates the caller and verifies stored file size/hash before invoking that registration. This is registration-only; it does not generate audio.
 
 ## Exact integration gaps
 
-1. There is no authenticated speech-generation API route.
-2. The speech persister currently returns only an asset ID; the caller needs the verified file name, MIME type, byte size and SHA-256 to register a `ProjectAsset`.
-3. The speech persister's owner-verification callback is not yet wired to the real Firebase Admin project-owner lookup.
-4. The generated asset's Firestore registration is not yet performed. It must be written under `projects/{projectId}/assets/{assetId}` with `kind: generated_audio`, `sourceType: ai_generated`, `rightsAuthorized: false`, `archived: false`, and the exact verified hash/size.
-5. Speech generation is not a current text `JobType`; do not force TTS into the text-model allowlist or reuse text job billing semantics. A modality-specific job contract and durable queue/quota semantics are required before background execution.
-6. No browser UI currently creates a speech request, binds the result to a scene, or plays/downloads the generated result as a registered asset.
-7. No live provider request has verified Pakistani Urdu pronunciation, voice quality, consent handling, speaker stability, free-tier access or actual account entitlement.
-8. The documented Gemini 3.8 TTS multi-speaker request supports exactly two speakers per request; the 8–10 character requirement therefore needs separate stable per-character voice generation or a tested multi-pass assembly strategy, not one 8–10-speaker request. The official TTS guide does not list Urdu in its page text, so Urdu language quality/support remains an unverified live acceptance gate.
+1. There is no authenticated speech-generation API route. The existing registration route only attaches an already-persisted WAV; it cannot create one.
+2. The speech persister returns an asset ID and complete metadata, including file name, MIME type, byte size and SHA-256. Its owner-verification callback still needs to be wired to a real Firebase Admin ownership lookup from the generation path.
+3. The Firestore mapping and atomic registration modules exist, and the authenticated registration route checks stored-file size/hash. However, there is no generation-to-registration orchestration, no compensation cleanup if registration fails, and no end-to-end HTTP/Firestore emulator test of this route.
+4. Speech generation is not a current text `JobType`; do not force TTS into the text-model allowlist or reuse text job billing semantics. A modality-specific job contract and durable queue/quota semantics are required before background execution.
+5. No browser UI currently creates a speech request, binds generated audio to a scene, or exposes generation/playback as a complete workflow. Existing audio preview applies only to already-registered audio assets.
+6. No live provider request has verified Pakistani Urdu pronunciation, voice quality, consent handling, speaker stability, free-tier access or actual account entitlement. Provider registry correctly keeps TTS unavailable in Free Mode pending verification.
+7. Gemini's documented multi-speaker request supports at most two speakers per request; the 8–10 character requirement therefore needs separate stable per-character voice generation or a tested multi-pass assembly strategy. Urdu quality/support remains an unverified live acceptance gate.
+8. Scene identity is now required in the speech job contract, persisted metadata, and Firestore scene/character mapping. Tests and the latest CI run must still verify this change.
 
 ## Required safe implementation sequence
 
-1. Extend the speech asset persister result to return verified registration metadata (asset ID, file name, MIME type, byte size and SHA-256) without returning binary bytes to the browser.
-2. Add a pure mapping/validation layer from speech metadata to the existing `ProjectAsset` contract. Keep `rightsAuthorized: false` and `sourceType: ai_generated`; never route generated audio through the manual upload rights checkbox.
-3. Add unit tests for exact metadata mapping, identity fields, invalid hash/size, wrong owner/project, duplicate asset ID, and Firestore registration failure recovery.
-4. Add an authenticated server route that derives owner identity only from the verified Firebase token, checks project ownership from Admin Firestore, validates episode/scene/character/voice-profile ownership and revision, then invokes the execution service.
-5. Persist the audio file and Firestore record with explicit compensation: if Firestore registration fails, remove only the exact newly created binary and metadata after rechecking owner/project/asset identity. If cleanup fails, return a recoverable error and preserve diagnostic evidence.
-6. Add a separate speech-job modality and quota accounting contract before introducing background queueing. A committed provider attempt must never be automatically replayed when its outcome is uncertain.
-7. Add authenticated HTTP tests, Firestore Emulator tests, download/hash round-trip tests, and scene-binding/character voice-profile revision tests.
-8. Only then expose a UI action and mark TTS available. Live Urdu quality and no-cost account eligibility remain separate acceptance gates.
+1. Wire `createOwnerScopedSpeechAssetPersister` to a dedicated authenticated generation service that derives owner identity only from the verified Firebase token and checks project/episode/scene/character/voice-profile ownership and revision against Admin Firestore.
+2. Integrate `executeSpeechJob` with that service, quota reservation/commit/release and the Gemini adapter, while preserving the rule that uncertain committed provider attempts are never replayed automatically.
+3. Add compensation for the split local-file/Firestore write: if registration fails, remove only the exact newly created binary and metadata after rechecking owner/project/asset identity; retain recoverable diagnostics if cleanup fails.
+4. Add a separate speech-job modality and quota accounting contract before introducing background queueing. Do not force TTS into the text-model allowlist or reuse text job billing semantics.
+5. Add authenticated HTTP tests for generation and registration, Firestore Emulator tests, download/hash round-trip tests, quota failure/retry tests and scene-binding/character voice-profile revision tests.
+6. Add browser UI that creates a scene-bound speech request, displays progress/errors, and exposes preview/download only after the asset is registered. Existing preview only handles already-registered audio.
+7. Only then expose TTS as available. Live Urdu quality, 8–10 voice differentiation, emotion quality and no-cost account eligibility remain separate acceptance gates.
 
 ## Release boundaries
 

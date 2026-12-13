@@ -46,5 +46,8 @@ assert.equal(inferVoiceAgeCategory('९-११ साल'), 'child');
 assert.equal(inferVoiceAgeCategory('१६ वर्ष'), 'teen');
 assert.equal(inferVoiceAgeCategory('६८ سال'), 'elder');
 assert.equal(inferVoiceAgeCategory('بچہ، 9 سال'), 'child');
+assert.equal(inferVoiceAgeCategory('لڑکا، 8 سال'), 'child');
+assert.equal(inferVoiceAgeCategory('لڑکی، 16 سال'), 'teen');
+assert.equal(inferVoiceAgeCategory('لڑکا، 35 سال'), 'adult');
 assert.equal(inferVoiceAgeCategory('بزرگ، 70 سال'), 'elder');
 assert.equal(inferVoiceAgeCategory('نامعلوم'), 'adult');

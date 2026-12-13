@@ -3,6 +3,13 @@ import { GoogleGenAI } from '@google/genai';
 export const GEMINI_TTS_MODEL = 'gemini-3.8-flash-tts';
 export const MAX_TTS_TEXT_CHARACTERS = 4_000;
 export const MAX_TTS_AUDIO_BYTES = 10 * 1024 * 1024;
+export const GEMINI_PREBUILT_VOICES = new Set([
+  'Zephyr', 'Puck', 'Charon', 'Kore', 'Fenrir', 'Leda', 'Orus', 'Aoede',
+  'Callirrhoe', 'Autonoe', 'Enceladus', 'Iapetus', 'Umbriel', 'Algieba',
+  'Despina', 'Erinome', 'Algenib', 'Rasalgethi', 'Laomedeia', 'Achernar',
+  'Alnilam', 'Schedar', 'Gacrux', 'Pulcherrima', 'Achird', 'Zubenelgenubi',
+  'Vindemiatrix', 'Sadachbia', 'Sadaltager', 'Sulafat',
+]);
 
 export interface SpeechRequest {
   text: string;
@@ -33,8 +40,8 @@ export function validateSpeechRequest(input: SpeechRequest): SpeechRequest {
   if (!text || text.length > MAX_TTS_TEXT_CHARACTERS) {
     throw new Error(`Speech text must contain 1 to ${MAX_TTS_TEXT_CHARACTERS} characters.`);
   }
-  if (typeof input.voice !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(input.voice)) {
-    throw new Error('A valid prebuilt voice name is required.');
+  if (typeof input.voice !== 'string' || !GEMINI_PREBUILT_VOICES.has(input.voice)) {
+    throw new Error('A supported Gemini prebuilt voice name is required.');
   }
   const languageCode = input.languageCode?.trim();
   if (languageCode !== undefined && !/^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8}){0,2}$/.test(languageCode)) {

@@ -10,6 +10,20 @@ This project operates strictly in **Free Mode** with **$0.00 paid AI usage**:
 - **Free Mode model allowlist**: `gemini-4-hydrogen` and optional self-hosted `local-llm` (`LOCAL_LLM_BASE_URL`). The allowlist does not prove model entitlement; `gemini-4-hydrogen` access remains unverified against the user's project credentials. Paid-only models are blocked.
 - **Honest Media Provider Handling**: No paid video/image/TTS/lip-sync provider is faked. Video production displays *"Video generation is currently unavailable because no working video provider is connected."* alongside prompt export and manual MP4 clip upload (`Episode_XX_Scene_XX_Clip_XXX.mp4`).
 
+## Local Urdu Speech Runtime
+
+The Docker image includes the pinned Nawa CPU runtime (MIT-licensed source and model). The small ONNX model is fetched from Hugging Face on first synthesis and cached under `/app/data/huggingface`; no hosted inference API or paid key is used. Nawa currently supplies two base speakers (female and male), not ten independently trained character voices. The Dastaan speech provider remains disabled until real Urdu sample listening, pronunciation, timing, and multi-character acceptance tests pass.
+
+For a local non-Docker setup, install Python 3.10+ and run:
+
+```bash
+python -m venv .venv-nawa
+. .venv-nawa/bin/activate
+pip install -r requirements-nawa.txt
+```
+
+The runtime is pinned to upstream commit `b4e6f07d163bcbec60b4fc4a329924215458aa05`. Model and code license: MIT. Model limitations include formal-Urdu bias, weak short-vowel handling, dropped Latin-script words, and a weaker male voice. See the [Nawa model card](https://huggingface.co/mahwizzzz/Nawa-TTS).
+
 ## Quick Start
 
 ```bash

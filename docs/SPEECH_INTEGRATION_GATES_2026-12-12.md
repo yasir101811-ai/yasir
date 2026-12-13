@@ -41,6 +41,12 @@ Status: partial server-side scaffolding exists; there is still no authenticated 
 - No image/video generation, lip-sync or persistent hosted storage is implied by this speech work.
 - No merge, deployment or change to `main` is authorized by this document.
 
+## Scope clarification: subtitles are not required
+
+- Subtitles and caption generation are explicitly out of scope and are not release acceptance criteria.
+- Keep spoken dialogue, per-character voice identity, scene-bound audio persistence, audio/video timing, lip-sync where a verified zero-cost provider exists, and final video export in scope.
+- Do not add subtitle-generation dependencies, paid services, or extra processing to the pipeline.
+
 ## User-required voice and daily video capacity acceptance gates
 
 The product requirement is a genuinely no-cost workflow that can produce at least 15–20 minutes of finished drama video per day, not merely a short TTS preview. This is a release requirement, not a promise that any currently researched free provider already meets it.

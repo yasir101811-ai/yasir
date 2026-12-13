@@ -63,7 +63,8 @@
     "test:job-routes-http": "tsx server/jobRoutes.http.test.ts",
     "test:project-export-http": "tsx server/projectExportAccess.http.test.ts",
     "test:character-voice-directions": "tsx src/lib/characterVoiceDirections.test.ts",
-    "test:speech-firestore-registration": "tsx server/providers/speechFirestoreRegistration.test.ts"
+    "test:speech-firestore-registration": "tsx server/providers/speechFirestoreRegistration.test.ts",
+    "test:speech-request-authorization": "tsx server/providers/speechRequestAuthorization.test.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

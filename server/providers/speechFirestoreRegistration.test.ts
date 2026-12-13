@@ -70,7 +70,7 @@ test('rejects duplicate assets and cross-owner Firestore records', async () => {
   });
   await assert.rejects(registerSpeechAssetInFirestore({
     ...input, metadata: { ...metadata, assetId: 'speech_2', fileName: 'speech_2.wav' },
-  }), /ownership verification failed/);
+  }), /ownership or record identity verification failed/);
 });
 
 test('rejects missing or mismatched Firestore document identity fields', async () => {

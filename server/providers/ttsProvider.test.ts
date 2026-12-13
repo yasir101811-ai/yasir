@@ -32,7 +32,8 @@ assert.deepEqual(validateSpeechRequest({ text: '  سلام دنیا  ', voice: '
 });
 assert.throws(() => validateSpeechRequest({ text: '', voice: 'Kore' }), /1 to 4000/);
 assert.throws(() => validateSpeechRequest({ text: 'x'.repeat(MAX_TTS_TEXT_CHARACTERS + 1), voice: 'Kore' }), /1 to 4000/);
-assert.throws(() => validateSpeechRequest({ text: 'hello', voice: '../bad' }), /voice name/);
+assert.throws(() => validateSpeechRequest({ text: 'hello', voice: '../bad' }), /supported Gemini prebuilt voice/);
+assert.throws(() => validateSpeechRequest({ text: 'hello', voice: 'Phoebe' }), /supported Gemini prebuilt voice/);
 assert.throws(() => validateSpeechRequest({ text: 'hello', voice: 'Kore', style: 'x'.repeat(201) }), /200 characters/);
 assert.throws(() => decodeVerifiedWav('not base64!'), /invalid base64/);
 assert.throws(() => decodeVerifiedWav(Buffer.from('not a wav').toString('base64')), /valid WAV/);

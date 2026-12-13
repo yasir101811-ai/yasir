@@ -110,9 +110,18 @@ The product requirement is a genuinely no-cost workflow that can produce at leas
 ## Controlled pitch variants for persistent Urdu character voices — 2026-12-13
 
 - User-approved fallback: 8–10 character voices may be somewhat similar, but each must remain perceptibly distinct, natural, and intelligible. Do not claim ten independent human-like speakers when using derived variants.
-- Preferred local candidate for pitch-controlled Urdu output: `steptu/tiny-voca-urdu`, whose official model card documents two Urdu base voices (`ur_male`, `ur_female`), CPU inference, and `speak_text(..., speed=..., pitch_shift=..., seed=...)`: https://huggingface.co/steptu/tiny-voca-urdu
+- Preferred local candidate for pitch-controlled Urdu output: `oddadmix/tiny-voca-urdu`, whose official model card documents two Urdu base voices (`ur_male`, `ur_female`), CPU inference, and `speak_text(..., speed=..., pitch_shift=..., seed=...)`: https://huggingface.co/oddadmix/tiny-voca-urdu
 - Nawa remains a possible alternative, but its model card documents two voices and speaking-pace control, not an exposed pitch-shift argument: https://huggingface.co/mahwizzzz/Nawa-TTS
 - Proposed ten-profile design: assign each permanent character a base voice and conservative pitch/speed/seed settings, plus an independent delivery direction. Persist those settings with the voice profile revision and reuse them unchanged across every scene and episode. Avoid extreme pitch changes; test variants side-by-side and reject any that sound metallic, cartoonish, or reduce Urdu intelligibility.
 - The tiny-voca model card reports CPU inference and 24 kHz output, but also states that Latin-script words are skipped and pronunciation relies on eSpeak NG. Its actual sound quality for conversational Pakistani Urdu, pitch-shift range, emotional delivery, throughput, and the exact runtime dependency/licence combination still require local integration and listening tests. The model has no hosted Inference Provider deployment, so do not treat a remote free endpoint as available.
 - No paid API, API key, card, billing activation, or external provider call is needed for local inference. This does not establish that the app's chosen hosting environment supplies free CPU time or durable storage.
 - Status: research/design only. No model weights downloaded, no adapter integrated, no audio generated, and Free Mode TTS remains disabled until end-to-end tests pass.
+
+
+## Age-aware voice profile choices — 2026-12-13
+
+- Added a persistent `voiceAgeCategory` field to character profiles: `child`, `teen`, `adult`, or `elder`. The Character Library creation form and Voice Studio editor expose explicit child and elder options with age-appropriate pitch/pace descriptions.
+- Local Urdu voice settings now treat age as the dominant acoustic cue: child uses a higher pitch and slightly quicker pace; elder uses a lower pitch and measured pace; teen and adult use intermediate/neutral settings. Character-direction variation is applied conservatively on top.
+- Pitch values use log-F0 units; the tiny-voca model documentation describes approximately 0.058 per semitone. Current age offsets are approximately +2.8 semitones for child and −2.6 semitones for elder before small character variation. These are initial engineering presets, not validated age-perception claims; native Urdu listening tests must tune them.
+- Age category is saved to Firestore, included in duplicate-project copying, checked against an allowlist in Firestore rules, and changes increment the permanent voice profile revision. Locked character profiles remain protected by existing rules.
+- The model itself is still not integrated or generating audio. The settings helper and tests do not establish actual sound quality or end-to-end synthesis. TTS remains disabled in Free Mode until model/runtime/legal and audio tests pass.

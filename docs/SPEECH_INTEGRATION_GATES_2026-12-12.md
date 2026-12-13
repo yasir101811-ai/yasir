@@ -90,3 +90,10 @@ The product requirement is a genuinely no-cost workflow that can produce at leas
 - Added a strict allowlist for the 30 documented prebuilt voice names so unsupported labels fail locally rather than making a provider request.
 - Tests now assert the documented request shape and reject unsupported voice names. This is mocked adapter validation only; no real API call or audio sample was generated.
 - Official reference: https://ai.google.dev/gemini-api/docs/speech-generation (single-speaker JavaScript example, voice options and supported-language table).
+
+## Character preset-to-provider mapping — 2026-12-13
+
+- Added a deterministic one-to-one mapping from the ten original character voice directions to ten allowlisted Gemini prebuilt voice IDs in `src/lib/characterVoiceDirections.ts`.
+- Character creation now stores the provider voice ID selected by the direction preset; editing an unlocked character's direction updates its provider voice reference together with the direction. Existing profile ID/revision management remains transactional in Firestore.
+- The mapping is a stable routing choice, not proof of ten distinct Pakistani Urdu speakers. The provider's Urdu language support, acoustic distinction, naturalness and no-cost account entitlement remain unverified. TTS stays disabled in Free Mode.
+- CI must pass before this integration is considered validated.

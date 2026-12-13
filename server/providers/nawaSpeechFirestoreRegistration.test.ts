@@ -21,7 +21,7 @@ function fixture(){
  episodeId:'episode_1',sceneId:'scene_1',characterId:'character_1',permanentCharacterCode:'CHAR_001',
  voiceProfileId:'voice_001',voiceProfileRevision:2,voice:'ur_male',language:'ur-PK',providerId:'nawa',
  modelId:'nawa-tts-onnx',mimeType:'audio/wav',fileName:'nawa_1.wav',byteSize:48,sha256:'a'.repeat(64),
- speakerIdentityKey:'b'.repeat(64),createdAt:new Date(0).toISOString()};
+ speakerIdentityKey:'1b14acf76388ce4bd2ddfc04dbe69e01f887ea8c81af624e54098f92123107f2',createdAt:new Date(0).toISOString()};
  return {db,records,metadata};
 }
 test('registers owner-scoped Nawa audio metadata as a ProjectAsset',async()=>{

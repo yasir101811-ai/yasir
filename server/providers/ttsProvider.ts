@@ -8,6 +8,7 @@ export interface SpeechRequest {
   text: string;
   voice: string;
   style?: string;
+  languageCode?: string;
 }
 
 export interface GeneratedSpeech {
@@ -39,11 +40,15 @@ export function validateSpeechRequest(input: SpeechRequest): SpeechRequest {
   if (typeof input.voice !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(input.voice)) {
     throw new Error('A valid prebuilt voice name is required.');
   }
+  const languageCode = input.languageCode?.trim() || 'ur-PK';
+  if (!/^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8}){0,2}$/.test(languageCode)) {
+    throw new Error('A valid BCP-47 language code is required.');
+  }
   const style = input.style?.trim();
   if (style !== undefined && style.length > 200) {
     throw new Error('Speech style must not exceed 200 characters.');
   }
-  return { text, voice: input.voice, ...(style ? { style } : {}) };
+  return { text, voice: input.voice, languageCode, ...(style ? { style } : {}) };
 }
 
 export function decodeVerifiedWav(base64: unknown): Buffer {
@@ -127,7 +132,7 @@ export async function generateGeminiSpeech(
     }],
     config: {
       responseModalities: ['AUDIO'],
-      speechConfig: { languageCode: 'ur-PK', voiceConfig: { voice: validated.voice } },
+      speechConfig: { languageCode: validated.languageCode, voiceConfig: { voice: validated.voice } },
     },
   });
   const audio = response.candidates?.[0]?.content?.parts?.find((part) => part.inlineData?.data)?.inlineData;

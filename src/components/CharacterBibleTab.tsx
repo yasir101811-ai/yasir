@@ -29,7 +29,7 @@ import {
   updateDramaProject,
 } from '../lib/firestoreService';
 import { PaidFeatureNotice } from './PaidFeatureNotice';
-import { CHARACTER_VOICE_DIRECTIONS, buildCharacterVoiceStyle } from '../lib/characterVoiceDirections';
+import { CHARACTER_VOICE_DIRECTIONS, buildCharacterVoiceStyle, getCharacterProviderVoice } from '../lib/characterVoiceDirections';
 
 interface Props {
   activeSection: 'story-bible' | 'characters' | 'identity-studio' | 'voice-studio';
@@ -95,7 +95,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
   const [voiceDirectionId, setVoiceDirectionId] = useState('warm-lead');
   const [voiceTone, setVoiceTone] = useState('Warm, measured dramatic Urdu cadence');
   const [voiceDeliveryStyle, setVoiceDeliveryStyle] = useState<VoiceDeliveryStyle>('calm');
-  const [voiceProviderRef, setVoiceProviderRef] = useState('human-actor-direct');
+  const [voiceProviderRef, setVoiceProviderRef] = useState(getCharacterProviderVoice('warm-lead'));
   const [voiceConsentVerified, setVoiceConsentVerified] = useState(false);
   const [rightsAuthorized, setRightsAuthorized] = useState(false);
   const [refFile, setRefFile] = useState<File | null>(null);
@@ -793,7 +793,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{isUrdu ? 'کردار کی مستقل آواز کا خاکہ' : 'Persistent Character Voice Direction'}</label>
-                <select value={voiceDirectionId} onChange={(e) => { const id = e.target.value; setVoiceDirectionId(id); const preset = CHARACTER_VOICE_DIRECTIONS.find((item) => item.id === id); if (preset) setVoiceDeliveryStyle(preset.delivery); }} className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-900 dark:text-slate-100">
+                <select value={voiceDirectionId} onChange={(e) => { const id = e.target.value; setVoiceDirectionId(id); const preset = CHARACTER_VOICE_DIRECTIONS.find((item) => item.id === id); if (preset) { setVoiceDeliveryStyle(preset.delivery); setVoiceProviderRef(getCharacterProviderVoice(id)); } }} className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-900 dark:text-slate-100">
                   {CHARACTER_VOICE_DIRECTIONS.map((direction) => <option key={direction.id} value={direction.id}>{direction.label}</option>)}
                 </select>
                 <p className="mt-1 text-[10px] text-slate-500">{isUrdu ? 'یہ خاکہ کردار کے ساتھ محفوظ ہوگا؛ اصل آواز کا فرق آڈیو ٹیسٹ کے بعد ہی ثابت ہوگا۔' : 'Saved with the character; actual acoustic distinction still requires audio testing.'}</p>
@@ -1477,7 +1477,7 @@ const VoiceRowEditor: React.FC<{
             setSaving(true);
             try {
               await onSave({
-                ...(character.continuityLocked ? {} : { voiceProfileName: voiceName }),
+                ...(character.continuityLocked ? {} : { voiceProfileName: voiceName, voiceProviderRef: getCharacterProviderVoice(directionId) }),
                 voiceTone: [buildCharacterVoiceStyle(directionId), tone.trim()].filter(Boolean).join(' ').slice(0, 400),
                 voiceDeliveryStyle: style,
                 voiceConsentVerified: consent,

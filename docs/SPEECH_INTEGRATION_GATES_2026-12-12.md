@@ -236,3 +236,10 @@ A source-level trace was completed from the current provider adapter through job
 - Request validation now rejects a non-string style value with a controlled validation error instead of allowing an untrusted runtime value to cause a TypeError.
 - Added regression coverage for non-text style values and styles longer than the documented 200-character limit.
 - This validation change does not enable a speech provider or change Free Mode availability.
+
+
+## Enforce consistent dialogue WAV layout — 2026-12-13
+
+- Provider-neutral speech output now requires mono audio so dialogue assets have a consistent channel layout across scenes and episodes.
+- IEEE-float WAV output is accepted only with 32-bit samples; PCM remains subject to the structural WAV validator.
+- Added regression cases for stereo dialogue output and malformed 16-bit IEEE-float output. These checks do not represent an actual provider run or a generated Urdu sample.

@@ -29,7 +29,6 @@ function wav(): Buffer {
 assert.deepEqual(validateSpeechRequest({ text: '  سلام دنیا  ', voice: 'Kore' }), {
   text: 'سلام دنیا',
   voice: 'Kore',
-  languageCode: 'ur-PK',
 });
 assert.throws(() => validateSpeechRequest({ text: '', voice: 'Kore' }), /1 to 4000/);
 assert.throws(() => validateSpeechRequest({ text: 'x'.repeat(MAX_TTS_TEXT_CHARACTERS + 1), voice: 'Kore' }), /1 to 4000/);
@@ -67,11 +66,11 @@ assert.equal(generated.model, 'gemini-3.8-flash-tts');
 assert.deepEqual(generated.bytes, expected);
 assert.ok(captured && typeof captured === 'object');
 assert.equal((captured as { model: string }).model, 'gemini-3.8-flash-tts');
-const request = captured as { contents: Array<{ parts: Array<{ text: string; speechMetadata?: { style: string } }> }>; config: { responseModalities: string[]; speechConfig: { languageCode: string; voiceConfig: { voice: string } } } };
+const request = captured as { contents: Array<{ parts: Array<{ text: string; speechMetadata?: { style: string } }> }>; config: { responseModalities: string[]; speechConfig: { languageCode?: string; voiceConfig: { voice: string } } } };
 assert.equal(request.contents[0].parts[0].text, 'السلام علیکم');
 assert.equal(request.contents[0].parts[0].speechMetadata?.style, 'warm and calm');
 assert.deepEqual(request.config.responseModalities, ['AUDIO']);
-assert.equal(request.config.speechConfig.languageCode, 'ur-PK');
+assert.equal(request.config.speechConfig.languageCode, undefined);
 assert.equal(request.config.speechConfig.voiceConfig.voice, 'Kore');
 
 await assert.rejects(

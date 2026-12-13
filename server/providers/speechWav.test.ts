@@ -26,4 +26,8 @@ const wrongByteRate = Buffer.from(valid); wrongByteRate.writeUInt32LE(7_999, 28)
 assert.throws(() => decodeVerifiedWav(wrongByteRate.toString('base64')), /WAV/);
 const missingData = Buffer.from(valid); missingData.write('JUNK', 36, 'ascii');
 assert.throws(() => decodeVerifiedWav(missingData.toString('base64')), /WAV/);
+const duplicateFormat = Buffer.from(valid); duplicateFormat.write('fmt ', 36, 'ascii');
+assert.throws(() => decodeVerifiedWav(duplicateFormat.toString('base64')), /format chunk/);
+const trailingByte = Buffer.concat([valid, Buffer.from([0])]); trailingByte.writeUInt32LE(trailingByte.length - 8, 4);
+assert.throws(() => decodeVerifiedWav(trailingByte.toString('base64')), /WAV/);
 console.log('Provider-neutral WAV validation tests passed.');

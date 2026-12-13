@@ -35,7 +35,7 @@ export function buildSpeakerIdentityKey(
     String(voiceProfileRevision),
     voice,
     language.toLowerCase(),
-  ].join('\\u001f');
+  ].join('\u001f');
   return crypto.createHash('sha256').update(identityMaterial).digest('hex');
 }
 

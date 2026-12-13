@@ -75,7 +75,7 @@ export function getProviderMatrix(): ProviderStatus[] {
     {
       id: 'tts-provider',
       modality: 'tts',
-      name: 'Gemini Free-Tier TTS Candidate (Urdu support unverified)',
+      name: 'Gemini TTS Candidate (pricing, access & Urdu unverified)',
       configured: Boolean(localTtsUrl || hasGeminiKey),
       connected: false,
       freeTierEligible: false,
@@ -83,8 +83,8 @@ export function getProviderMatrix(): ProviderStatus[] {
       statusMessage: localTtsUrl
         ? `Custom local TTS endpoint configured at ${localTtsUrl}; no compatible Urdu generation test has verified it.`
         : hasGeminiKey
-          ? 'Gemini 3.8 Flash TTS is listed with free standard-tier pricing, but API access and Urdu language quality/support have not been verified for this account. No audio generation is connected yet.'
-          : 'Gemini 3.8 Flash TTS is listed with free standard-tier pricing. Configure GEMINI_API_KEY, then verify account access and Urdu output before enabling voice generation.',
+          ? 'Gemini 3.8 Flash TTS candidate detected. Pricing, account access, and Urdu language quality/support are not verified for this account. Automatic voice generation remains disabled.'
+          : 'Gemini 3.8 Flash TTS is only a candidate. Pricing, account access, and Urdu language quality/support are not verified. Do not enable voice generation until zero-cost eligibility and real Urdu audio are tested.',
       hardwareNote: 'Cloud TTS candidate; no local GPU required. Urdu support and speaker consistency require real-audio acceptance tests.',
     },
     {

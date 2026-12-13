@@ -15,11 +15,17 @@ export interface SpeechJobRequest {
   text: string;
   voice: string;
   style?: string;
+  providerId?: string;
+  modelId?: string;
 }
 
 export interface ValidatedSpeechJobRequest extends SpeechJobRequest {
+  providerId: 'gemini';
+  modelId: 'gemini-3.8-flash-tts';
   speakerIdentityKey: string;
 }
+
+const APPROVED_SPEECH_BACKENDS = new Map([['gemini', new Set(['gemini-3.8-flash-tts'])]]);
 
 /** Episode/scene IDs are deliberately excluded so locked character voices remain stable across episodes. */
 export function buildSpeakerIdentityKey(
@@ -73,6 +79,12 @@ export function validateSpeechJobRequest(input: unknown): ValidatedSpeechJobRequ
   if (typeof value.language !== 'string' || !LANGUAGE_TAG.test(value.language)) {
     throw new Error('A valid BCP-47 language tag is required.');
   }
+  const providerId = value.providerId ?? 'gemini';
+  const modelId = value.modelId ?? 'gemini-3.8-flash-tts';
+  if (typeof providerId !== 'string' || typeof modelId !== 'string'
+    || !APPROVED_SPEECH_BACKENDS.get(providerId)?.has(modelId)) {
+    throw new Error('Speech provider or model is not approved for this runtime.');
+  }
   const speech: SpeechRequest = validateSpeechRequest({
     text: value.text as string,
     voice: value.voice as string,
@@ -84,6 +96,8 @@ export function validateSpeechJobRequest(input: unknown): ValidatedSpeechJobRequ
     value.voiceProfileRevision!,
     speech.voice,
     value.language,
+    providerId,
+    modelId,
   );
   return {
     projectId: value.projectId!,
@@ -94,6 +108,8 @@ export function validateSpeechJobRequest(input: unknown): ValidatedSpeechJobRequ
     voiceProfileRevision: value.voiceProfileRevision!,
     language: value.language,
     ...speech,
+    providerId: providerId as 'gemini',
+    modelId: modelId as 'gemini-3.8-flash-tts',
     speakerIdentityKey,
   };
 }

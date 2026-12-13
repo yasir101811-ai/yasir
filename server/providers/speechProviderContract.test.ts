@@ -25,6 +25,8 @@ assert.deepEqual(validateSpeechProviderRequest({
 assert.throws(() => validateSpeechProviderRequest({ text: '', voiceId: 'ur_female', language: 'ur-PK' }), /Speech text/);
 assert.throws(() => validateSpeechProviderRequest({ text: 'سلام', voiceId: '../voice', language: 'ur-PK' }), /voice ID/);
 assert.throws(() => validateSpeechProviderRequest({ text: 'سلام', voiceId: 'ur_female', language: 'Urdu' }), /BCP-47/);
+assert.throws(() => validateSpeechProviderRequest({ text: 'سلام', voiceId: 'ur_female', language: 'ur-PK', style: 12 as unknown as string }), /must be text/);
+assert.throws(() => validateSpeechProviderRequest({ text: 'سلام', voiceId: 'ur_female', language: 'ur-PK', style: 'x'.repeat(201) }), /200 characters/);
 
 const adapter: SpeechProviderAdapter = {
   providerId: 'test-local', modelId: 'test-urdu-1', outputMimeType: 'audio/wav',

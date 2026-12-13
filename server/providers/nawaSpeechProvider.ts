@@ -10,9 +10,9 @@ export const NAWA_VOICE_IDS = Object.freeze(['ur_female', 'ur_male'] as const);
 const MAX_TEXT_CHARACTERS = 1_000;
 const DEFAULT_TIMEOUT_MS = 120_000;
 
-type WorkerRunner = (input: { text: string; speaker: 'female' | 'male' }) => Promise<Buffer>;
+type WorkerRunner = (input: { text: string; speaker: 'female' | 'male'; pace: number }) => Promise<Buffer>;
 
-function runNawaWorker(input: { text: string; speaker: 'female' | 'male' }): Promise<Buffer> {
+function runNawaWorker(input: { text: string; speaker: 'female' | 'male'; pace: number }): Promise<Buffer> {
   const python = process.env.NAWA_PYTHON?.trim() || 'python3';
   const workerPath = process.env.NAWA_WORKER_PATH?.trim()
     || path.join(process.cwd(), 'server', 'providers', 'nawa_tts_worker.py');
@@ -91,7 +91,11 @@ export function createNawaSpeechProviderAdapter(runner: WorkerRunner = runNawaWo
       const speaker = request.voiceId === 'ur_female' ? 'female'
         : request.voiceId === 'ur_male' ? 'male' : null;
       if (!speaker) throw new Error('Nawa voice must be ur_female or ur_male.');
-      const bytes = await runner({ text: request.text.trim(), speaker });
+      const pace = request.pace ?? 1;
+      if (typeof pace !== 'number' || !Number.isFinite(pace) || pace < 0.88 || pace > 1.08) {
+        throw new Error('Nawa speaking pace must be between 0.88 and 1.08.');
+      }
+      const bytes = await runner({ text: request.text.trim(), speaker, pace });
       if (!Buffer.isBuffer(bytes) || bytes.length < 44 || bytes.length > MAX_SPEECH_AUDIO_BYTES) {
         throw new Error('Nawa returned an invalid or oversized WAV file.');
       }

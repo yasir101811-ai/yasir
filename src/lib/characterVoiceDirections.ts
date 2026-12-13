@@ -38,3 +38,27 @@ export function buildCharacterVoiceStyle(id: string, sceneEmotion?: string): str
   const suffix = emotion ? ` Scene emotion: ${emotion}; express it without changing the character's underlying voice identity.` : '';
   return (direction.instruction + suffix).slice(0, 200);
 }
+
+/**
+ * Stable provider voice references for character profiles. These are only
+ * routing identifiers: they do not certify Urdu support or acoustic quality.
+ * Keep a character's selected direction unchanged across every episode.
+ */
+export const CHARACTER_PROVIDER_VOICE_MAP: Readonly<Record<string, string>> = {
+  'warm-lead': 'Kore',
+  'deep-authority': 'Charon',
+  'bright-youth': 'Puck',
+  'soft-sensitive': 'Aoede',
+  'firm-command': 'Fenrir',
+  'quick-witty': 'Zephyr',
+  'restrained-sad': 'Leda',
+  'elder-wise': 'Orus',
+  'energetic-bold': 'Algieba',
+  'cool-observer': 'Schedar',
+};
+
+export function getCharacterProviderVoice(directionId: string): string {
+  const voice = CHARACTER_PROVIDER_VOICE_MAP[directionId];
+  if (!voice) throw new Error('Unknown character voice direction.');
+  return voice;
+}

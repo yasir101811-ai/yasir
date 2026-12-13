@@ -72,7 +72,8 @@
     "test:nawa-speech-provider": "tsx server/providers/nawaSpeechProvider.test.ts",
     "test:character-voice-profile": "tsx server/providers/characterVoiceProfile.test.ts",
     "test:nawa-character-request": "tsx server/providers/nawaCharacterSpeechRequest.test.ts",
-    "test:nawa-character-execution": "tsx server/providers/nawaCharacterSpeechExecution.test.ts"
+    "test:nawa-character-execution": "tsx server/providers/nawaCharacterSpeechExecution.test.ts",
+    "test:nawa-character-asset-storage": "tsx server/providers/nawaCharacterSpeechAssetStorage.test.ts"
   },
   "dependencies": {
     "@soundtouchjs/audio-worklet": "2.1.1",

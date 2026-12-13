@@ -319,7 +319,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
           relationships: charRelations.trim(),
           voiceProfileName: voiceProfileName.trim(),
           voiceAgeCategory: voiceAgeCategory === 'auto' ? inferVoiceAgeCategory(charAge) : voiceAgeCategory,
-          voiceTone: [buildCharacterVoiceStyle(voiceDirectionId), buildAgeVoiceInstruction(voiceAgeCategory === 'auto' ? inferVoiceAgeCategory(charAge) : voiceAgeCategory), voiceTone.trim()].filter(Boolean).join(' ').slice(0, 400),
+          voiceTone: [buildCharacterVoiceStyle(voiceDirectionId), buildAgeVoiceInstruction(voiceAgeCategory === 'auto' ? inferVoiceAgeCategory(charAge) : voiceAgeCategory), voiceTone.trim()].filter(Boolean).join(' ').slice(0, 1_000),
           voiceDeliveryStyle,
           voiceProviderRef: voiceProviderRef.trim() || 'human-actor-direct',
           voiceConsentVerified,
@@ -963,6 +963,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
                 <input
                   type="text"
                   value={voiceTone}
+                  maxLength={1_000}
                   onChange={(e) => setVoiceTone(e.target.value)}
                   className="w-full text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-slate-900 dark:text-slate-100"
                 />
@@ -1520,7 +1521,7 @@ const VoiceRowEditor: React.FC<{
               await onSave({
                 ...(character.continuityLocked ? {} : { voiceProfileName: voiceName, voiceProviderRef: getCharacterProviderVoice(directionId) }),
                 voiceAgeCategory: resolvedAgeCategory,
-                voiceTone: [buildCharacterVoiceStyle(directionId), buildAgeVoiceInstruction(resolvedAgeCategory), tone.trim()].filter(Boolean).join(' ').slice(0, 400),
+                voiceTone: [buildCharacterVoiceStyle(directionId), buildAgeVoiceInstruction(resolvedAgeCategory), tone.trim()].filter(Boolean).join(' ').slice(0, 1_000),
                 voiceDeliveryStyle: style,
                 voiceConsentVerified: consent,
               });

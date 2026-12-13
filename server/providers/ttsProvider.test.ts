@@ -77,7 +77,7 @@ await assert.rejects(
   generateGeminiSpeech({ text: 'hello', voice: 'Kore' }, {
     interactions: { async create() { return { output_audio: { data: 'not base64!' } }; } },
   }),
-  /Unsupported TTS audio MIME type/,
+  /invalid base64 or oversized audio/,
 );
 
 console.log('TTS provider adapter tests passed (request bounds, base64/WAV verification, SDK request, and MIME rejection).');

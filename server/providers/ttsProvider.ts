@@ -40,15 +40,15 @@ export function validateSpeechRequest(input: SpeechRequest): SpeechRequest {
   if (typeof input.voice !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(input.voice)) {
     throw new Error('A valid prebuilt voice name is required.');
   }
-  const languageCode = input.languageCode?.trim() || 'ur-PK';
-  if (!/^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8}){0,2}$/.test(languageCode)) {
-    throw new Error('A valid BCP-47 language code is required.');
+  const languageCode = input.languageCode?.trim();
+  if (languageCode !== undefined && !/^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8}){0,2}$/.test(languageCode)) {
+    throw new Error('A valid BCP-47 language code is required when explicitly supplied.');
   }
   const style = input.style?.trim();
   if (style !== undefined && style.length > 200) {
     throw new Error('Speech style must not exceed 200 characters.');
   }
-  return { text, voice: input.voice, languageCode, ...(style ? { style } : {}) };
+  return { text, voice: input.voice, ...(languageCode ? { languageCode } : {}), ...(style ? { style } : {}) };
 }
 
 export function decodeVerifiedWav(base64: unknown): Buffer {
@@ -106,7 +106,7 @@ export function decodeVerifiedWav(base64: unknown): Buffer {
   return bytes;
 }
 
-/** Calls Gemini 3.8 TTS through generateContent with Urdu explicitly selected. Audio quality and identity still require live validation. */
+/** Calls Gemini 3.8 TTS through generateContent. Urdu is left to automatic language detection unless a supported locale is explicitly supplied. */
 export async function generateGeminiSpeech(
   request: SpeechRequest,
   client?: TtsGenerationClient,
@@ -132,7 +132,7 @@ export async function generateGeminiSpeech(
     }],
     config: {
       responseModalities: ['AUDIO'],
-      speechConfig: { languageCode: validated.languageCode, voiceConfig: { voice: validated.voice } },
+      speechConfig: { ...(validated.languageCode ? { languageCode: validated.languageCode } : {}), voiceConfig: { voice: validated.voice } },
     },
   });
   const audio = response.candidates?.[0]?.content?.parts?.find((part) => part.inlineData?.data)?.inlineData;

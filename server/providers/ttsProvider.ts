@@ -48,8 +48,8 @@ export function validateSpeechRequest(input: SpeechRequest): SpeechRequest {
     throw new Error('This Gemini TTS adapter relies on automatic language detection; explicit languageCode is not supported.');
   }
   const style = input.style?.trim();
-  if (style !== undefined && style.length > 200) {
-    throw new Error('Speech style must not exceed 200 characters.');
+  if (style !== undefined && style.length > 1_000) {
+    throw new Error('Speech style must not exceed 1000 characters.');
   }
   return { text, voice: input.voice, ...(style ? { style } : {}) };
 }

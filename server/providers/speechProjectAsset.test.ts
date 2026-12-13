@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildSpeechProjectAsset } from './speechProjectAsset.ts';
+import { buildSpeakerIdentityKey } from './speechJobContract.ts';
 import type { SpeechAssetMetadata } from './speechAssetStorage.ts';
 
 const metadata: SpeechAssetMetadata = {
   assetId: 'speech_123', projectId: 'project_1', ownerId: 'user_1',
   fileName: 'speech_123.wav', mimeType: 'audio/wav', byteSize: 1024,
-  sha256: 'a'.repeat(64), speakerIdentityKey: 'b'.repeat(64),
+  sha256: 'a'.repeat(64), speakerIdentityKey: buildSpeakerIdentityKey('CHAR-001', 'voice_001', 3, 'Kore', 'ur-PK'), voice: 'Kore',
   permanentCharacterCode: 'CHAR-001', voiceProfileId: 'voice_001',
   voiceProfileRevision: 3, episodeId: 'episode_1', sceneId: 'scene_2',
   language: 'ur-PK', model: 'gemini-3.8-flash-tts', createdAt: new Date(0).toISOString(),
@@ -55,6 +56,8 @@ test('rejects a scene that is not in the episode or lacks the permanent characte
 
 test('rejects malformed integrity metadata and marks AI output as not user-rights-attested', () => {
   assert.throws(() => buildSpeechProjectAsset({ ...metadata, sha256: 'bad' }, context), /integrity/);
+  assert.throws(() => buildSpeechProjectAsset({ ...metadata, voice: 'Puck' }, context), /integrity/);
+  assert.throws(() => buildSpeechProjectAsset({ ...metadata, speakerIdentityKey: 'b'.repeat(64) }, context), /integrity/);
   assert.throws(() => buildSpeechProjectAsset({ ...metadata, byteSize: 10 }, context), /integrity/);
   assert.equal(buildSpeechProjectAsset(metadata, context).rightsAuthorized, false);
 });

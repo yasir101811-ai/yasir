@@ -7,7 +7,7 @@ function wav(){const b=Buffer.alloc(46);b.write('RIFF',0,'ascii');b.writeUInt32L
 const audio:GeneratedSpeech={bytes:wav(),mimeType:'audio/wav',model:'gemini-3.8-flash-tts'};
 function savedAsset(assetId='asset_audio_1'){
  const request=validateSpeechJobRequest(input);
- return {assetId,metadata:{assetId,projectId:request.projectId,ownerId:'user_123',fileName:assetId+'.wav',mimeType:'audio/wav' as const,byteSize:wav().length,sha256:'b'.repeat(64),speakerIdentityKey:request.speakerIdentityKey,permanentCharacterCode:request.permanentCharacterCode,voiceProfileId:request.voiceProfileId,voiceProfileRevision:request.voiceProfileRevision,episodeId:request.episodeId,sceneId:request.sceneId,language:request.language,model:'gemini-3.8-flash-tts',createdAt:new Date(0).toISOString()}};
+ return {assetId,metadata:{assetId,projectId:request.projectId,ownerId:'user_123',fileName:assetId+'.wav',mimeType:'audio/wav' as const,byteSize:wav().length,sha256:'b'.repeat(64),speakerIdentityKey:request.speakerIdentityKey,permanentCharacterCode:request.permanentCharacterCode,voiceProfileId:request.voiceProfileId,voiceProfileRevision:request.voiceProfileRevision,voice:request.voice,episodeId:request.episodeId,sceneId:request.sceneId,language:request.language,model:'gemini-3.8-flash-tts',createdAt:new Date(0).toISOString()}};
 }
 {
  const events:string[]=[];const result=await executeSpeechJob(input,'speech:job_123:attempt:1',{
@@ -26,6 +26,7 @@ function savedAsset(assetId='asset_audio_1'){
  const events:string[]=[];await assert.rejects(executeSpeechJob(input,'speech:job_123:attempt:4',{reserveQuota:()=>{events.push('reserve');},commitQuota:()=>{events.push('commit');},releaseQuota:()=>{events.push('release');},generateSpeech:async()=>audio,persistAudio:async()=>{throw Error('disk full');}}),/disk full/);assert.deepEqual(events,['reserve','commit']);
 }
 await assert.rejects(executeSpeechJob(input,'speech:job_123:attempt:5',{reserveQuota:()=>{},commitQuota:()=>{},releaseQuota:()=>{},generateSpeech:async()=>({...audio,bytes:Buffer.from('not WAV')}),persistAudio:async()=>savedAsset('asset')}),/WAV/);
+await assert.rejects(executeSpeechJob(input,'speech:job_123:attempt:7',{reserveQuota:()=>{},commitQuota:()=>{},releaseQuota:()=>{},generateSpeech:async()=>audio,persistAudio:async()=>{const saved=savedAsset('asset');saved.metadata.voice='Puck';return saved;}}),/metadata that does not match/);
 await assert.rejects(executeSpeechJob(input,'speech:job_123:attempt:6',{reserveQuota:()=>{},commitQuota:()=>{},releaseQuota:()=>{},generateSpeech:async()=>audio,persistAudio:async()=>{const saved=savedAsset('asset');saved.metadata.projectId='other_project';return saved;}}),/metadata that does not match/);
 await assert.rejects(executeSpeechJob(input,'bad id',{reserveQuota:()=>{},commitQuota:()=>{},releaseQuota:()=>{},generateSpeech:async()=>audio,persistAudio:async()=>savedAsset('asset')}),/reservation ID/);
 console.log('Speech execution tests passed: quota ordering, WAV verification, and persisted asset metadata binding.');

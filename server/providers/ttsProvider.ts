@@ -101,7 +101,7 @@ export function decodeVerifiedWav(base64: unknown): Buffer {
   return bytes;
 }
 
-/** Calls Gemini TTS through the Interactions API. Urdu quality and voice identity are not inferred here. */
+/** Calls Gemini 3.8 TTS through generateContent with Urdu explicitly selected. Audio quality and identity still require live validation. */
 export async function generateGeminiSpeech(
   request: SpeechRequest,
   client?: TtsGenerationClient,
@@ -127,7 +127,7 @@ export async function generateGeminiSpeech(
     }],
     config: {
       responseModalities: ['AUDIO'],
-      speechConfig: { voiceConfig: { voice: validated.voice } },
+      speechConfig: { languageCode: 'ur-PK', voiceConfig: { voice: validated.voice } },
     },
   });
   const audio = response.candidates?.[0]?.content?.parts?.find((part) => part.inlineData?.data)?.inlineData;

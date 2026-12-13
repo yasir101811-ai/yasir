@@ -54,6 +54,13 @@ test('rejects a scene that is not in the episode or lacks the permanent characte
   }), /not bound/);
 });
 
+test('rejects unsafe filenames and invalid episode ordering', () => {
+  assert.throws(() => buildSpeechProjectAsset({ ...metadata, fileName: '../../outside.wav' }, context), /integrity/);
+  assert.throws(() => buildSpeechProjectAsset({ ...metadata, fileName: 'other.wav' }, context), /integrity/);
+  assert.throws(() => buildSpeechProjectAsset(metadata, { ...context, episode: { ...context.episode, episodeOrder: -1 } }), /identity is invalid/);
+  assert.throws(() => buildSpeechProjectAsset(metadata, { ...context, episode: { ...context.episode, episodeNumber: 0 } }), /identity is invalid/);
+});
+
 test('rejects malformed integrity metadata and marks AI output as not user-rights-attested', () => {
   assert.throws(() => buildSpeechProjectAsset({ ...metadata, sha256: 'bad' }, context), /integrity/);
   assert.throws(() => buildSpeechProjectAsset({ ...metadata, voice: 'Puck' }, context), /integrity/);

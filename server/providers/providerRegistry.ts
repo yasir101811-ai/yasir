@@ -78,7 +78,7 @@ export function getProviderMatrix(): ProviderStatus[] {
       name: 'Gemini Free-Tier TTS Candidate (Urdu support unverified)',
       configured: Boolean(localTtsUrl || hasGeminiKey),
       connected: false,
-      freeTierEligible: true,
+      freeTierEligible: false,
       modelOrEndpoint: localTtsUrl || (hasGeminiKey ? 'gemini-3.8-flash-tts' : 'gemini-3.8-flash-tts (GEMINI_API_KEY required)'),
       statusMessage: localTtsUrl
         ? `Custom local TTS endpoint configured at ${localTtsUrl}; no compatible Urdu generation test has verified it.`

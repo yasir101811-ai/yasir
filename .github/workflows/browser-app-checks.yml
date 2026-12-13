@@ -48,6 +48,8 @@ jobs:
         run: npm run test:speech-wav
       - name: Test provider-neutral speech contract and real WAV capability metadata
         run: npm run test:speech-provider-contract
+      - name: Test opt-in offline Nawa Urdu speech adapter
+        run: npm run test:nawa-speech-provider
       - name: Test speech job contract and cross-episode speaker identity
         run: npm run test:speech-job-contract
       - name: Test speech job quota and verified WAV execution

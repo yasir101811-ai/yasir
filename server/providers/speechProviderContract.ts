@@ -8,6 +8,8 @@ export interface SpeechProviderRequest {
   text: string;
   voiceId: string;
   language: string;
+  /** Optional bounded model-native speaking pace; adapters may reject unsupported controls. */
+  pace?: number;
   style?: string;
 }
 
@@ -66,12 +68,15 @@ export function validateSpeechProviderRequest(input: SpeechProviderRequest): Spe
   if (typeof input.language !== 'string' || !/^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8}){0,2}$/.test(input.language)) {
     throw new Error('A valid BCP-47 language tag is required.');
   }
+  if (input.pace !== undefined && (typeof input.pace !== 'number' || !Number.isFinite(input.pace) || input.pace < 0.88 || input.pace > 1.08)) {
+    throw new Error('Speech pace must be between 0.88 and 1.08.');
+  }
   if (input.style !== undefined && typeof input.style !== 'string') {
     throw new Error('Speech style must be text when provided.');
   }
   const style = input.style?.trim();
   if (style !== undefined && style.length > MAX_SPEECH_STYLE_CHARACTERS) throw new Error(`Speech style must not exceed ${MAX_SPEECH_STYLE_CHARACTERS} characters.`);
-  return { text, voiceId: input.voiceId, language: input.language, ...(style ? { style } : {}) };
+  return { text, voiceId: input.voiceId, language: input.language, ...(input.pace === undefined ? {} : { pace: input.pace }), ...(style ? { style } : {}) };
 }
 
 /** Creates a closed registry from explicit policy and adapters; unknown or disabled engines fail closed. */

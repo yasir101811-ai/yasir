@@ -4,7 +4,7 @@ import path from 'node:path';
 import { ensureRealDirectoryTree } from '../assetFilesystem.ts';
 import { writeNewFileAtomic } from '../atomicAssetFile.ts';
 import { decodeVerifiedWav, GEMINI_TTS_MODEL, MAX_TTS_AUDIO_BYTES } from './ttsProvider.ts';
-import type { ValidatedSpeechJobRequest } from './speechJobContract.ts';
+import { buildSpeakerIdentityKey, type ValidatedSpeechJobRequest } from './speechJobContract.ts';
 import type { GeneratedSpeech } from './ttsProvider.ts';
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
@@ -14,7 +14,7 @@ export interface SpeechAssetMetadata {
   assetId: string; projectId: string; ownerId: string; fileName: string;
   mimeType: 'audio/wav'; byteSize: number; sha256: string;
   speakerIdentityKey: string; permanentCharacterCode: string;
-  voiceProfileId: string; voiceProfileRevision: number; episodeId: string;
+  voiceProfileId: string; voiceProfileRevision: number; voice: string; episodeId: string;
   sceneId?: string; language: string; model: string; createdAt: string;
 }
 export interface SpeechAssetPersistenceResult { assetId: string; metadata: SpeechAssetMetadata; }
@@ -38,6 +38,7 @@ export function createOwnerScopedSpeechAssetPersister(options: SpeechAssetPersis
       || (request.sceneId !== undefined && !SAFE_ID.test(request.sceneId))
       || !SAFE_ID.test(request.permanentCharacterCode) || !SAFE_ID.test(request.voiceProfileId)
       || !/^[a-f0-9]{64}$/.test(request.speakerIdentityKey)
+      || request.speakerIdentityKey !== buildSpeakerIdentityKey(request.permanentCharacterCode, request.voiceProfileId, request.voiceProfileRevision, request.voice, request.language)
       || !Number.isSafeInteger(request.voiceProfileRevision) || request.voiceProfileRevision < 1
       || typeof request.language !== 'string' || !LANGUAGE_TAG.test(request.language)) {
       throw new Error('Speech asset identity metadata is invalid.');
@@ -68,6 +69,7 @@ export function createOwnerScopedSpeechAssetPersister(options: SpeechAssetPersis
       speakerIdentityKey: request.speakerIdentityKey,
       permanentCharacterCode: request.permanentCharacterCode,
       voiceProfileId: request.voiceProfileId, voiceProfileRevision: request.voiceProfileRevision,
+      voice: request.voice,
       episodeId: request.episodeId, ...(request.sceneId ? { sceneId: request.sceneId } : {}),
       language: request.language, model: audio.model, createdAt: new Date().toISOString(),
     };

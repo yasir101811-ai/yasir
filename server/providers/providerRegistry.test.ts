@@ -23,7 +23,7 @@ try {
   assert.match(unavailable.find((provider) => provider.id === 'video-provider')!.statusMessage, /no working video provider/i);
   const unavailableTts = unavailable.find((provider) => provider.id === 'tts-provider')!;
   assert.equal(unavailableTts.configured, false);
-  assert.equal(unavailableTts.freeTierEligible, true, 'official free-tier TTS pricing is a candidate, not proof of Urdu/account access');
+  assert.equal(unavailableTts.freeTierEligible, false, 'account access and Urdu output remain unverified, so eligibility must not be claimed');
   assert.equal(unavailableTts.connected, false);
   assert.match(unavailableTts.modelOrEndpoint, /gemini-3\.8-flash-tts/);
   assert.match(unavailableTts.statusMessage, /verify account access and Urdu output before enabling voice generation/i);

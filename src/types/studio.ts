@@ -18,6 +18,8 @@ export type JobStatus =
   | 'failed'
   | 'cancelled';
 
+export type VoiceAgeCategory = 'child' | 'teen' | 'adult' | 'elder';
+
 export type VoiceDeliveryStyle =
   | 'calm'
   | 'emotional'
@@ -155,6 +157,8 @@ export interface CharacterProfile {
   relationships?: string;
   characterDevelopment?: string;
   voiceProfileName: string;
+  /** Age-based acoustic direction saved with the permanent character voice. */
+  voiceAgeCategory?: VoiceAgeCategory;
   /** Stable project character voice identity reused across every episode. */
   voiceProfileId?: string;
   /** Incremented whenever the voice configuration changes. */

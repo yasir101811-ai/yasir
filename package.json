@@ -70,7 +70,8 @@
     "test:speech-provider-contract": "tsx server/providers/speechProviderContract.test.ts",
     "test:speech-wav": "tsx server/providers/speechWav.test.ts",
     "test:nawa-speech-provider": "tsx server/providers/nawaSpeechProvider.test.ts",
-    "test:character-voice-profile": "tsx server/providers/characterVoiceProfile.test.ts"
+    "test:character-voice-profile": "tsx server/providers/characterVoiceProfile.test.ts",
+    "test:nawa-character-request": "tsx server/providers/nawaCharacterSpeechRequest.test.ts"
   },
   "dependencies": {
     "@soundtouchjs/audio-worklet": "2.1.1",

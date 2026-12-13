@@ -31,6 +31,22 @@ assert.notEqual(
 );
 const nextEpisode = validateSpeechJobRequest({ ...base, episodeId: 'episode_20', sceneId: 'scene_8' });
 assert.equal(nextEpisode.speakerIdentityKey, first.speakerIdentityKey);
+assert.notEqual(
+  buildSpeakerIdentityKey('CHAR_001', 'voice_001', 1, 'Kore', 'ur-PK', 'nawa', 'nawa-tts-onnx'),
+  first.speakerIdentityKey,
+);
+assert.notEqual(
+  buildSpeakerIdentityKey('CHAR_001', 'voice_001', 1, 'Kore', 'ur-PK', 'gemini', 'different-model'),
+  first.speakerIdentityKey,
+);
+assert.equal(
+  buildSpeakerIdentityKey('CHAR_001', 'voice_001', 1, 'Kore', 'ur-PK', 'nawa', 'nawa-tts-onnx'),
+  buildSpeakerIdentityKey('CHAR_001', 'voice_001', 1, 'Kore', 'ur-PK', 'nawa', 'nawa-tts-onnx'),
+);
+assert.throws(
+  () => buildSpeakerIdentityKey('CHAR_001', 'voice_001', 1, 'Kore', 'ur-PK', 'Bad Provider', 'nawa-tts-onnx'),
+  /provider identity/,
+);
 const changedRevision = validateSpeechJobRequest({ ...base, voiceProfileRevision: 2 });
 assert.notEqual(changedRevision.speakerIdentityKey, first.speakerIdentityKey);
 assert.throws(() => validateSpeechJobRequest({ ...base, permanentCharacterCode: '../other' }), /permanentCharacterCode/);

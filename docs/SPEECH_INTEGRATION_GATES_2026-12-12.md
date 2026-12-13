@@ -229,3 +229,10 @@ A source-level trace was completed from the current provider adapter through job
 - Provider-neutral output validation now compares the actual WAV sample rate with the approved adapter capability. A provider cannot pass by merely reporting the expected sample rate in JSON while returning audio encoded at a different rate.
 - Added a regression test using a valid WAV encoded at 8 kHz while the test adapter claims 22.05 kHz; the output is rejected. The provider-neutral contract test is now included in the CI workflow.
 - This is an integrity safeguard only. No local speech model is installed or enabled, and Free Mode voice generation remains unavailable until licensing, target-host runtime, real Pakistani Urdu samples and end-to-end authorization/playback all pass.
+
+
+## Reject malformed voice-style input before provider work — 2026-12-13
+
+- Request validation now rejects a non-string style value with a controlled validation error instead of allowing an untrusted runtime value to cause a TypeError.
+- Added regression coverage for non-text style values and styles longer than the documented 200-character limit.
+- This validation change does not enable a speech provider or change Free Mode availability.

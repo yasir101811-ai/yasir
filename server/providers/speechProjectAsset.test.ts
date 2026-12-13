@@ -17,7 +17,7 @@ const context = {
   character: {
     id: 'character_1', projectId: 'project_1', ownerId: 'user_1',
     permanentCharacterCode: 'CHAR-001', voiceProfileId: 'voice_001',
-    voiceProfileRevision: 3, voiceConsentVerified: true,
+    voiceProfileRevision: 3, voiceProviderRef: 'Kore', voiceConsentVerified: true,
   },
   episode: {
     id: 'episode_1', projectId: 'project_1', ownerId: 'user_1',
@@ -44,6 +44,7 @@ test('rejects owner, project, episode, and voice identity mismatches', () => {
   assert.throws(() => buildSpeechProjectAsset({ ...metadata, ownerId: 'other' }, context), /owner, project, or episode/);
   assert.throws(() => buildSpeechProjectAsset(metadata, { ...context, character: { ...context.character, voiceProfileRevision: 2 } }), /voice identity/);
   assert.throws(() => buildSpeechProjectAsset(metadata, { ...context, character: { ...context.character, voiceConsentVerified: false } }), /voice identity/);
+  assert.throws(() => buildSpeechProjectAsset(metadata, { ...context, character: { ...context.character, voiceProviderRef: 'Puck' } }), /voice identity/);
   assert.throws(() => buildSpeechProjectAsset({ ...metadata, episodeId: 'other_episode' }, context), /owner, project, or episode/);
 });
 
@@ -63,7 +64,7 @@ test('rejects unsafe filenames and invalid episode ordering', () => {
 
 test('rejects malformed integrity metadata and marks AI output as not user-rights-attested', () => {
   assert.throws(() => buildSpeechProjectAsset({ ...metadata, sha256: 'bad' }, context), /integrity/);
-  assert.throws(() => buildSpeechProjectAsset({ ...metadata, voice: 'Puck' }, context), /integrity/);
+  assert.throws(() => buildSpeechProjectAsset({ ...metadata, voice: 'Puck' }, context), /voice identity/);
   assert.throws(() => buildSpeechProjectAsset({ ...metadata, speakerIdentityKey: 'b'.repeat(64) }, context), /integrity/);
   assert.throws(() => buildSpeechProjectAsset({ ...metadata, byteSize: 10 }, context), /integrity/);
   assert.throws(() => buildSpeechProjectAsset({ ...metadata, language: 'not a language' }, context), /identity is invalid/);

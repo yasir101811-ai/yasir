@@ -5,7 +5,7 @@ import { GEMINI_TTS_MODEL, MAX_TTS_AUDIO_BYTES } from './ttsProvider.ts';
 
 interface SpeechCharacterRecord {
   id: string; projectId: string; ownerId: string; permanentCharacterCode: string;
-  voiceProfileId?: string; voiceProfileRevision?: number; voiceConsentVerified?: boolean;
+  voiceProfileId?: string; voiceProfileRevision?: number; voiceProviderRef?: string; voiceConsentVerified?: boolean;
 }
 interface SpeechSceneRecord { sceneId?: string; sceneOrder?: number; sceneNumber?: number; characterCodes?: string[]; }
 interface SpeechEpisodeRecord {
@@ -39,6 +39,7 @@ export function buildSpeechProjectAsset(
     || typeof context.character.ownerId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(context.character.ownerId)
     || typeof context.character.permanentCharacterCode !== 'string' || !/^[A-Z0-9-]{3,32}$/.test(context.character.permanentCharacterCode)
     || typeof context.character.voiceProfileId !== 'string' || !/^voice_[A-Za-z0-9_-]{1,120}$/.test(context.character.voiceProfileId)
+    || typeof context.character.voiceProviderRef !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(context.character.voiceProviderRef)
     || !Number.isSafeInteger(context.character.voiceProfileRevision) || context.character.voiceProfileRevision! < 1
     || typeof context.episode.id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(context.episode.id)
     || typeof context.episode.projectId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(context.episode.projectId)
@@ -71,6 +72,7 @@ export function buildSpeechProjectAsset(
   if (metadata.permanentCharacterCode !== character.permanentCharacterCode
     || metadata.voiceProfileId !== character.voiceProfileId
     || metadata.voiceProfileRevision !== character.voiceProfileRevision
+    || metadata.voice !== character.voiceProviderRef
     || character.voiceConsentVerified !== true) {
     throw new Error('Speech character voice identity or verified voice consent does not match.');
   }

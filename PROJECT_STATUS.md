@@ -1,3 +1,15 @@
+## Latest engineering update — 2026-12-13 (persistent provider voice identity guard)
+
+- Added deterministic provider voice references for all ten character voice-direction presets. Character creation saves the mapped provider voice; editing an unlocked character's direction updates the provider reference with the direction while preserving the transactional voice-profile revision mechanism.
+- Hardened server-side speech asset registration: the registered WAV's provider voice must exactly match the trusted Firestore character profile's `voiceProviderRef`, in addition to the existing character code, voice profile ID/revision, consent, scene membership, owner, project, episode, and WAV integrity checks. A mismatched voice is rejected.
+- Added a regression test for a provider voice mismatch.
+- CI run [#1502](https://github.com/yasir101811-ai/yasir/actions/runs/49111671872) had completed steps 1–36 successfully when inspected; Firestore emulator and later checks were still running. This run tests the earlier voice-mapping/documentation commit, not the latest guard.
+- CI run [#1503](https://github.com/yasir101811-ai/yasir/actions/runs/49111825755) was pending for the latest server guard and regression test; no success is claimed yet.
+- These are code and mocked-test safeguards only. No live Urdu TTS, real acoustic distinction, free account entitlement, or complete audio/video workflow has been verified. Speech generation remains unavailable in Free Mode.
+- PR #1 remains Draft and unmerged; `main` untouched. No paid service, billing activation, merge, or deployment.
+
+---
+
 ## Latest verification — 2026-12-12 (CI #1422: async job-route error handling)
 
 - Tested commit: `aec2fbc4b11001c46ec571743611589b1a90ad47` on `audit/production-readiness-2026-12-11`.

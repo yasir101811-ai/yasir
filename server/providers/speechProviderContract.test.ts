@@ -77,4 +77,23 @@ assert.throws(() => validateSpeechProviderOutput({ ...valid, bytes: wav(22_050, 
 assert.throws(() => validateSpeechProviderOutput({ ...valid, bytes: wav(22_050, 1, 3, 16) }, {
   providerId: 'test-local', modelId: 'test-urdu-1', sampleRateHz: 22_050,
 }), /32-bit/);
+const validFloat32 = {
+  ...valid,
+  bytes: wav(22_050, 1, 3, 32),
+};
+assert.equal(validateSpeechProviderOutput(validFloat32, {
+  providerId: 'test-local', modelId: 'test-urdu-1', sampleRateHz: 22_050,
+}), validFloat32);
+const validPcm16 = {
+  ...valid,
+  bytes: wav(22_050, 1, 1, 16),
+};
+assert.equal(validateSpeechProviderOutput(validPcm16, {
+  providerId: 'test-local', modelId: 'test-urdu-1', sampleRateHz: 22_050,
+}), validPcm16);
+assert.throws(() => validateSpeechProviderOutput({
+  ...valid, bytes: wav(22_050, 1, 3, 64),
+}, {
+  providerId: 'test-local', modelId: 'test-urdu-1', sampleRateHz: 22_050,
+}), /unsupported|incomplete/);
 console.log('Provider-neutral speech contract tests passed (closed allowlist, adapter capability matching, and output identity checks).');

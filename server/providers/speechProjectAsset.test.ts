@@ -73,3 +73,14 @@ test('rejects malformed integrity metadata and marks AI output as not user-right
   assert.throws(() => buildSpeechProjectAsset({ ...metadata, sceneId: '../scene' }, context), /identity is invalid/);
   assert.equal(buildSpeechProjectAsset(metadata, context).rightsAuthorized, false);
 });
+
+test('fails closed for malformed Firestore registration context', () => {
+  assert.throws(() => buildSpeechProjectAsset(metadata, { ...context, character: null } as never), /registration identity is invalid/);
+  assert.throws(() => buildSpeechProjectAsset(metadata, { ...context, episode: null } as never), /registration identity is invalid/);
+  assert.throws(() => buildSpeechProjectAsset(metadata, {
+    ...context, episode: { ...context.episode, scenes: [null] },
+  } as never), /registration identity is invalid/);
+  assert.throws(() => buildSpeechProjectAsset(metadata, {
+    ...context, character: { ...context.character, id: '../other-project' },
+  }), /registration identity is invalid/);
+});

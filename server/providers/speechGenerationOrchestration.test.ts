@@ -78,7 +78,7 @@ function dependencies(overrides: Partial<Pick<SpeechGenerationOrchestrationDepen
     generateAndRegisterSpeech(input, 'speech:job_123:attempt:3', 'character_1', deps),
     /Asset files were retained for recovery/,
   );
-  assert.deepEqual(events, ['reserve', 'commit', 'generate', 'persist', 'register', 'cleanup']);
+  assert.deepEqual(events, ['authorize', 'reserve', 'commit', 'generate', 'persist', 'register', 'cleanup']);
 }
 {
   const { deps, events } = dependencies({ ownerId: 'other_user' });

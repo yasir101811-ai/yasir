@@ -1,11 +1,11 @@
 import type { CharacterProfile } from '../types/studio';
 
 export type VoiceProfileRevisionInput = Pick<CharacterProfile,
-  'id' | 'voiceProfileId' | 'voiceProfileRevision' | 'voiceProfileName' | 'voiceAgeCategory' | 'voicePitchSemitones' | 'voicePlaybackRate' | 'voicePitchSemitones' | 'voicePlaybackRate' |
+  'id' | 'voiceProfileId' | 'voiceProfileRevision' | 'voiceProfileName' | 'voiceAgeCategory' | 'voicePitchSemitones' | 'voicePlaybackRate' |
   'voiceTone' | 'voiceDeliveryStyle' | 'voiceProviderRef' | 'voiceConsentVerified'
 >;
 export type VoiceProfileRevisionUpdates = Partial<Pick<CharacterProfile,
-  'voiceProfileName' | 'voiceAgeCategory' | 'voiceTone' | 'voiceDeliveryStyle' | 'voiceProviderRef' | 'voiceConsentVerified'
+  'voiceProfileName' | 'voiceAgeCategory' | 'voicePitchSemitones' | 'voicePlaybackRate' | 'voiceTone' | 'voiceDeliveryStyle' | 'voiceProviderRef' | 'voiceConsentVerified'
 >>;
 const VOICE_FIELDS = ['voiceProfileName', 'voiceAgeCategory', 'voicePitchSemitones', 'voicePlaybackRate', 'voiceTone', 'voiceDeliveryStyle', 'voiceProviderRef', 'voiceConsentVerified'] as const;
 

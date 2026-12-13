@@ -2,6 +2,7 @@
 import { MAX_SPEECH_AUDIO_BYTES, readVerifiedWavInfo } from './speechWav.ts';
 
 export const MAX_SPEECH_TEXT_CHARACTERS = 4_000;
+export const MAX_SPEECH_STYLE_CHARACTERS = 1_000;
 
 export interface SpeechProviderRequest {
   text: string;
@@ -69,7 +70,7 @@ export function validateSpeechProviderRequest(input: SpeechProviderRequest): Spe
     throw new Error('Speech style must be text when provided.');
   }
   const style = input.style?.trim();
-  if (style !== undefined && style.length > 200) throw new Error('Speech style must not exceed 200 characters.');
+  if (style !== undefined && style.length > MAX_SPEECH_STYLE_CHARACTERS) throw new Error(`Speech style must not exceed ${MAX_SPEECH_STYLE_CHARACTERS} characters.`);
   return { text, voiceId: input.voiceId, language: input.language, ...(style ? { style } : {}) };
 }
 

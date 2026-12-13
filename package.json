@@ -61,7 +61,8 @@
     "test:project-ownership": "tsx server/projectOwnership.test.ts",
     "test:job-project-access": "tsx server/jobProjectAccess.test.ts",
     "test:job-routes-http": "tsx server/jobRoutes.http.test.ts",
-    "test:project-export-http": "tsx server/projectExportAccess.http.test.ts"
+    "test:project-export-http": "tsx server/projectExportAccess.http.test.ts",
+    "test:character-voice-directions": "tsx src/lib/characterVoiceDirections.test.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

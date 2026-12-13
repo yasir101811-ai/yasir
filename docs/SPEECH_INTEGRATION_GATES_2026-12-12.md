@@ -5,7 +5,7 @@ Status: integration plan only; no live speech endpoint or Firestore registration
 
 ## Verified building blocks
 
-- `server/providers/ttsProvider.ts` validates request text/voice, bounds audio size, and structurally verifies returned WAV bytes. The Gemini Interactions adapter requires a server-side `GEMINI_API_KEY`; no key or live Urdu generation has been tested.
+- `server/providers/ttsProvider.ts` validates request text/voice, bounds audio size, and structurally verifies returned WAV bytes. Its adapter now uses the documented Gemini `models.generateContent` TTS request/response shape (`responseModalities: AUDIO`, `speechConfig.voiceConfig.voice`, and WAV `inlineData`). It still requires a server-side `GEMINI_API_KEY`; no key or live Urdu generation has been tested.
 - `server/providers/speechJobContract.ts` validates project/episode/scene IDs, permanent character code, voice profile ID and revision, language, voice and derives a stable speaker identity key.
 - `server/providers/speechJobExecution.ts` reserves and commits quota before provider invocation, does not refund an uncertain committed provider attempt, verifies WAV bytes again and delegates persistence.
 - `server/providers/speechAssetStorage.ts` writes WAV bytes and metadata under the authenticated owner/project directory after a fail-closed project-owner callback. It protects against asset-ID collisions and rolls back a newly written binary if metadata creation fails.
@@ -21,6 +21,7 @@ Status: integration plan only; no live speech endpoint or Firestore registration
 5. Speech generation is not a current text `JobType`; do not force TTS into the text-model allowlist or reuse text job billing semantics. A modality-specific job contract and durable queue/quota semantics are required before background execution.
 6. No browser UI currently creates a speech request, binds the result to a scene, or plays/downloads the generated result as a registered asset.
 7. No live provider request has verified Pakistani Urdu pronunciation, voice quality, consent handling, speaker stability, free-tier access or actual account entitlement.
+8. The documented Gemini 3.8 TTS multi-speaker request supports exactly two speakers per request; the 8–10 character requirement therefore needs separate stable per-character voice generation or a tested multi-pass assembly strategy, not one 8–10-speaker request. The official TTS guide does not list Urdu in its page text, so Urdu language quality/support remains an unverified live acceptance gate.
 
 ## Required safe implementation sequence
 
@@ -47,6 +48,7 @@ The product requirement is a genuinely no-cost workflow that can produce at leas
 ### Character voice design
 
 - Support 8–10 persistent character voice profiles.
+- Gemini 3.8 TTS documentation describes two-speaker maximum per multi-speaker request. Do not send 8–10 speakers in one call; generate per-character tracks or use tested two-speaker chunks while retaining permanent character-to-voice mapping.
 - Where only one suitable free base Urdu voice is available, allow carefully controlled derived variants (pitch, speaking rate, delivery/style and pauses) as a fallback, as the user accepts voices that may be somewhat similar.
 - Do not represent simple pitch/rate changes as fully distinct human speakers. Evaluate each profile with side-by-side listening; if profiles are too similar or sound artificial, keep the quality gate failed.
 - Store the resolved voice settings/profile revision per permanent character code and reuse the same profile in every scene and episode. Episode and scene IDs must not alter speaker identity.

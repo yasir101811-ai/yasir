@@ -53,10 +53,10 @@ let captured: unknown;
 const generated = await generateGeminiSpeech(
   { text: 'السلام علیکم', voice: 'Kore', style: 'warm and calm' },
   {
-    models: {
-      async generateContent(input: unknown) {
+    interactions: {
+      async create(input: unknown) {
         captured = input;
-        return { candidates: [{ content: { parts: [{ inlineData: { data: expected.toString('base64'), mimeType: 'audio/wav' } }] } }] };
+        return { output_audio: { data: expected.toString('base64') } };
       },
     },
   },
@@ -66,16 +66,16 @@ assert.equal(generated.model, 'gemini-3.8-flash-tts');
 assert.deepEqual(generated.bytes, expected);
 assert.ok(captured && typeof captured === 'object');
 assert.equal((captured as { model: string }).model, 'gemini-3.8-flash-tts');
-const request = captured as { contents: Array<{ parts: Array<{ text: string; speechMetadata?: { style: string } }> }>; config: { responseModalities: string[]; speechConfig: { languageCode?: string; voiceConfig: { voice: string } } } };
-assert.equal(request.contents[0].parts[0].text, 'السلام علیکم');
-assert.equal(request.contents[0].parts[0].speechMetadata?.style, 'warm and calm');
-assert.deepEqual(request.config.responseModalities, ['AUDIO']);
-assert.equal(request.config.speechConfig.languageCode, undefined);
-assert.equal(request.config.speechConfig.voiceConfig.voice, 'Kore');
+const request = captured as { model: string; input: Array<{ type: string; content: Array<{ type: string; text: string; annotations?: Array<{ type: string; style: string }> }> }>; response_format: { type: string }; generation_config: { speech_config: Array<{ voice: string }> } };
+assert.equal(request.input[0].type, 'user_input');
+assert.equal(request.input[0].content[0].text, 'السلام علیکم');
+assert.deepEqual(request.input[0].content[0].annotations, [{ type: 'speech_metadata', style: 'warm and calm' }]);
+assert.deepEqual(request.response_format, { type: 'audio' });
+assert.deepEqual(request.generation_config.speech_config, [{ voice: 'Kore' }]);
 
 await assert.rejects(
   generateGeminiSpeech({ text: 'hello', voice: 'Kore' }, {
-    models: { async generateContent() { return { candidates: [{ content: { parts: [{ inlineData: { data: wav().toString('base64'), mimeType: 'audio/mpeg' } }] } }] }; } },
+    interactions: { async create() { return { output_audio: { data: 'not base64!' } }; } },
   }),
   /Unsupported TTS audio MIME type/,
 );

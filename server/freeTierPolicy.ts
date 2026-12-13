@@ -78,9 +78,9 @@ export const STUDIO_FEATURES = {
   ai_voice_generation: {
     label: 'AI Urdu Voice-Over & Voice Cloning',
     availableInFreeMode: false,
-    message: UNAVAILABLE_IN_FREE_MODE_MSG,
+    message: 'No Urdu TTS provider has verified free, no-card access for this account. Automatic voice generation stays disabled until a real Urdu audio test and zero-cost eligibility check both pass.',
     freeAlternative:
-      'Extract Urdu dialogue scripts with speaker IDs & emotion cues, then attach manually recorded WAV/MP3 files.',
+      'Keep the permanent character voice profiles and dialogue/emotion cues; attach manually recorded WAV files until a verified zero-cost TTS provider is available.',
   },
   ai_lipsync: {
     label: 'AI Facial Lip-Sync',

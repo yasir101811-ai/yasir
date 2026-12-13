@@ -29,6 +29,9 @@ assert.deepEqual(validateSpeechProviderRequest({
 assert.throws(() => validateSpeechProviderRequest({ text: '', voiceId: 'ur_female', language: 'ur-PK' }), /Speech text/);
 assert.throws(() => validateSpeechProviderRequest({ text: 'سلام', voiceId: '../voice', language: 'ur-PK' }), /voice ID/);
 assert.throws(() => validateSpeechProviderRequest({ text: 'سلام', voiceId: 'ur_female', language: 'Urdu' }), /BCP-47/);
+assert.deepEqual(validateSpeechProviderRequest({ text: 'سلام', voiceId: 'ur_female', language: 'ur', pace: 0.92 }), { text: 'سلام', voiceId: 'ur_female', language: 'ur', pace: 0.92 });
+assert.throws(() => validateSpeechProviderRequest({ text: 'سلام', voiceId: 'ur_female', language: 'ur', pace: 0.87 }), /pace/);
+assert.throws(() => validateSpeechProviderRequest({ text: 'سلام', voiceId: 'ur_female', language: 'ur', pace: Number.NaN }), /pace/);
 assert.throws(() => validateSpeechProviderRequest({ text: 'سلام', voiceId: 'ur_female', language: 'ur-PK', style: 12 as unknown as string }), /must be text/);
 assert.equal(MAX_SPEECH_STYLE_CHARACTERS, 1_000);
 const longStyle = 'x'.repeat(MAX_SPEECH_STYLE_CHARACTERS);

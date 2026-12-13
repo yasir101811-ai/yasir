@@ -105,3 +105,14 @@ The product requirement is a genuinely no-cost workflow that can produce at leas
 - Character creation now stores the provider voice ID selected by the direction preset; editing an unlocked character's direction updates its provider voice reference together with the direction. Existing profile ID/revision management remains transactional in Firestore.
 - The mapping is a stable routing choice, not proof of ten distinct Pakistani Urdu speakers. The provider's Urdu language support, acoustic distinction, naturalness and no-cost account entitlement remain unverified. TTS stays disabled in Free Mode.
 - CI must pass before this integration is considered validated.
+
+
+## Controlled pitch variants for persistent Urdu character voices — 2026-12-13
+
+- User-approved fallback: 8–10 character voices may be somewhat similar, but each must remain perceptibly distinct, natural, and intelligible. Do not claim ten independent human-like speakers when using derived variants.
+- Preferred local candidate for pitch-controlled Urdu output: `steptu/tiny-voca-urdu`, whose official model card documents two Urdu base voices (`ur_male`, `ur_female`), CPU inference, and `speak_text(..., speed=..., pitch_shift=..., seed=...)`: https://huggingface.co/steptu/tiny-voca-urdu
+- Nawa remains a possible alternative, but its model card documents two voices and speaking-pace control, not an exposed pitch-shift argument: https://huggingface.co/mahwizzzz/Nawa-TTS
+- Proposed ten-profile design: assign each permanent character a base voice and conservative pitch/speed/seed settings, plus an independent delivery direction. Persist those settings with the voice profile revision and reuse them unchanged across every scene and episode. Avoid extreme pitch changes; test variants side-by-side and reject any that sound metallic, cartoonish, or reduce Urdu intelligibility.
+- The tiny-voca model card reports CPU inference and 24 kHz output, but also states that Latin-script words are skipped and pronunciation relies on eSpeak NG. Its actual sound quality for conversational Pakistani Urdu, pitch-shift range, emotional delivery, throughput, and the exact runtime dependency/licence combination still require local integration and listening tests. The model has no hosted Inference Provider deployment, so do not treat a remote free endpoint as available.
+- No paid API, API key, card, billing activation, or external provider call is needed for local inference. This does not establish that the app's chosen hosting environment supplies free CPU time or durable storage.
+- Status: research/design only. No model weights downloaded, no adapter integrated, no audio generated, and Free Mode TTS remains disabled until end-to-end tests pass.

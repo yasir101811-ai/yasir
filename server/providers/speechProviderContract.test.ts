@@ -7,6 +7,15 @@ import {
   type SpeechProviderAdapter,
 } from './speechProviderContract.ts';
 
+function wav(sampleRate: number) {
+  const bytes = Buffer.alloc(46);
+  bytes.write('RIFF', 0, 'ascii'); bytes.writeUInt32LE(38, 4); bytes.write('WAVE', 8, 'ascii');
+  bytes.write('fmt ', 12, 'ascii'); bytes.writeUInt32LE(16, 16); bytes.writeUInt16LE(1, 20);
+  bytes.writeUInt16LE(1, 22); bytes.writeUInt32LE(sampleRate, 24); bytes.writeUInt32LE(sampleRate, 28);
+  bytes.writeUInt16LE(1, 32); bytes.writeUInt16LE(8, 34); bytes.write('data', 36, 'ascii');
+  bytes.writeUInt32LE(2, 40); bytes[44] = 128; bytes[45] = 129;
+  return bytes;
+}
 assert.equal(SPEECH_PROVIDER_POLICY.every((entry) => !entry.enabled), true);
 const disabledRegistry = createSpeechProviderRegistry(SPEECH_PROVIDER_POLICY, []);
 assert.throws(() => disabledRegistry.resolve('nawa', 'nawa-tts-onnx', 'ur_female'), /pending|not verified/);
@@ -22,7 +31,7 @@ const adapter: SpeechProviderAdapter = {
   sampleRateHz: 22_050, allowedVoiceIds: ['ur_male', 'ur_female'],
   async generate() {
     return {
-      bytes: Buffer.alloc(44), mimeType: 'audio/wav', sampleRateHz: 22_050,
+      bytes: wav(22_050), mimeType: 'audio/wav', sampleRateHz: 22_050,
       providerId: 'test-local', modelId: 'test-urdu-1',
     };
   },
@@ -50,4 +59,7 @@ assert.equal(validateSpeechProviderOutput(valid, {
 assert.throws(() => validateSpeechProviderOutput({ ...valid, providerId: 'spoofed' }, {
   providerId: 'test-local', modelId: 'test-urdu-1', sampleRateHz: 22_050,
 }), /does not match/);
+assert.throws(() => validateSpeechProviderOutput({ ...valid, bytes: wav(8_000) }, {
+  providerId: 'test-local', modelId: 'test-urdu-1', sampleRateHz: 22_050,
+}), /sample rate/);
 console.log('Provider-neutral speech contract tests passed (closed allowlist, adapter capability matching, and output identity checks).');

@@ -57,6 +57,7 @@
     "test:voice-profile-revision": "tsx src/lib/voiceProfileRevision.test.ts",
     "test:speech-job-execution": "tsx server/providers/speechJobExecution.test.ts",
     "test:speech-asset-storage": "tsx server/providers/speechAssetStorage.test.ts",
+    "test:speech-project-asset": "tsx server/providers/speechProjectAsset.test.ts",
     "test:project-ownership": "tsx server/projectOwnership.test.ts",
     "test:job-project-access": "tsx server/jobProjectAccess.test.ts",
     "test:job-routes-http": "tsx server/jobRoutes.http.test.ts",

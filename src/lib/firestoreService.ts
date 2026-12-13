@@ -294,6 +294,7 @@ export async function duplicateDramaProject(sourceProject: DramaProject): Promis
         relationships: c.relationships,
         characterDevelopment: c.characterDevelopment,
         voiceProfileName: c.voiceProfileName,
+        voiceAgeCategory: c.voiceAgeCategory,
         voiceTone: c.voiceTone,
         voiceDeliveryStyle: c.voiceDeliveryStyle,
         voiceProviderRef: c.voiceProviderRef,
@@ -545,6 +546,7 @@ export async function createCharacterProfile(
     relationships: (input.relationships || '').slice(0, 1500),
     characterDevelopment: (input.characterDevelopment || '').slice(0, 1500),
     voiceProfileName: input.voiceProfileName.trim().slice(0, 120),
+    voiceAgeCategory: input.voiceAgeCategory || 'adult',
     voiceProfileId: input.voiceProfileId || `voice_${id}`,
     voiceProfileRevision: Number.isSafeInteger(input.voiceProfileRevision) && (input.voiceProfileRevision || 0) > 0 ? input.voiceProfileRevision! : 1,
     voiceTone: (input.voiceTone || '').slice(0, 400),
@@ -647,6 +649,10 @@ export async function updateCharacterProfile(
       payload.characterDevelopment = updates.characterDevelopment.slice(0, 1500);
     if (updates.voiceProfileName !== undefined)
       payload.voiceProfileName = updates.voiceProfileName.trim().slice(0, 120);
+    if (updates.voiceAgeCategory !== undefined) {
+      if (!['child', 'teen', 'adult', 'elder'].includes(updates.voiceAgeCategory)) throw new Error('Unsupported voice age category.');
+      payload.voiceAgeCategory = updates.voiceAgeCategory;
+    }
     if (updates.voiceTone !== undefined) payload.voiceTone = updates.voiceTone.slice(0, 400);
     if (updates.voiceDeliveryStyle !== undefined)
       payload.voiceDeliveryStyle = String(updates.voiceDeliveryStyle).slice(0, 120);

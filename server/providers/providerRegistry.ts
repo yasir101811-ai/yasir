@@ -88,6 +88,21 @@ export function getProviderMatrix(): ProviderStatus[] {
       hardwareNote: 'Cloud TTS candidate; no local GPU required. Urdu support and speaker consistency require real-audio acceptance tests.',
     },
     {
+      id: 'nawa-local-tts',
+      modality: 'tts',
+      name: 'Nawa Urdu TTS (Local CPU Candidate)',
+      // The worker and pinned runtime are included in the deployment image and both
+      // speaker paths passed the CI container smoke test. This is not job integration.
+      configured: true,
+      connected: false,
+      // Free inference avoids a paid API, but the actual target host and no-cost
+      // deployment eligibility have not yet been validated.
+      freeTierEligible: false,
+      modelOrEndpoint: 'nawa-tts-onnx (offline CPU, 22.05 kHz mono PCM-16)',
+      statusMessage: 'Male and female Urdu WAV generation passed the deployment-container smoke test. Native Pakistani Urdu listening acceptance, target-host performance, and character-to-scene job integration are still pending; automatic Free Mode generation remains disabled.',
+      hardwareNote: 'Local CPU inference in the container; target-host CPU, memory, latency and no-cost eligibility still require validation.',
+    },
+    {
       id: 'lipsync-provider',
       modality: 'lipsync',
       name: 'Facial Lip-Sync',

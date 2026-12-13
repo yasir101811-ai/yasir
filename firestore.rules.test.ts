@@ -282,6 +282,18 @@ async function run() {
       voiceAgeCategory: 'elder', updatedAt: serverTimestamp(),
     }));
     await assertSucceeds(updateDoc(doc(owner, 'projects/project_1/characters/char_2'), {
+      voicePitchSemitones: 3, voicePlaybackRate: 1.04, updatedAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(doc(owner, 'projects/project_1/characters/char_2'), {
+      voicePitchSemitones: 4.5, updatedAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(doc(owner, 'projects/project_1/characters/char_2'), {
+      voicePlaybackRate: 1.2, updatedAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(doc(owner, 'projects/project_1/characters/char_1'), {
+      voicePitchSemitones: -2, updatedAt: serverTimestamp(),
+    }));
+    await assertSucceeds(updateDoc(doc(owner, 'projects/project_1/characters/char_2'), {
       voiceTone: 'و'.repeat(1_000), updatedAt: serverTimestamp(),
     }));
     await assertFails(updateDoc(doc(owner, 'projects/project_1/characters/char_2'), {

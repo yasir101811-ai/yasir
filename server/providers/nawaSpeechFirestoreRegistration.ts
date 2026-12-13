@@ -7,14 +7,14 @@ interface Transaction {
  get(ref:DocumentReference):Promise<Snapshot>;
  create(ref:DocumentReference,data:Record<string,unknown>):void;
 }
-interface FirestoreLike {
+export interface NawaSpeechFirestoreLike {
  collection(name:string):{doc(id:string):DocumentReference&{collection(name:string):{doc(id:string):DocumentReference}}};
  runTransaction<T>(work:(transaction:Transaction)=>Promise<T>):Promise<T>;
 }
 const SAFE_ID=/^[A-Za-z0-9_-]{1,128}$/;
 /** Re-reads trusted owner, character consent and scene binding in one Firestore transaction. */
 export async function registerNawaSpeechAssetInFirestore(input:{
- db:FirestoreLike; ownerId:string; projectId:string; characterId:string;
+ db:NawaSpeechFirestoreLike; ownerId:string; projectId:string; characterId:string;
  metadata:NawaCharacterSpeechAssetMetadata; timestamp:unknown;
 }):Promise<ProjectAsset>{
  const {db,ownerId,projectId,characterId,metadata,timestamp}=input;

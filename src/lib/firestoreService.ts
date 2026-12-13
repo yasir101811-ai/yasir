@@ -549,7 +549,7 @@ export async function createCharacterProfile(
     voiceAgeCategory: input.voiceAgeCategory || 'adult',
     voiceProfileId: input.voiceProfileId || `voice_${id}`,
     voiceProfileRevision: Number.isSafeInteger(input.voiceProfileRevision) && (input.voiceProfileRevision || 0) > 0 ? input.voiceProfileRevision! : 1,
-    voiceTone: (input.voiceTone || '').slice(0, 400),
+    voiceTone: (input.voiceTone || '').slice(0, 1_000),
     voiceDeliveryStyle: (input.voiceDeliveryStyle || 'calm').slice(0, 120),
     voiceProviderRef: (input.voiceProviderRef || 'human-actor-direct').slice(0, 200),
     voiceConsentVerified: Boolean(input.voiceConsentVerified),
@@ -653,7 +653,7 @@ export async function updateCharacterProfile(
       if (!['child', 'teen', 'adult', 'elder'].includes(updates.voiceAgeCategory)) throw new Error('Unsupported voice age category.');
       payload.voiceAgeCategory = updates.voiceAgeCategory;
     }
-    if (updates.voiceTone !== undefined) payload.voiceTone = updates.voiceTone.slice(0, 400);
+    if (updates.voiceTone !== undefined) payload.voiceTone = updates.voiceTone.slice(0, 1_000);
     if (updates.voiceDeliveryStyle !== undefined)
       payload.voiceDeliveryStyle = String(updates.voiceDeliveryStyle).slice(0, 120);
     if (updates.voiceProviderRef !== undefined)
@@ -892,7 +892,7 @@ export async function applyFullAnalysisResults(
       relationships: (ch.relationships || '').slice(0, 1500),
       characterDevelopment: (ch.characterDevelopment || '').slice(0, 1500),
       voiceProfileName: (ch.voiceProfileName || `${rawName.replace(/\\s+/g, '-')}-Urdu`).slice(0, 120),
-      voiceTone: (ch.voiceTone || '').slice(0, 400),
+      voiceTone: (ch.voiceTone || '').slice(0, 1_000),
       voiceDeliveryStyle: (ch.voiceDeliveryStyle || 'calm').slice(0, 120),
       voiceProviderRef: 'human-actor-direct',
       voiceConsentVerified: Boolean(ch.voiceConsentVerified),

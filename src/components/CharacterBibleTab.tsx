@@ -19,6 +19,7 @@ import type {
   JobType,
   StoryLocation,
   VoiceDeliveryStyle,
+  VoiceAgeCategory,
 } from '../types/studio';
 import { fetchAssetBlobUrl, uploadManualAsset } from '../lib/api';
 import {
@@ -30,6 +31,7 @@ import {
 } from '../lib/firestoreService';
 import { PaidFeatureNotice } from './PaidFeatureNotice';
 import { CHARACTER_VOICE_DIRECTIONS, buildCharacterVoiceStyle, getCharacterProviderVoice } from '../lib/characterVoiceDirections';
+import { getLocalUrduVoiceSettings } from '../lib/localUrduVoiceVariants';
 
 interface Props {
   activeSection: 'story-bible' | 'characters' | 'identity-studio' | 'voice-studio';
@@ -92,6 +94,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
   const [charWardrobe, setCharWardrobe] = useState('');
   const [charRelations, setCharRelations] = useState('');
   const [voiceProfileName, setVoiceProfileName] = useState('');
+  const [voiceAgeCategory, setVoiceAgeCategory] = useState<VoiceAgeCategory>('adult');
   const [voiceDirectionId, setVoiceDirectionId] = useState('warm-lead');
   const [voiceTone, setVoiceTone] = useState('Warm, measured dramatic Urdu cadence');
   const [voiceDeliveryStyle, setVoiceDeliveryStyle] = useState<VoiceDeliveryStyle>('calm');
@@ -314,6 +317,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
           wardrobeContinuity: charWardrobe.trim(),
           relationships: charRelations.trim(),
           voiceProfileName: voiceProfileName.trim(),
+          voiceAgeCategory,
           voiceTone: [buildCharacterVoiceStyle(voiceDirectionId), voiceTone.trim()].filter(Boolean).join(' ').slice(0, 400),
           voiceDeliveryStyle,
           voiceProviderRef: voiceProviderRef.trim() || 'human-actor-direct',
@@ -339,6 +343,7 @@ export const CharacterBibleTab: React.FC<Props> = ({
       setCharWardrobe('');
       setCharRelations('');
       setVoiceProfileName('');
+      setVoiceAgeCategory('adult');
       setRefFile(null);
       setRightsAuthorized(false);
       setShowAddChar(false);
@@ -916,6 +921,22 @@ export const CharacterBibleTab: React.FC<Props> = ({
                   placeholder={isUrdu ? 'مثلاً Zoya-Alto-Urdu-01' : 'e.g. Zoya-Alto-Urdu-01'}
                   className="w-full text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-slate-900 dark:text-slate-100"
                 />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {isUrdu ? 'آواز کی عمر کا پروفائل' : 'Voice Age Profile'}
+                </label>
+                <select
+                  value={voiceAgeCategory}
+                  onChange={(e) => setVoiceAgeCategory(e.target.value as VoiceAgeCategory)}
+                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-900 dark:text-slate-100"
+                >
+                  <option value="child">{isUrdu ? 'بچے کی آواز — باریک اور اونچی پچ' : 'Child — lighter, higher pitch'}</option>
+                  <option value="teen">{isUrdu ? 'نوعمر — نسبتاً اونچی پچ' : 'Teen — slightly higher pitch'}</option>
+                  <option value="adult">{isUrdu ? 'بالغ — درمیانی پچ' : 'Adult — mid-range pitch'}</option>
+                  <option value="elder">{isUrdu ? 'بزرگ / اولڈ — بھاری اور نیچی پچ' : 'Elder — lower, weightier pitch'}</option>
+                </select>
+                <p className="mt-1 text-[10px] text-slate-500">{isUrdu ? 'یہ عمر کے مطابق بنیادی پچ اور رفتار محفوظ کرے گا۔' : 'Stores an age-appropriate base pitch and pace.'}</p>
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
